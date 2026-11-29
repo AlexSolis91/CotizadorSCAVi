@@ -1,50 +1,49 @@
 {
-  "nota": "Kits de mosquitero para las recetas Cuprum (Eurovent), tomados de las recetas SCAVi de la misma serie y normalizados: 'hoja' se multiplica por el número de hojas mosquiteras de la configuración; 'cancel' va una sola vez. Perfiles: v = cortes al alto, h = cortes al ancho de la hoja (hoja) o del cancel (cancel). Herrajes: id del catálogo SCAVi; q = piezas, mV = metros por alto, mH = metros por ancho, tela = m² de la hoja mosquitera. 'cambios' reemplaza un perfil de la receta cuando lleva mosquitero (riel de 3 vías).",
+  "nota": "Kits de mosquitero para las recetas Cuprum (Eurovent). Cantidades de las tablas de accesorios de los catálogos Cuprum de Lujo Classic 2024-2025 (S70: tabla MOSQUITERO, págs. 159-160; cortes seccionales págs. 134-149) y Premium 2024-2025 (S80: tabla Corrediza 80 XX con y sin mosquitero, págs. 72-73; S150: accesorios págs. 100-102). 'hoja' se multiplica por las hojas mosquiteras de la configuración; 'cancel' va una sola vez. Perfiles: v = cortes al alto (H), h = cortes al ancho de la hoja (hoja) o del cancel (cancel). Herrajes: id del catálogo SCAVi; q = piezas, mV = metros × alto, mH = metros × ancho del cancel, mW = metros × ancho de la hoja mosquitera, tela = m² de la hoja mosquitera. 'cambios' reemplaza un perfil cuando lleva mosquitero (marco de 3 vías). 'estimado' = el catálogo no da la cantidad; se dedujo por analogía con otra serie.",
   "hojasPorConfig": {"OX": 1, "XO": 1, "OOX": 1, "XOO": 1, "XX": 1, "OXO": 1, "XOX": 2, "OXXO": 2, "OOXXOO": 2},
   "kits": {
     "cl-c70v": {
       "corredizo": {
         "perfilesCancel": [{"clave": "18413", "desc": "Guía inferior mosquitero S-70", "h": 1}, {"clave": "11409", "desc": "Cabezal p/mosquitero S-50/S-70", "h": 1}],
-        "perfilesHoja": [{"clave": "11411", "desc": "Cerco mosquitero S-70", "v": 2, "h": 2}],
-        "herrajesHoja": [{"id": "82", "q": 2}, {"id": "31", "q": 2}, {"id": "30", "mV": 1}, {"id": "24", "mV": 2}, {"id": "35", "tela": true}],
-        "herrajesCancel": [{"id": "24", "mH": 1}]
+        "perfilesHoja": [{"clave": "11411", "desc": "Cerco mosquitero S-70", "v": 2, "h": 2}, {"clave": "18413", "desc": "Guía mosquitero S-70 (jamba de cierre)", "v": 1}],
+        "herrajesHoja": [{"id": "31", "q": 2, "cu": "UA800E4 uñero p/mosquitero"}, {"id": "82", "q": 2, "cu": "GN-127N carretilla colgante"}, {"id": "32", "q": 4, "cu": "PFNG-1017 pija #10x1 1/2"}, {"id": "113", "q": 4, "cu": "PPNG-1020 pija #10x2"}, {"id": "30", "mV": 2, "cu": "VN-E2611NE empaque aleta 2H"}, {"id": "24", "mV": 2, "mW": 2, "estimado": true, "cu": "empaque de la tela (perímetro)"}, {"id": "35", "tela": true}],
+        "herrajesCancel": [{"id": "26", "q": 3, "cu": "PFNG-0805 pija #8x1/2 (riel mosquitero a riel)"}]
       },
       "fijo": {
         "perfilesHoja": [{"clave": "5173", "desc": "Mosquitero fijo pesado", "v": 2, "h": 2}],
-        "herrajesHoja": [{"id": "24", "mV": 2}, {"id": "35", "tela": true}],
-        "herrajesCancel": [{"id": "24", "mH": 1}]
+        "herrajesHoja": [{"id": "24", "mV": 2, "mW": 2, "estimado": true, "cu": "empaque de la tela (perímetro)"}, {"id": "35", "tela": true}]
       }
     },
     "cl-c70p": {
       "corredizo": {
-        "perfilesCancel": [{"clave": "18413", "desc": "Guía inferior mosquitero S-70", "h": 1, "v": 2}, {"clave": "11409", "desc": "Cabezal p/mosquitero S-50/S-70", "h": 1}],
-        "perfilesHoja": [{"clave": "11411", "desc": "Cerco mosquitero S-70", "v": 2, "h": 2}],
-        "herrajesHoja": [{"id": "82", "q": 2}, {"id": "31", "q": 2}, {"id": "28", "q": 4}, {"id": "30", "mV": 2}, {"id": "24", "mV": 2}, {"id": "35", "tela": true}],
-        "herrajesCancel": [{"id": "24", "mH": 1}, {"id": "26", "q": 14}, {"id": "27", "q": 18}]
+        "perfilesCancel": [{"clave": "18413", "desc": "Guía inferior mosquitero S-70", "h": 1}, {"clave": "11409", "desc": "Cabezal p/mosquitero S-50/S-70", "h": 1}],
+        "perfilesHoja": [{"clave": "11411", "desc": "Cerco mosquitero S-70", "v": 2, "h": 2}, {"clave": "18413", "desc": "Guía mosquitero S-70 (jamba de cierre)", "v": 1}],
+        "herrajesHoja": [{"id": "31", "q": 4, "cu": "UA800E4 uñero p/mosquitero (puerta)"}, {"id": "82", "q": 2, "cu": "GN-127N carretilla colgante"}, {"id": "32", "q": 4, "cu": "PFNG-1017 pija #10x1 1/2"}, {"id": "113", "q": 4, "cu": "PPNG-1020 pija #10x2"}, {"id": "30", "mV": 2, "cu": "VN-E2611NE empaque aleta 2H"}, {"id": "24", "mV": 2, "mW": 2, "estimado": true, "cu": "empaque de la tela (perímetro)"}, {"id": "35", "tela": true}],
+        "herrajesCancel": [{"id": "26", "q": 3, "cu": "PFNG-0805 pija #8x1/2 (riel mosquitero a riel)"}]
       }
     },
     "pr-c80v": {
       "corredizo": {
-        "cambios": [{"de": "82000", "a": "82017", "desc": "Riel triple básico S-80"}],
+        "cambios": [{"de": "82000", "a": "82017", "desc": "Marco 3 vías S-80"}],
         "perfilesHoja": [{"clave": "82019", "desc": "Cerco mosquitero lujo S-80", "v": 2, "h": 2}],
-        "herrajesHoja": [{"id": "98", "q": 2}, {"id": "142", "q": 2}, {"id": "24", "mV": 2}, {"id": "35", "tela": true}],
-        "herrajesCancel": [{"id": "24", "mH": 1}]
+        "herrajesHoja": [{"id": "63", "q": 4, "cu": "GN-467 escuadra de botón (hoja)"}, {"id": "68", "q": 8, "cu": "GN-618A escuadra de alineación"}, {"id": "85", "q": 2, "cu": "GN-559F uñero"}, {"id": "98", "q": 2, "cu": "carretilla p/mosquitero (GN-601F en catálogo)"}, {"id": "24", "mW": 4, "mV": 2, "cu": "VN-E2002NE cola de rata 2L+2H"}, {"id": "83", "mW": 12, "mV": 6, "cu": "FN-110P felpa +6L+6H"}, {"id": "35", "tela": true}],
+        "herrajesCancel": [{"id": "64", "q": 4, "cu": "GN-481 escuadra de botón (marco 3 vías)"}]
       }
     },
     "pr-c80p": {
       "corredizo": {
-        "cambios": [{"de": "82000", "a": "82017", "desc": "Riel triple básico S-80"}],
+        "cambios": [{"de": "82000", "a": "82017", "desc": "Marco 3 vías S-80"}],
         "perfilesHoja": [{"clave": "82019", "desc": "Cerco mosquitero lujo S-80", "v": 2, "h": 2}],
-        "herrajesHoja": [{"id": "98", "q": 2}, {"id": "85", "q": 1}, {"id": "64", "q": 4}, {"id": "75", "q": 2}, {"id": "67", "q": 2}, {"id": "24", "mV": 2}, {"id": "35", "tela": true}],
-        "herrajesCancel": [{"id": "99", "q": 6}, {"id": "24", "mH": 1}]
+        "herrajesHoja": [{"id": "63", "q": 4, "cu": "GN-467 escuadra de botón (hoja)"}, {"id": "68", "q": 8, "cu": "GN-618A escuadra de alineación"}, {"id": "85", "q": 4, "cu": "GN-559F uñero (puerta)"}, {"id": "98", "q": 2, "cu": "carretilla p/mosquitero (GN-601F en catálogo)"}, {"id": "24", "mW": 4, "mV": 2, "cu": "VN-E2002NE cola de rata 2L+2H"}, {"id": "83", "mW": 12, "mV": 6, "cu": "FN-110P felpa +6L+6H"}, {"id": "35", "tela": true}],
+        "herrajesCancel": [{"id": "64", "q": 4, "cu": "GN-481 escuadra de botón (marco 3 vías)"}]
       }
     },
     "pr-c150": {
       "corredizo": {
-        "cambios": [{"de": "62052", "a": "62054", "desc": "Riel triple básico S-150"}],
+        "cambios": [{"de": "62052", "a": "62054", "desc": "Riel triple S-150"}],
         "perfilesHoja": [{"clave": "62057", "desc": "Cerco mosquitero S-150", "v": 2, "h": 2}],
-        "herrajesHoja": [{"id": "93", "q": 2}, {"id": "85", "q": 2}, {"id": "64", "q": 8}, {"id": "88", "q": 8}, {"id": "24", "mV": 2}, {"id": "35", "tela": true}],
-        "herrajesCancel": [{"id": "75", "q": 4}, {"id": "89", "q": 2}, {"id": "24", "mH": 1}]
+        "herrajesHoja": [{"id": "64", "q": 4, "estimado": true, "cu": "GN-481 escuadra de botón (esquinas del mosquitero)"}, {"id": "68", "q": 8, "estimado": true, "cu": "GN-618A escuadra de alineación"}, {"id": "85", "q": 4, "estimado": true, "cu": "GN-559F uñero (puerta)"}, {"id": "93", "q": 2, "cu": "GN-622CAF carretilla p/mosquitero 50 kg"}, {"id": "24", "mW": 4, "mV": 2, "estimado": true, "cu": "VN-E2002NE vinil p/mosquitero"}, {"id": "35", "tela": true}],
+        "herrajesCancel": [{"id": "64", "q": 4, "estimado": true, "cu": "GN-481 escuadra de botón (marco de 3 vías)"}]
       }
     }
   }

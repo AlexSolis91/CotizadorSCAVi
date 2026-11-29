@@ -216,7 +216,7 @@ function kitMosquitero(out, p, code, L, H, tm){
     const cortes=[], f=[];
     if(donde==="hoja"){ if(x.h){ cortes.push({n:x.h*hojas, len:wH/1000}); f.push(`${x.h}×ancho de hoja`); } if(x.v){ cortes.push({n:x.v*hojas, len:H/1000}); f.push(`${x.v}×H`); } }
     else { if(x.h){ cortes.push({n:x.h, len:L/1000}); f.push(`${x.h}×L`); } if(x.v){ cortes.push({n:x.v, len:H/1000}); f.push(`${x.v}×H`); } }
-    out.perfiles.push({clave:x.clave, desc:x.desc, m:"mosq", key:`${p.id}:mosq:${donde}:${i}`, cortes, calc:true, estimado:true, base:x,
+    out.perfiles.push({clave:x.clave, desc:x.desc, m:"mosq", key:`${p.id}:mosq:${donde}:${i}`, cortes, calc:true, estimado:!!x.estimado, base:x,
       formula:(donde==="hoja" ? `${hojas} hoja(s) mosquitera(s) × (${f.join(" + ")})` : f.join(" + "))});
   };
   (k.perfilesCancel||[]).forEach((x,i)=>perfil(x,i,"cancel"));
@@ -226,14 +226,14 @@ function kitMosquitero(out, p, code, L, H, tm){
     if(!sh){ out.herrajes.push({clave:"", desc:"Herraje de mosquitero no encontrado ("+x.id+")", cantTxt:"—", puTxt:"—", imp:0, tags:["mosquitero","sin precio"]}); return; }
     const qty={}, cant=[], pu=[], f=[]; let imp=0;
     if(x.q){ const q=x.q*mult; qty.pz=q; cant.push(q+" pza"); pu.push(mxn(sh.pu)+"/pza"); imp+=q*sh.pu; f.push(`${x.q} pza`); }
-    if(x.mV||x.mH){ const ml=((x.mV||0)*H + (x.mH||0)*L)/1000*mult; qty.ml=ml; cant.push(ml.toFixed(2)+" ml"); pu.push(mxn(sh.ml)+"/ml"); imp+=ml*sh.ml; f.push([x.mV?`${x.mV}×H`:"", x.mH?`${x.mH}×L`:""].filter(Boolean).join(" + ")); }
+    if(x.mV||x.mH||x.mW){ const ml=((x.mV||0)*H + (x.mH||0)*L + (x.mW||0)*wH)/1000*mult; qty.ml=ml; cant.push(ml.toFixed(2)+" ml"); pu.push(mxn(sh.ml)+"/ml"); imp+=ml*sh.ml; f.push([x.mV?`${x.mV}×H`:"", x.mW?`${x.mW}×ancho de hoja`:"", x.mH?`${x.mH}×L`:""].filter(Boolean).join(" + ")); }
     if(x.tela){ const m2=(wH/1000)*(H/1000)*mult; qty.m2=m2; cant.push(m2.toFixed(2)+" m²"); pu.push(mxn(sh.m2)+"/m²"); imp+=m2*sh.m2; f.push("ancho de hoja × H"); }
-    out.herrajes.push({clave:sh.clave, desc:sh.d, hid:String(sh.id), qty, cantTxt:cant.join(" + "), puTxt:pu.join(" + "), imp, tags:["mosquitero"],
+    out.herrajes.push({clave:sh.clave, desc:sh.d+(x.cu?" · Cuprum "+x.cu:""), hid:String(sh.id), qty, cantTxt:cant.join(" + "), puTxt:pu.join(" + "), imp, tags:["mosquitero"].concat(x.estimado?["estimado"]:[]),
       formula:(mult>1 ? `${mult} hojas × ` : "") + f.join(" + ")});
   };
   (k.herrajesHoja||[]).forEach(x=>herraje(x, hojas));
   (k.herrajesCancel||[]).forEach(x=>herraje(x, 1));
-  out.notas.push(`Mosquitero ${tm}: ${hojas} hoja(s) mosquitera(s); perfiles y herrajes tomados de la receta SCAVi de la misma serie (por validar).`);
+  out.notas.push(`Mosquitero ${tm}: ${hojas} hoja(s) mosquitera(s); cantidades de las tablas de accesorios Cuprum; cortes de la hoja mosquitera calculados (por validar).`);
 }
 function recetaCuprumBase(p, code, L, H, mosq, lados){
   const out = {perfiles:[], herrajes:[], notas:[]};
