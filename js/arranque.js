@@ -61,10 +61,10 @@ async function catalogoSCAVi(){
 
 async function iniciar(user){
   vista("cargando");
-  const [rec, eq, cat] = await Promise.all([json("data/recetas_cuprum.json"), json("data/equivalencias_herrajes.json"), catalogoSCAVi()]);
+  const [rec, eq, cat, dv] = await Promise.all([json("data/recetas_cuprum.json"), json("data/equivalencias_herrajes.json"), catalogoSCAVi(), json("data/descuentos_vidrio.json").catch(()=>({recetas:{}}))]);
   if(!cat){ $("cargando").innerHTML = `<div class="login-box"><h1>Falta el catálogo</h1><p>No se encontró el catálogo de recetas y precios en la nube. Abra la app una vez desde el equipo donde está el archivo del catálogo y súbalo desde el panel de Proyectos.</p><button class="btn" type="button" id="salir-x">Cerrar sesión</button></div>`;
     $("salir-x").onclick=()=>signOut(auth); return; }
-  rec.equivHerrajes = eq.eq;
+  rec.equivHerrajes = eq.eq; rec.descVidrio = dv.recetas || {};
   window.__DATOS = {rec, sc:cat.sc, origenCatalogo:cat.origen};
   // API de la nube para proyectos.js
   window.NUBE = {

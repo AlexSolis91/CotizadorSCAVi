@@ -1,0 +1,26 @@
+{
+  "nota": "Descuentos de vidrio CALCULADOS (por validar) midiendo los cortes seccionales a escala 1:2 de las fichas Cuprum Panorama (PDF vectorial, escala calibrada con el fondo de cada perfil: 76.20 mm en 3\", 50.80 mm en 2\"). Todas las medidas en mm, del borde exterior del cancel al borde del vidrio. Medido el 2026-11-29; validar con un cancel real antes de mandar a fabricar.",
+  "recetas": {
+    "sc-1": {
+      "nombre": "FIJO 3\"", "tipo": "fijo", "fuente": "P_FIJO-3X1_250-V6_VD.pdf, págs. 4 y 5",
+      "SENCILLO": {"bolsa": {"sup": 21.4, "lat": 20.8, "inf": 21.4}, "escalonado": 20.5, "zoclo": 82.8, "intermedio": 14.1},
+      "DUOVENT":  {"bolsa": {"sup": 19.9, "lat": 18.6, "inf": 19.9}, "escalonado": 19.9, "zoclo": 105.0, "intermedio": 38.2, "zocloEstimado": true}
+    },
+    "sc-5": {
+      "nombre": "FIJO 2\"", "tipo": "fijo", "fuente": "P_FIJO-2.pdf, pág. 3",
+      "SENCILLO": {"bolsa": {"sup": 22.7, "lat": 21.5, "inf": 22.7}, "escalonado": 20.9, "zoclo": 82.8, "intermedio": 13.0}
+    },
+    "sc-14": {
+      "nombre": "VENTANA CORREDIZA 3\"", "tipo": "corrediza", "fuente": "P_VENTANA-Y-PUERTA-CORR-3.pdf, págs. 7 y 10",
+      "SENCILLO": {"jamba": 17.5, "jambaFijo": 16.6, "cerco": 24.0, "traslape": 24.0, "fijo": 5.2, "encime": 32.8, "alto": {"int": 121.0, "ext": 114.6}}
+    },
+    "sc-15": {
+      "nombre": "PUERTA CORREDIZA 3\"", "tipo": "corrediza", "fuente": "P_VENTANA-Y-PUERTA-CORR-3.pdf, págs. 14 y 16",
+      "SENCILLO": {"jamba": 14.85, "jambaFijo": 14.85, "cerco": 43.3, "traslape": 43.3, "fijo": 43.3, "encime": 51.6, "alto": {"int": 139.2, "ext": 131.3}, "fijoEstimado": true}
+    },
+    "sc-3": {
+      "nombre": "VENTANA CORREDIZA 2\"", "tipo": "corrediza", "fuente": "P_VENTANA-Y-PUERTA-CORR-2.pdf, págs. 5 y 7",
+      "SENCILLO": {"jamba": 18.7, "jambaFijo": 15.9, "cerco": 23.4, "traslape": 23.5, "fijo": 6.7, "encime": 30.5, "alto": {"int": 92.9, "ext": 92.9}}
+    }
+  }
+}

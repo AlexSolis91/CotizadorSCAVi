@@ -253,6 +253,31 @@ function precioHerrajeEj(h){
 }
 
 /* ---------- Receta SCAVi (port de cotizarPartida) — W, H en metros ---------- */
+/* Piezas de vidrio con descuentos calculados (data/descuentos_vidrio.json). W, H en m; resultado en m. */
+function piezasVidrio(p, cfgName, W, H, tv, lados){
+  const D = (DB.descVidrio||{})[p.id]; if(!D) return null;
+  const T = D[tv] || D.SENCILLO; const aviso = !D[tv] ? "sin datos Duovent: se usaron los de vidrio sencillo" : (T.zocloEstimado && lados && (lados.sup==="zoclo"||lados.inf==="zoclo") ? "zoclo Duovent estimado" : "");
+  const L = W*1000, A = H*1000, d = dib(p, cfgName), n = d.code.length, r = v=>Math.round(v)/1000;
+  if(D.tipo==="fijo"){
+    const l = {...LADOS_STD, ...(lados||{})};
+    const ded = k => l[k]==="zoclo" ? T.zoclo : l[k]==="escalonado" ? T.escalonado : T.bolsa[k==="izq"||k==="der" ? "lat" : k];
+    const w = (L - ded("izq") - ded("der") - (n-1)*T.intermedio)/n, h = A - ded("sup") - ded("inf");
+    return {piezas:[{n, w:r(w), h:r(h)}], aviso,
+      formula:`(L − ${ded("izq")} − ${ded("der")}${n>1?` − ${n-1}×${T.intermedio}`:""})${n>1?` ÷ ${n}`:""} × (H − ${ded("sup")} − ${ded("inf")}) mm`};
+  }
+  // Corrediza: ancho de hoja con jambas y encimes; alto según el riel (fijos al exterior, corredizas alternando)
+  const c = d.code, jL = c[0]==="O" ? T.jambaFijo : T.jamba, jR = c[n-1]==="O" ? T.jambaFijo : T.jamba;
+  const w = (L - jL - jR + (n-1)*T.encime)/n, mapa = new Map(); let prev = null;
+  for(let i=0;i<n;i++){
+    const izq = i===0 ? (c[i]==="O" ? T.fijo : T.cerco) : T.traslape, der = i===n-1 ? (c[i]==="O" ? T.fijo : T.cerco) : T.traslape;
+    const riel = c[i]==="O" ? "ext" : (prev && prev.l==="X" && prev.t==="int" ? "ext" : "int");
+    prev = {l:c[i], t:riel};
+    const k = r(w-izq-der)+"x"+r(A-T.alto[riel]);
+    const x = mapa.get(k) || {n:0, w:r(w-izq-der), h:r(A-T.alto[riel])}; x.n++; mapa.set(k, x);
+  }
+  return {piezas:[...mapa.values()], aviso:[aviso, /XX/.test(c)&&n>2 ? "encuentro central calculado como traslape" : ""].filter(Boolean).join(" · "),
+    formula:`hoja = (L − ${jL} − ${jR} + ${n-1}×${T.encime}) ÷ ${n}; vidrio = hoja − cerco/traslape (${T.cerco}/${T.traslape}) × (H − ${T.alto.int} riel interior / ${T.alto.ext} exterior) mm`};
+}
 function evalGrupos(gs, W, H, act){
   const cortes=[], ori=new Set();
   gs.forEach(g=>{
@@ -311,7 +336,11 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados){
     if(costo===0) return;
     out.herrajes.push({hid:String(h.id), qty, clave:h.clave, desc:h.d+(esBis?` · ${nBis} por hoja (${areaHoja.toFixed(2)} m²)${esPar?", por par":""}`:""), cantTxt:cant.join(" + "), puTxt:pu.join(" + "), imp:costo, tags:[]});
   });
-  out.vidrio = {pzs:1, w:W, h:H, fL:"ancho", fH:"alto", scavi:true, sep: vid && vid.tipo==="DUOVENT" && p.src.sepPrecio>0 ? {ml:(cfg.sepV||0)*H+(cfg.sepH||0)*W, pu:p.src.sepPrecio, nom:p.src.sep} : null};
+  const pv = piezasVidrio(p, cfgName, W, H, tvSel, lados);
+  if(pv) out.notas.push("Vidrio con descuentos calculados de las fichas Cuprum (por validar)"+(pv.aviso?" · "+pv.aviso:"")+".");
+  out.vidrio = pv ? {pzs:pv.piezas.reduce((a,x)=>a+x.n,0), w:pv.piezas[0].w, h:pv.piezas[0].h, piezas:pv.piezas, fL:pv.formula, fH:"", calcVidrio:true, scavi:true,
+    sep: vid && vid.tipo==="DUOVENT" && p.src.sepPrecio>0 ? {ml:pv.piezas.reduce((a,x)=>a+x.n*2*(x.w+x.h),0), pu:p.src.sepPrecio, nom:p.src.sep} : null} :
+    {pzs:1, w:W, h:H, fL:"ancho", fH:"alto", scavi:true, sep: vid && vid.tipo==="DUOVENT" && p.src.sepPrecio>0 ? {ml:(cfg.sepV||0)*H+(cfg.sepH||0)*W, pu:p.src.sepPrecio, nom:p.src.sep} : null};
   return out;
 }
 
@@ -371,7 +400,9 @@ function buildPartida(pd){
     x.precioFuente = cat ? "scavi" : (p.tipo==="scavi" || x.extra!=null ? "sin" : "ejemplo");
     x.imp = x.ml*x.pu;
   });
-  const v=r.vidrio; v.id=vid.id; v.d=vid.d; v.tipo=vid.tipo; v.pu=vid.m2; v.m2=v.pzs*v.w*v.h; v.imp=v.m2*v.pu;
+  const v=r.vidrio; v.id=vid.id; v.d=vid.d; v.tipo=vid.tipo; v.pu=vid.m2;
+  if(!v.piezas) v.piezas=[{n:v.pzs, w:v.w, h:v.h}];
+  v.m2=v.piezas.reduce((a,x)=>a+x.n*x.w*x.h,0); v.imp=v.m2*v.pu;
   if(v.sep){ v.sepImp=v.sep.ml*v.sep.pu; v.imp+=v.sepImp; }
   r.sP = r.perfiles.reduce((a,x)=>a+x.imp,0); r.sH = r.herrajes.reduce((a,x)=>a+x.imp,0); r.sV=v.imp;
   Object.assign(r,{p, pd, L, H, q, acabado:acab, cfg, draw:dib(p,cfg), unit:r.sP+r.sH+r.sV});
@@ -439,7 +470,7 @@ function renderDetail(R){
     h+=`<tr${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}</td><td class="r">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${esc(x.puTxt)}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
   const v=R.vidrio;
   h+=`<tr class="grp"><td colspan="5">Vidrio</td><td class="r">${mxn(R.sV)}</td></tr>`;
-  h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r">${v.pzs} × ${m3(v.w)} × ${m3(v.h)}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${mxn(v.pu)}<span class="u">/m²</span></td><td class="r">${mxn(v.imp)}</td></tr>`;
+  h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.calcVidrio?' <span class="tg est">calculado · por validar</span>':""}${v.calcVidrio?`<span class="pos" style="display:block">${esc(v.fL)}</span>`:""}${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r cort">${v.piezas.map(x=>`${x.n} × ${m3(x.w)} × ${m3(x.h)}`).join(" + ")}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${mxn(v.pu)}<span class="u">/m²</span></td><td class="r">${mxn(v.imp)}</td></tr>`;
   $("rec").innerHTML=h;
   $("det-note").textContent=`Por pieza · ${R.perfiles.length} perfiles, ${R.herrajes.length} herrajes`;
   $("totals").innerHTML=`<div><span class="k">Perfiles</span><span class="v">${mxn(R.sP)}</span></div><div><span class="k">Herrajes</span><span class="v">${mxn(R.sH)}</span></div><div><span class="k">Vidrio</span><span class="v">${mxn(R.sV)}</span></div><div><span class="k">Precio unitario</span><span class="v">${mxn(R.unit)}</span></div>`+
