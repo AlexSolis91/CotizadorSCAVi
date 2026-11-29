@@ -1361,7 +1361,28 @@
       "u": "pza",
       "base": "fija"
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "12547": {
+       "clave": "12664",
+       "desc": "Zoclo-cabezal doble vidrio"
+      },
+      "18411": {
+       "clave": "18421",
+       "desc": "Cerco doble vidrio"
+      },
+      "78412": {
+       "clave": "78422",
+       "desc": "Traslape doble vidrio"
+      }
+     },
+     "herrajes": [],
+     "sep": {
+      "tipo": "1/4\"",
+      "pu": 74
+     }
+    }
    },
    {
     "id": "cl-c70p",
@@ -1596,7 +1617,36 @@
       "u": "pza",
       "base": "fija"
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "12263": {
+       "clave": "12437",
+       "desc": "Zoclo-cabezal doble vidrio"
+      },
+      "18409": {
+       "clave": "18419",
+       "desc": "Cerco doble vidrio"
+      },
+      "78410": {
+       "clave": "78420",
+       "desc": "Traslape doble vidrio"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "ESC-1/4-DV",
+       "desc": "Escuadra 1/4 DV",
+       "scaviId": "103",
+       "porVidrio": 4,
+       "u": "pza"
+      }
+     ],
+     "sep": {
+      "tipo": "1/4\"",
+      "pu": 74
+     }
+    }
    },
    {
     "id": "cl-p35",
@@ -1719,7 +1769,20 @@
       "u": "pza",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "12274": {
+       "clave": "12277",
+       "desc": "Marco Duovent S-35"
+      }
+     },
+     "herrajes": [],
+     "sep": {
+      "tipo": "1/4\"",
+      "pu": 74
+     }
+    }
    },
    {
     "id": "cl-b35",
@@ -1849,7 +1912,20 @@
       "u": "m",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "12274": {
+       "clave": "12277",
+       "desc": "Marco Duovent S-35"
+      }
+     },
+     "herrajes": [],
+     "sep": {
+      "tipo": "1/4\"",
+      "pu": 74
+     }
+    }
    },
    {
     "id": "cl-pc50",
@@ -2036,7 +2112,28 @@
       "u": "pza",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "12543": {
+       "clave": "12603",
+       "desc": "Junquillo Duovent S-35"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "ESC-1/4-DV",
+       "desc": "Escuadra 1/4 DV",
+       "scaviId": "103",
+       "porVidrio": 4,
+       "u": "pza"
+      }
+     ],
+     "sep": {
+      "tipo": "1/4\"",
+      "pu": 74
+     }
+    }
    },
    {
     "id": "cl-pr50",
@@ -2192,7 +2289,23 @@
       "u": "pza",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {},
+     "herrajes": [
+      {
+       "clave": "ESC-1/4-DV",
+       "desc": "Escuadra 1/4 DV",
+       "scaviId": "103",
+       "porVidrio": 4,
+       "u": "pza"
+      }
+     ],
+     "sep": {
+      "tipo": "1/4\"",
+      "pu": 74
+     }
+    }
    }
   ],
   "Eurovent Premium": [
@@ -2280,7 +2393,28 @@
       "u": "pza",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent S-45"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "EP-0126",
+       "desc": "Empaque cristal marco L EP-0126",
+       "scaviId": "60",
+       "cant": "4L+4H",
+       "u": "m"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-f80",
@@ -2378,7 +2512,28 @@
       "u": "m",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent S-45"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "EP-0126",
+       "desc": "Empaque cristal marco L EP-0126",
+       "scaviId": "60",
+       "cant": "4L+4H",
+       "u": "m"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-f150",
@@ -2457,7 +2612,15 @@
       "u": "pza",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {},
+     "herrajes": [],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-c80v",
@@ -2709,7 +2872,28 @@
       "u": "pza",
       "base": "fija"
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82001": {
+       "clave": "82004",
+       "desc": "Cerco Duovent S-80"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "ESC-1/2-DV",
+       "desc": "Escuadra 1/2 DV",
+       "scaviId": "96",
+       "porVidrio": 4,
+       "u": "pza"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-c80p",
@@ -2968,7 +3152,36 @@
       "u": "pza",
       "base": "fija"
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82001": {
+       "clave": "82004",
+       "desc": "Cerco Duovent S-80"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "ESC-1/2-DV",
+       "desc": "Escuadra 1/2 DV",
+       "scaviId": "96",
+       "porVidrio": 4,
+       "u": "pza"
+      },
+      {
+       "clave": "SELLO-DV",
+       "desc": "Sello D.V",
+       "scaviId": "104",
+       "cant": "2L+4H",
+       "u": "m",
+       "base": "hoja"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-c150",
@@ -3162,7 +3375,28 @@
       "base": "movil",
       "opcional": "jaladera"
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "62055": {
+       "clave": "62056",
+       "desc": "Cerco Duovent 24 mm S-150"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "ESC-1/2-DV",
+       "desc": "Escuadra 1/2 DV",
+       "scaviId": "96",
+       "porVidrio": 4,
+       "u": "pza"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-v45i",
@@ -3290,7 +3524,28 @@
       "u": "pza",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent S-45"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "EP-0126",
+       "desc": "Empaque cristal marco L EP-0126",
+       "scaviId": "60",
+       "cant": "2L+2H",
+       "u": "m"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-v45e",
@@ -3418,7 +3673,28 @@
       "u": "pza",
       "estimado": true
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent S-45"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "EP-0126",
+       "desc": "Empaque cristal marco L EP-0126",
+       "scaviId": "60",
+       "cant": "2L+2H",
+       "u": "m"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-p45ce",
@@ -3582,7 +3858,28 @@
       "cant": "1",
       "u": "pza"
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent S-45"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "ESC-1/2-DV",
+       "desc": "Escuadra 1/2 DV",
+       "scaviId": "96",
+       "porVidrio": 4,
+       "u": "pza"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-p45per",
@@ -3695,7 +3992,28 @@
       "cant": "1",
       "u": "pza"
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent S-45"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "ESC-1/2-DV",
+       "desc": "Escuadra 1/2 DV",
+       "scaviId": "96",
+       "porVidrio": 4,
+       "u": "pza"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    },
    {
     "id": "pr-p45z",
@@ -3828,7 +4146,28 @@
       "cant": "1",
       "u": "pza"
      }
-    ]
+    ],
+    "duovent": {
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent S-45"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "ESC-1/2-DV",
+       "desc": "Escuadra 1/2 DV",
+       "scaviId": "96",
+       "porVidrio": 4,
+       "u": "pza"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    }
    }
   ]
  },

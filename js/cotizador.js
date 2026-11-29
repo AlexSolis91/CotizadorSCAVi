@@ -144,7 +144,29 @@ function evalF(expr, L, H){
 function lineal(expr){ const c = evalF(expr,0,0); return {c, a:evalF(expr,1,0)-c, b:evalF(expr,0,1)-c}; }
 
 /* ---------- Receta Cuprum ---------- */
-function recetaCuprum(p, code, L, H, mosq, lados){
+/* Variante Duovent de una receta Cuprum (datos de las recetas SCAVi):
+   perfiles de doble vidrio, herrajes DV y separador por perímetro de cada vidrio */
+function recetaCuprum(p, code, L, H, mosq, lados, tv){
+  const out = recetaCuprumBase(p, code, L, H, mosq, lados);
+  if(tv!=="DUOVENT") return out;
+  const dv = p.duovent;
+  if(!dv){ out.notas.unshift("Esta serie no tiene perfiles Duovent en los datos: se cotiza con perfiles de vidrio sencillo y sin separador."); out.sinDV = true; return out; }
+  out.perfiles.forEach(r=>{ const m = dv.perfiles[r.clave]; if(m){ r.clave = m.clave; r.desc = m.desc; r.dv = true; } });
+  const v = out.vidrio, n = code.length;
+  dv.herrajes.forEach(h=>{
+    const sh = HERR.get(String(h.scaviId)); let cant;
+    if(h.porVidrio) cant = h.porVidrio * v.pzs;
+    else { const q = lineal(h.cant), fH = (h.base==="hoja" && p.tipo==="corrediza") ? n/2 : 1; cant = (q.a*L + q.b*H*fH + q.c)/1000; }
+    const pu = sh ? (h.u==="m" ? sh.ml : sh.pu) : 0;
+    out.herrajes.push({clave:(sh&&sh.clave)||h.clave, desc:h.desc+(sh?" → "+sh.d:""), hid:sh?String(sh.id):"dv:"+h.clave, qty:h.u==="m"?{ml:cant}:{pz:cant},
+      cantTxt:(h.u==="m"?cant.toFixed(2):cant)+" "+h.u, formula:h.porVidrio?`${h.porVidrio} por vidrio`:h.cant, puTxt:mxn(pu)+"/"+h.u, imp:cant*pu, tags:["duovent"].concat(sh?[]:["sin precio"])});
+  });
+  const ml = v.pzs * 2 * (v.w + v.h);
+  out.herrajes.push({clave:"SEP "+dv.sep.tipo, desc:`Separador Duovent ${dv.sep.tipo}`, hid:"sep:"+dv.sep.tipo, qty:{ml}, cantTxt:ml.toFixed(2)+" m",
+    formula:`${v.pzs} vidrio(s) × 2 × (ancho + alto)`, puTxt:mxn(dv.sep.pu)+"/m", imp:ml*dv.sep.pu, tags:["duovent"]});
+  return out;
+}
+function recetaCuprumBase(p, code, L, H, mosq, lados){
   const out = {perfiles:[], herrajes:[], notas:[]};
   const conf = p.configs.find(c=>c.c===code) || p.configs[0];
   out.estado = conf.estado;
@@ -321,7 +343,7 @@ function buildPartida(pd){
   const conds = pd.conds||{}, subs = pd.subs||{}, lados = {...LADOS_STD, ...(pd.lados||{})};
   const cfg = p.configs.some(c=>c.c===pd.cfg) ? pd.cfg : p.configs[0].c;
   const act = activas(conds);
-  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : recetaCuprum(p, cfg, L, H, !!conds.CON_MOSQUITERO, lados);
+  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : recetaCuprum(p, cfg, L, H, !!conds.CON_MOSQUITERO, lados, vid.tipo);
   // Extras (como SCAVi): se recalculan con las medidas actuales
   (pd.extras||[]).forEach((ex,i)=>{
     const lv = +ex.lv||H/1000, lh = +ex.lh||L/1000;
@@ -407,13 +429,13 @@ function renderDetail(R){
     const selLado = abierto&&opLado.length ? `<div class="swap"><select data-lado="${r.lado}" aria-label="Perfil del lado ${esc(LADO_TXT[r.lado])}">${opLado.map(t=>`<option value="${t}"${R.fijo.lados[r.lado]===t?" selected":""}>${esc(TIPO_TXT[t])}</option>`).join("")}</select></div>` : "";
     const lab = r.sufijo ? ` <span class="lado">· ${esc(r.sufijo)}</span>` : "";
     const acompTag = (r.acomp ? ` <span class="tg calc">va con ${esc(r.acomp)}</span>` : "") + (r.extra!=null ? ` <span class="tg ext">extra</span><button class="del-ex" type="button" data-del-extra="${r.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>` : "");
-    const tags=[r.estimado?'<span class="tg est">estimado</span>':r.calc?'<span class="tg calc">calculado</span>':"",
+    const tags=[r.dv?'<span class="tg calc">duovent</span>':"", r.estimado?'<span class="tg est">estimado</span>':r.calc?'<span class="tg calc">calculado</span>':"",
       r.precioFuente==="ejemplo"?'<span class="tg est">precio ejemplo</span>':r.precioFuente==="sin"?'<span class="tg bad">sin precio en este acabado</span>':""].join(" ");
     h+=`<tr class="row${on?" on":""}${abierto?" open":""}" data-r="${esc(r.m)}" data-k="${esc(r.key)}" title="Corte: ${esc(r.formula)}"><td class="cl">${esc(r.clave)}</td><td><span class="pname">${esc(r.desc)}</span>${lab}${acompTag} ${tags}${r.clave!==r.claveOrig?' <span class="changed">· cambiado</span>':""}${r.lado&&!r.acomp&&R.fijo.lados[r.lado]!==LADOS_STD[r.lado]?' <span class="changed">· cambiado</span>':""}<span class="pos">Corte ${esc(r.formula)}</span>${selLado}${abierto&&alts.length>1?`<div class="swap"><select data-swap="${esc(r.key)}" aria-label="Cambiar perfil">${alts.map((a,k)=>`<option value="${k}"${a.clave===r.clave?" selected":""}>${esc(a.clave)} · ${esc(a.desc)}</option>`).join("")}</select></div>`:""}</td>`+
        `<td class="r cort">${r.cortes.map(c=>`${c.n} × ${m3(c.len)}`).join(" + ")}<span class="u">m</span></td><td class="r">${r.ml.toFixed(2)}<span class="u">ml</span></td><td class="r">${mxn(r.pu)}<span class="u">/ml</span></td><td class="r">${mxn(r.imp)}</td></tr>`;
   });
   h+=`<tr class="grp"><td colspan="5">Herrajes y accesorios</td><td class="r">${mxn(R.sH)}</td></tr>`;
-  R.herrajes.forEach(x=>{ const tags=x.tags.map(t=>`<span class="tg ${t==="calculado"?"calc":t==="sin precio"?"bad":t==="extra"?"ext":"est"}">${t}</span>`).join(" ")+(x.extra!=null?`<button class="del-ex" type="button" data-del-extra="${x.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>`:"");
+  R.herrajes.forEach(x=>{ const tags=x.tags.map(t=>`<span class="tg ${t==="calculado"||t==="duovent"?"calc":t==="sin precio"?"bad":t==="extra"?"ext":"est"}">${t}</span>`).join(" ")+(x.extra!=null?`<button class="del-ex" type="button" data-del-extra="${x.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>`:"");
     h+=`<tr${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}</td><td class="r">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${esc(x.puTxt)}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
   const v=R.vidrio;
   h+=`<tr class="grp"><td colspan="5">Vidrio</td><td class="r">${mxn(R.sV)}</td></tr>`;
