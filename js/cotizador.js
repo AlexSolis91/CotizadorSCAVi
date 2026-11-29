@@ -8,6 +8,13 @@
    ===================================================================== */
 const DB = window.__DATOS.rec;
 const SC = window.__DATOS.sc;
+const ESPEJO = {XO:"OX", XXO:"OXX"}; // misma composición, solo cambia la orientación
+Object.values(DB.lineas).flat().forEach(p=>{ if(p.configs) p.configs = p.configs.filter(c=>!ESPEJO[c.c]); });
+/* ---------- Mosquitero (regla del usuario): sin, corredizo o fijo, nunca ambos ----------
+   Hojas mosquiteras por configuración; OXX, XXX, XXXX no llevan. Puertas corredizas y XX: solo corredizo. */
+const MQ = DB.mosquiteros || {hojasPorConfig:{}, kits:{}};
+const mosqHojas = code => (MQ.hojasPorConfig||{})[code] || 0;
+const MOSQ_TXT = {sin:"Sin mosquitero", corredizo:"Mosquitero corredizo", fijo:"Mosquitero fijo"};
 const LINEAS = ["Panorama","Eurovent Classic","Eurovent Premium","Canceles de Baño","Fachadas","Domos","Barandales","Canceles Templados"];
 const ESTADO = {oficial:"Tabla oficial Cuprum", solucion:"Solución típica Cuprum · cortes calculados", derivada:"Configuración derivada · por validar", scavi:"Receta SCAVi"};
 const $ = id => document.getElementById(id);
@@ -56,14 +63,47 @@ function activas(c){
   COND_CON_SIN.forEach(id=>{ if(!c[id]) set.add(id.replace("CON_","SIN_")); });
   return set;
 }
-function condsDeConfig(p, cfg){
-  if(p.tipo!=="scavi") return p.perfiles.some(r=>r.opcional==="mosquitero") ? ["CON_MOSQUITERO"] : [];
-  const c = p.src.configs.find(x=>x.tipo===cfg); if(!c) return [];
+function condsSCAVi(c){
   const s=new Set();
   c.perfiles.forEach(cp=>cp.g.forEach(g=>(g.c||[]).forEach(x=>s.add(x))));
   c.herrajes.forEach(h=>["c","cq","cv","ch","cm"].forEach(k=>h[k]&&s.add(h[k])));
-  const base=new Set([...s].map(x=>x.toUpperCase().replace(/^SIN_/,"CON_")));
-  if(base.has("CON_MOSQUITERO") && (base.has("CON_MOSQUITERO_FIJO")||base.has("CON_MOSQUITERO_CORREDIZO"))) base.delete("CON_MOSQUITERO");
+  return new Set([...s].map(x=>x.toUpperCase().replace(/^SIN_/,"CON_")));
+}
+const esPuerta = p => /puerta/i.test(p.tipo==="scavi" ? p.src.nombre : p.nombre);
+function mosqTipos(p, cfg){
+  const d = dib(p, cfg), corr = p.tipo==="scavi" ? d.tipo==="corrediza" : p.tipo==="corrediza";
+  let t = [];
+  if(p.tipo==="scavi"){
+    const c = p.src.configs.find(x=>x.tipo===cfg); if(!c) return [];
+    const s = condsSCAVi(c);
+    if(s.has("CON_MOSQUITERO_CORREDIZO")) t.push("corredizo");
+    if(s.has("CON_MOSQUITERO_FIJO")) t.push("fijo");
+    if(!t.length && s.has("CON_MOSQUITERO")) t.push(corr ? "corredizo" : "fijo");
+  } else {
+    const k = (MQ.kits||{})[p.id] || {}, opc = p.perfiles.concat(p.herrajes||[]).some(r=>r.opcional==="mosquitero");
+    if(!corr) return opc ? ["fijo"] : [];
+    if(k.corredizo || opc) t.push("corredizo");
+    if(k.fijo) t.push("fijo");
+  }
+  if(!corr) return t;
+  if(!mosqHojas(d.code)) return [];
+  if(esPuerta(p) || d.code==="XX") t = t.filter(x=>x!=="fijo");
+  return t;
+}
+function tipoMosq(conds, mt){
+  const t = conds.CON_MOSQUITERO_FIJO ? "fijo" : conds.CON_MOSQUITERO_CORREDIZO ? "corredizo" : conds.CON_MOSQUITERO ? (mt.includes("corredizo") ? "corredizo" : mt[0]) : "sin";
+  return mt.includes(t) ? t : "sin";
+}
+function condsMosq(conds, tm){
+  const c = {...conds}; delete c.CON_MOSQUITERO; delete c.CON_MOSQUITERO_FIJO; delete c.CON_MOSQUITERO_CORREDIZO;
+  if(tm==="corredizo") c.CON_MOSQUITERO_CORREDIZO = true; else if(tm==="fijo") c.CON_MOSQUITERO_FIJO = true;
+  return c;
+}
+function condsDeConfig(p, cfg){
+  if(p.tipo!=="scavi") return [];
+  const c = p.src.configs.find(x=>x.tipo===cfg); if(!c) return [];
+  const base=condsSCAVi(c);
+  [...base].forEach(x=>{ if(/MOSQUITERO/.test(x)) base.delete(x); }); // el mosquitero va en su propio selector
   const vid = VIDRIOS.find(v=>String(v.id)===$("in-vid").value);
   if(fijoFamilia(p, cfg, vid ? vid.tipo : "SENCILLO")) ["CON_ZOCLO_INF","CON_ZOCLO_SUP","CON_ESCALONADO_VERT","CON_ESCALONADO_SUP"].forEach(c=>base.delete(c));
   return [...base].sort();
@@ -146,8 +186,9 @@ function lineal(expr){ const c = evalF(expr,0,0); return {c, a:evalF(expr,1,0)-c
 /* ---------- Receta Cuprum ---------- */
 /* Variante Duovent de una receta Cuprum (datos de las recetas SCAVi):
    perfiles de doble vidrio, herrajes DV y separador por perímetro de cada vidrio */
-function recetaCuprum(p, code, L, H, mosq, lados, tv){
-  const out = recetaCuprumBase(p, code, L, H, mosq, lados);
+function recetaCuprum(p, code, L, H, tm, lados, tv){
+  const out = recetaCuprumBase(p, code, L, H, tm && tm!=="sin", lados);
+  if(p.tipo==="corrediza" && tm && tm!=="sin") kitMosquitero(out, p, code, L, H, tm);
   if(tv!=="DUOVENT") return out;
   const dv = p.duovent;
   if(!dv){ out.notas.unshift("Esta serie no tiene perfiles Duovent en los datos: se cotiza con perfiles de vidrio sencillo y sin separador."); out.sinDV = true; return out; }
@@ -165,6 +206,34 @@ function recetaCuprum(p, code, L, H, mosq, lados, tv){
   out.herrajes.push({clave:"SEP "+dv.sep.tipo, desc:`Separador Duovent ${dv.sep.tipo}`, hid:"sep:"+dv.sep.tipo, qty:{ml}, cantTxt:ml.toFixed(2)+" m",
     formula:`${v.pzs} vidrio(s) × 2 × (ancho + alto)`, puTxt:mxn(dv.sep.pu)+"/m", imp:ml*dv.sep.pu, tags:["duovent"]});
   return out;
+}
+/* Kit de mosquitero (data/mosquiteros.json): lo de la hoja se multiplica por las hojas mosquiteras; lo del cancel va una vez */
+function kitMosquitero(out, p, code, L, H, tm){
+  const k = ((MQ.kits||{})[p.id]||{})[tm]; if(!k) return;
+  const n = code.length, hojas = mosqHojas(code), t = (p.corrediza && p.corrediza.t) || 0, wH = (L + (n-2)*t)/n;
+  (k.cambios||[]).forEach(c=>out.perfiles.forEach(r=>{ if(r.clave===c.de){ r.clave=c.a; r.desc=c.desc+" (lleva mosquitero)"; } }));
+  const perfil = (x, i, donde) => {
+    const cortes=[], f=[];
+    if(donde==="hoja"){ if(x.h){ cortes.push({n:x.h*hojas, len:wH/1000}); f.push(`${x.h}×ancho de hoja`); } if(x.v){ cortes.push({n:x.v*hojas, len:H/1000}); f.push(`${x.v}×H`); } }
+    else { if(x.h){ cortes.push({n:x.h, len:L/1000}); f.push(`${x.h}×L`); } if(x.v){ cortes.push({n:x.v, len:H/1000}); f.push(`${x.v}×H`); } }
+    out.perfiles.push({clave:x.clave, desc:x.desc, m:"mosq", key:`${p.id}:mosq:${donde}:${i}`, cortes, calc:true, estimado:true, base:x,
+      formula:(donde==="hoja" ? `${hojas} hoja(s) mosquitera(s) × (${f.join(" + ")})` : f.join(" + "))});
+  };
+  (k.perfilesCancel||[]).forEach((x,i)=>perfil(x,i,"cancel"));
+  (k.perfilesHoja||[]).forEach((x,i)=>perfil(x,i,"hoja"));
+  const herraje = (x, mult) => {
+    const sh = HERR.get(String(x.id));
+    if(!sh){ out.herrajes.push({clave:"", desc:"Herraje de mosquitero no encontrado ("+x.id+")", cantTxt:"—", puTxt:"—", imp:0, tags:["mosquitero","sin precio"]}); return; }
+    const qty={}, cant=[], pu=[], f=[]; let imp=0;
+    if(x.q){ const q=x.q*mult; qty.pz=q; cant.push(q+" pza"); pu.push(mxn(sh.pu)+"/pza"); imp+=q*sh.pu; f.push(`${x.q} pza`); }
+    if(x.mV||x.mH){ const ml=((x.mV||0)*H + (x.mH||0)*L)/1000*mult; qty.ml=ml; cant.push(ml.toFixed(2)+" ml"); pu.push(mxn(sh.ml)+"/ml"); imp+=ml*sh.ml; f.push([x.mV?`${x.mV}×H`:"", x.mH?`${x.mH}×L`:""].filter(Boolean).join(" + ")); }
+    if(x.tela){ const m2=(wH/1000)*(H/1000)*mult; qty.m2=m2; cant.push(m2.toFixed(2)+" m²"); pu.push(mxn(sh.m2)+"/m²"); imp+=m2*sh.m2; f.push("ancho de hoja × H"); }
+    out.herrajes.push({clave:sh.clave, desc:sh.d, hid:String(sh.id), qty, cantTxt:cant.join(" + "), puTxt:pu.join(" + "), imp, tags:["mosquitero"],
+      formula:(mult>1 ? `${mult} hojas × ` : "") + f.join(" + ")});
+  };
+  (k.herrajesHoja||[]).forEach(x=>herraje(x, hojas));
+  (k.herrajesCancel||[]).forEach(x=>herraje(x, 1));
+  out.notas.push(`Mosquitero ${tm}: ${hojas} hoja(s) mosquitera(s); perfiles y herrajes tomados de la receta SCAVi de la misma serie (por validar).`);
 }
 function recetaCuprumBase(p, code, L, H, mosq, lados){
   const out = {perfiles:[], herrajes:[], notas:[]};
@@ -206,7 +275,7 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   const rowH = p.perfiles.find(r=>r.rol==="hojaH"), aOff = evalF(rowH.corte,0,0), esXX = n===2;
   const W = (L + (n-2)*t)/n + aOff;
   const fW = esXX ? rowH.corte : `(L+${n-2}·t)/${n}${aOff? (aOff>0?"+":"")+aOff : ""}`;
-  const nMosq = Math.ceil(nX/2);
+  const nMosq = mosqHojas(code);
   p.perfiles.forEach((r,i)=>{
     if(!usar(r)) return;
     let pzs=r.pzs, mm=evalF(r.corte,L,H), f=r.corte, calc=false;
@@ -357,7 +426,7 @@ function leerEditor(){
     conds:{...st.conds}, lados:{...st.lados}, subs:JSON.parse(JSON.stringify(st.subs)), extras:JSON.parse(JSON.stringify(st.extras||[]))};
 }
 function cargarEnEditor(pd){
-  st.linea = pd.linea; st.prod = pd.prodId; st.cfg = pd.cfg; st.sel = null; st.selRow = null;
+  st.linea = pd.linea; st.prod = pd.prodId; st.cfg = ESPEJO[pd.cfg] || pd.cfg; st.sel = null; st.selRow = null;
   st.conds = {...(pd.conds||{})}; st.lados = {...LADOS_STD, ...(pd.lados||{})}; st.subs = JSON.parse(JSON.stringify(pd.subs||{})); st.extras = JSON.parse(JSON.stringify(pd.extras||[]));
   $("in-w").value = (+pd.ancho).toFixed(2); $("in-h").value = (+pd.alto).toFixed(2); $("in-q").value = pd.cantidad||1;
   if(ACABADOS.includes(pd.acabado)) $("in-acab").value = pd.acabado;
@@ -370,9 +439,11 @@ function buildPartida(pd){
   const L = Math.round((+pd.ancho||0)*1000)||1800, H = Math.round((+pd.alto||0)*1000)||1200, q = Math.max(1, parseInt(pd.cantidad)||1);
   const acab = pd.acabado, vid = VIDRIOS.find(v=>String(v.id)===String(pd.vidrioId)) || VIDRIOS[0];
   const conds = pd.conds||{}, subs = pd.subs||{}, lados = {...LADOS_STD, ...(pd.lados||{})};
-  const cfg = p.configs.some(c=>c.c===pd.cfg) ? pd.cfg : p.configs[0].c;
-  const act = activas(conds);
-  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : recetaCuprum(p, cfg, L, H, !!conds.CON_MOSQUITERO, lados, vid.tipo);
+  const cfg0 = ESPEJO[pd.cfg] || pd.cfg, cfg = p.configs.some(c=>c.c===cfg0) ? cfg0 : p.configs[0].c;
+  const tm = tipoMosq(conds, mosqTipos(p, cfg));
+  const act = activas(condsMosq(conds, tm));
+  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo);
+  r.mosq = tm;
   // Extras (como SCAVi): se recalculan con las medidas actuales
   (pd.extras||[]).forEach((ex,i)=>{
     const lv = +ex.lv||H/1000, lh = +ex.lh||L/1000;
@@ -439,9 +510,10 @@ function renderCfgs(p){
     return `<button class="cfg" type="button" aria-pressed="${c.c===st.cfg}" data-ci="${i}" title="${esc(c.c)} · ${esc(ESTADO[c.estado])}">${thumb(d.code)}<span>${esc(lab)}</span><i class="dot-${c.estado}"></i></button>`; }).join("");
 }
 function renderConds(p){
-  const cs = p ? condsDeConfig(p, st.cfg) : [];
-  $("opt-conds").innerHTML = cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
-  $("opt-conds").hidden = !cs.length;
+  const cs = p ? condsDeConfig(p, st.cfg) : [], mt = p ? mosqTipos(p, st.cfg) : [], sel = tipoMosq(st.conds, mt);
+  const mq = mt.length ? `<div class="mosq-grp" role="radiogroup" aria-label="Mosquitero"><span class="mosq-t">Mosquitero</span>${["sin",...mt].map(t=>`<label class="check"><input type="radio" name="mosq" data-mosq="${t}"${sel===t?" checked":""}> ${MOSQ_TXT[t]}</label>`).join("")}</div>` : "";
+  $("opt-conds").innerHTML = mq + cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
+  $("opt-conds").hidden = !cs.length && !mt.length;
 }
 const rowOn = (R,r) => st.sel && (R.fijo ? r.m===st.sel : R.p.tipo==="scavi" ? [...st.sel].some(ch=>r.m.includes(ch)) : r.m===st.sel);
 function alternativas(R, r){
@@ -616,6 +688,7 @@ document.addEventListener("change", e=>{
   if(k){ const row=R.perfiles.find(x=>x.key===k); const a=alternativas(R,row)[+e.target.value];
     if(a.clave===row.claveOrig) delete st.subs[k]; else st.subs[k]=a; render(); return; }
   if(e.target.dataset.lado){ st.lados[e.target.dataset.lado]=e.target.value; render(); return; }
+  if(e.target.dataset.mosq){ st.conds = condsMosq(st.conds, e.target.dataset.mosq); render(); return; }
   if(e.target.dataset.cond){ st.conds[e.target.dataset.cond]=e.target.checked; render(); return; }
   if(e.target.closest(".side")) render();
 });
