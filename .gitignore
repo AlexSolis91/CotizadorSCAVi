@@ -1,0 +1,10 @@
+# Catálogo privado de SCAVi (recetas y precios): vive en Firestore, nunca en el repositorio
+data/scavi_cotizador.json
+*.local.json
+# Plantilla de la maqueta y scripts de migración de una sola vez
+src/
+herramientas/armar_index.py
+herramientas/parche_motor.py
+herramientas/bloque_partida.js
+herramientas/poner_login.py
+__pycache__/

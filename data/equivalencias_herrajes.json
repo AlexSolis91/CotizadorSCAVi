@@ -1,0 +1,296 @@
+{
+  "nota": "Clave del manual Cuprum -> id del herraje en el catálogo SCAVi. conf: alta = el código Cuprum aparece en la descripción SCAVi; validada = misma función con otro código, aprobada por el usuario el 2026-11-28. factor 0 = va incluido en otro herraje (no se cobra dos veces).",
+  "eq": {
+    "GN-102": {
+      "id": "23",
+      "conf": "alta"
+    },
+    "GN-102D": {
+      "id": "23",
+      "conf": "alta"
+    },
+    "GN-105": {
+      "id": "75",
+      "conf": "alta"
+    },
+    "GN-147": {
+      "id": "50",
+      "conf": "alta"
+    },
+    "GN-450F": {
+      "id": "166",
+      "conf": "alta"
+    },
+    "GN-451F": {
+      "id": "167",
+      "conf": "alta"
+    },
+    "GN-467": {
+      "id": "63",
+      "conf": "alta"
+    },
+    "GN-481": {
+      "id": "64",
+      "conf": "alta"
+    },
+    "GN-554": {
+      "id": "67",
+      "conf": "alta"
+    },
+    "GN-559F": {
+      "id": "85",
+      "conf": "alta"
+    },
+    "GN-606T": {
+      "id": "100",
+      "conf": "alta"
+    },
+    "GN-607B": {
+      "id": "101",
+      "conf": "alta"
+    },
+    "GN-611": {
+      "id": "148",
+      "conf": "alta"
+    },
+    "GN-614F": {
+      "id": "102",
+      "conf": "alta"
+    },
+    "GN-618A": {
+      "id": "68",
+      "conf": "alta"
+    },
+    "GN-622 CV": {
+      "id": "89",
+      "conf": "alta"
+    },
+    "GN-622 TT": {
+      "id": "90",
+      "conf": "alta"
+    },
+    "GN-622CAHEF": {
+      "id": "92",
+      "conf": "alta"
+    },
+    "GN-623": {
+      "id": "91",
+      "conf": "alta"
+    },
+    "GN-631T": {
+      "id": "77",
+      "conf": "alta"
+    },
+    "GN-632": {
+      "id": "126",
+      "conf": "alta"
+    },
+    "GN-633T": {
+      "id": "78",
+      "conf": "alta"
+    },
+    "GN-634": {
+      "id": "127",
+      "conf": "alta"
+    },
+    "GN-635": {
+      "id": "79",
+      "conf": "alta"
+    },
+    "FN-560": {
+      "id": "115",
+      "conf": "alta"
+    },
+    "FN-604A": {
+      "id": "132",
+      "conf": "alta",
+      "nota": "SCAVi vende contra y gancho juntos (GN-604)"
+    },
+    "FN-604C": {
+      "id": "132",
+      "conf": "alta",
+      "factor": 0,
+      "nota": "incluido en contra y gancho GN-604"
+    },
+    "FN-110P": {
+      "id": "83",
+      "conf": "alta"
+    },
+    "FN-100P": {
+      "id": "47",
+      "conf": "alta"
+    },
+    "EP-0124": {
+      "id": "59",
+      "conf": "alta"
+    },
+    "EP-0135": {
+      "id": "61",
+      "conf": "alta"
+    },
+    "EH-70I": {
+      "id": "80",
+      "conf": "alta"
+    },
+    "VN-E2610NE": {
+      "id": "73",
+      "conf": "alta",
+      "nota": "EP-2610"
+    },
+    "VN-E2609NE": {
+      "id": "48",
+      "conf": "alta",
+      "nota": "EP-2609"
+    },
+    "VN-E2611NE": {
+      "id": "30",
+      "conf": "alta",
+      "nota": "EP-2611"
+    },
+    "VN-E2613NE": {
+      "id": "120",
+      "conf": "alta",
+      "nota": "EP-2613"
+    },
+    "VN-E2002NE": {
+      "id": "24",
+      "conf": "alta",
+      "nota": "E-2002"
+    },
+    "PFNG-0805": {
+      "id": "26",
+      "conf": "alta"
+    },
+    "PFNG-0811": {
+      "id": "34",
+      "conf": "alta"
+    },
+    "PFNG-0817": {
+      "id": "29",
+      "conf": "alta"
+    },
+    "PFNG-1017": {
+      "id": "32",
+      "conf": "alta"
+    },
+    "TMNG-1026": {
+      "id": "27",
+      "conf": "validada"
+    },
+    "TAQ1147": {
+      "id": "5",
+      "conf": "validada"
+    },
+    "HPEN-CALZA": {
+      "id": "3",
+      "conf": "validada"
+    },
+    "PN-0918": {
+      "id": "3",
+      "conf": "validada"
+    },
+    "PN-0922": {
+      "id": "3",
+      "conf": "validada"
+    },
+    "PN-0923": {
+      "id": "3",
+      "conf": "validada"
+    },
+    "GN-123F": {
+      "id": "81",
+      "conf": "validada",
+      "nota": "carretilla Pabose 1 rueda 40 kg S-70"
+    },
+    "GN-601F": {
+      "id": "22",
+      "conf": "validada",
+      "nota": "carretilla Pabose 1 rueda 40 kg"
+    },
+    "FN-552": {
+      "id": "76",
+      "conf": "validada",
+      "nota": "cierre embutido GN-550"
+    },
+    "FN-553": {
+      "id": "76",
+      "conf": "validada",
+      "nota": "cierre embutido GN-550"
+    },
+    "FN-628": {
+      "id": "132",
+      "conf": "validada",
+      "nota": "contra y gancho GN-604"
+    },
+    "VN-19513NE": {
+      "id": "73",
+      "conf": "validada",
+      "nota": "vinil cuña EP-2610"
+    },
+    "B2177000NE": {
+      "id": "1794430343448970",
+      "conf": "validada",
+      "nota": "bisagra de libro 3x3"
+    },
+    "OP1141IE4": {
+      "id": "122",
+      "conf": "validada",
+      "nota": "operador Dawh S-35 GN-134"
+    },
+    "OP1141DE4": {
+      "id": "122",
+      "conf": "validada",
+      "nota": "operador Dawh S-35 GN-134"
+    },
+    "B2176DERNE": {
+      "id": "124",
+      "conf": "validada",
+      "nota": "brazo de fricción 12\" S-35 GN-145"
+    },
+    "B2176IZQNE": {
+      "id": "124",
+      "conf": "validada",
+      "nota": "brazo de fricción 12\" S-35 GN-145"
+    },
+    "CF2149NE": {
+      "id": "123",
+      "conf": "validada",
+      "nota": "cierre final S-35 GN-136"
+    },
+    "GN-476F": {
+      "id": "134",
+      "conf": "validada",
+      "nota": "brazo proyección ES-45"
+    },
+    "T21371000": {
+      "id": "51",
+      "conf": "validada",
+      "nota": "tensor 3/8\" 1.20 m"
+    },
+    "T2137120": {
+      "id": "51",
+      "conf": "validada",
+      "nota": "tensor 3/8\" 1.20 m"
+    },
+    "PN-0924": {
+      "id": "99",
+      "conf": "validada",
+      "nota": "corta vientos GN-605 Premium"
+    },
+    "GN-638": {
+      "id": "79",
+      "conf": "validada",
+      "nota": "cortaviento S-70 GN-635"
+    },
+    "CHAPA": {
+      "id": "105",
+      "conf": "validada",
+      "nota": "chapa c/manija Dawh 585"
+    },
+    "CERRADURA": {
+      "id": "105",
+      "conf": "validada",
+      "nota": "chapa c/manija Dawh 585"
+    }
+  }
+}

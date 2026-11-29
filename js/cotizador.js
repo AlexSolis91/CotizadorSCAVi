@@ -1,0 +1,582 @@
+(function(){
+/* =====================================================================
+   Cotizador por líneas — motor y pantalla
+   Dos fuentes de recetas:
+   · Cuprum (data/recetas_cuprum.json): tablas de descuentos de los manuales Eurovent.
+   · SCAVi (data/scavi_cotizador.json, privado): recetas y precios exportados de SCAVi; se calculan
+     con la misma lógica que cotizarPartida() de SCAVi.
+   ===================================================================== */
+const DB = window.__DATOS.rec;
+const SC = window.__DATOS.sc;
+const LINEAS = ["Panorama","Eurovent Classic","Eurovent Premium","Canceles de Baño","Fachadas","Domos","Barandales","Canceles Templados"];
+const ESTADO = {oficial:"Tabla oficial Cuprum", solucion:"Solución típica Cuprum · cortes calculados", derivada:"Configuración derivada · por validar", scavi:"Receta SCAVi"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const mxn = v => "$" + (v||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
+const m3 = m => (+m).toFixed(3);
+const toMM = v => { const n = parseFloat(String(v).replace(",", ".")); if(!isFinite(n)||n<=0) return 0; return Math.round(n < 20 ? n*1000 : n); };
+const norm = s => String(s||"").replace(/\s+/g,"").toLowerCase();
+
+/* ---------- Catálogo SCAVi ---------- */
+const PERF = new Map(); const PERF_L = [];
+SC.perfiles.forEach(([clave,acabado,nombre,pml,prov,tramo])=>{ const o={clave,acabado,nombre,pml,prov,tramo:tramo||6.1}; PERF.set(norm(acabado)+"|"+clave,o); PERF_L.push(o); });
+const perfilCat = (clave, acabado) => PERF.get("sinacabado|"+clave) || PERF.get(norm(acabado)+"|"+clave) || null;
+const HERR = new Map(SC.herrajes.map(h=>[String(h.id),h]));
+const VIDRIOS = SC.vidrios.slice().sort((a,b)=>a.d.localeCompare(b.d,"es"));
+const ACABADOS = ["Negro","Blanco","Gris Europa","Chocolate","Hueso","Natural Mate"];
+
+/* ---------- Productos ---------- */
+const SCP = SC.recetas.map(r=>({id:r.id, nombre:r.nombre, tipo:"scavi", fuente:"scavi", src:r, configs:r.configs.map(c=>({c:c.tipo, estado:"scavi"}))}));
+const REEMPLAZADOS = new Set(["cl-f35","cl-f70","cl-f140"]); // ahora vienen de SCAVi (módulos, Duovent, zoclos)
+const prods = l => l.startsWith("Eurovent") ? SCP.filter(p=>p.src.linea===l).concat((DB.lineas[l]||[]).filter(p=>!REEMPLAZADOS.has(p.id))) : SCP.filter(p=>p.src.linea===l);
+const prodById = id => Object.values(DB.lineas).flat().concat(SCP).find(p=>p.id===id);
+const st = {linea:"Panorama", prod:null, cfg:null, sel:null, selRow:null, subs:{}, conds:{}, lados:{}, extras:[]};
+
+/* ---------- Dibujo de una configuración ---------- */
+function dib(p, cfg){
+  if(p.tipo!=="scavi") return {code:cfg, tipo:p.tipo};
+  const s = String(cfg).toUpperCase().replace(/\s+/g,"");
+  if(/^[OXF]+$/.test(s)) return {code:s.replace(/F/g,"O"), tipo:s.includes("X")?"corrediza":"fijo"};
+  const m = String(cfg).match(/(\d+)\s*MODULO/i); if(m) return {code:"O".repeat(Math.min(+m[1],20)), tipo:"fijo"};
+  if(/DOBLE/i.test(cfg)) return {code:"AA", tipo:"puerta"};
+  if(/PUERTA|INDIVIDUAL/i.test(cfg)) return {code:"A", tipo:"puerta"};
+  return {code:"O", tipo:"fijo"};
+}
+
+/* ---------- Condiciones (misma semántica que SCAVi) ---------- */
+const COND_CON_SIN=["CON_ZOCLO_INF","CON_ZOCLO_SUP","CON_ESCALONADO_VERT","CON_ESCALONADO_SUP","CON_COMERCIAL","CON_RESIDENCIAL","CON_RESIDENCIAL_Z6","CON_RESIDENCIAL_Z10","CON_DUELA_50","CON_DUELA_50_2C","CON_DUELA_1C","CON_DUELA_2C","CON_LOUVER","CON_LOUVER_50","CON_INTERMEDIO_1H","CON_INTERMEDIO_2H","CON_INTERMEDIO_4_1H","CON_INTERMEDIO_4_2H"];
+const COND_TXT={CON_ZOCLO_INF:"Zoclo inferior",CON_ZOCLO_SUP:"Zoclo superior",CON_ESCALONADO_VERT:"Escalonado vertical",CON_ESCALONADO_SUP:"Escalonado superior",
+  CON_MOSQUITERO_CORREDIZO:"Mosquitero corredizo",CON_MOSQUITERO_FIJO:"Mosquitero fijo",CON_MOSQUITERO:"Mosquitero",CON_DUELA_HORIZONTAL:"Duela horizontal",
+  CON_DUELA_VERTICAL:"Duela vertical",CON_COMERCIAL:"Comercial",CON_RESIDENCIAL:"Residencial",CON_RESIDENCIAL_Z6:"Residencial zoclo 6\"",CON_RESIDENCIAL_Z10:"Residencial zoclo 10\"",
+  CON_LOUVER:"Louver",CON_INTERMEDIO_1H:"Intermedio",CON_DUELA_1C:"Duela 1 cara"};
+function activas(c){
+  const set=new Set(["SIEMPRE"]);
+  Object.keys(c).forEach(k=>{ if(c[k]) set.add(k); });
+  if(c.CON_MOSQUITERO||c.CON_MOSQUITERO_FIJO||c.CON_MOSQUITERO_CORREDIZO) set.add("CON_MOSQUITERO"); else set.add("SIN_MOSQUITERO");
+  COND_CON_SIN.forEach(id=>{ if(!c[id]) set.add(id.replace("CON_","SIN_")); });
+  return set;
+}
+function condsDeConfig(p, cfg){
+  if(p.tipo!=="scavi") return p.perfiles.some(r=>r.opcional==="mosquitero") ? ["CON_MOSQUITERO"] : [];
+  const c = p.src.configs.find(x=>x.tipo===cfg); if(!c) return [];
+  const s=new Set();
+  c.perfiles.forEach(cp=>cp.g.forEach(g=>(g.c||[]).forEach(x=>s.add(x))));
+  c.herrajes.forEach(h=>["c","cq","cv","ch","cm"].forEach(k=>h[k]&&s.add(h[k])));
+  const base=new Set([...s].map(x=>x.toUpperCase().replace(/^SIN_/,"CON_")));
+  if(base.has("CON_MOSQUITERO") && (base.has("CON_MOSQUITERO_FIJO")||base.has("CON_MOSQUITERO_CORREDIZO"))) base.delete("CON_MOSQUITERO");
+  const vid = VIDRIOS.find(v=>String(v.id)===$("in-vid").value);
+  if(fijoFamilia(p, cfg, vid ? vid.tipo : "SENCILLO")) ["CON_ZOCLO_INF","CON_ZOCLO_SUP","CON_ESCALONADO_VERT","CON_ESCALONADO_SUP"].forEach(c=>base.delete(c));
+  return [...base].sort();
+}
+
+/* ---------- Modelo de fijo por lados (reglas del usuario) ----------
+   Estándar: bolsa superior, bolsa en los dos laterales (los que pegan al muro), escalonado + junquillo inferior.
+   Cada lado puede ser Bolsa, Escalonado + junquillo (mismo corte) o, arriba/abajo, Zoclo + 2 junquillos.
+   Los perfiles cambian con el vidrio (sencillo / Duovent) según la receta SCAVi. Intermedios y tapas se respetan. */
+const LADOS = ["sup","izq","der","inf"];
+const LADO_TXT = {sup:"Superior", inf:"Inferior", izq:"Lateral izquierdo", der:"Lateral derecho"};
+const TIPO_TXT = {bolsa:"Bolsa", escalonado:"Escalonado + junquillo", zoclo:"Zoclo + 2 junquillos"};
+const LADOS_STD = {sup:"bolsa", izq:"bolsa", der:"bolsa", inf:"escalonado"};
+const up = s => String(s||"").toUpperCase().trim();
+const gc = g => (g.c||[]).map(up);
+function fijoFamilia(p, cfgName, tv){
+  if(!p || p.tipo!=="scavi") return null;
+  const cfg = p.src.configs.find(c=>c.tipo===cfgName);
+  if(!cfg || dib(p,cfgName).tipo!=="fijo") return null;
+  const ps = cfg.perfiles.filter(cp=>!cp.tv || cp.tv===tv);
+  const esZ = cp => cp.g.length && cp.g.every(g=>gc(g).some(c=>c.startsWith("CON_ZOCLO")));
+  const bolsa = ps.find(cp=>/^BOLSA/.test(up(cp.n)));
+  const esc = ps.find(cp=>/^ESCALONADO/.test(up(cp.n)));
+  const junqs = ps.filter(cp=>/^JUNQUILLO/.test(up(cp.n)));
+  const jun = junqs.find(cp=>!esZ(cp)), jz = junqs.find(esZ);
+  const zoc = ps.find(cp=>/^ZOCLO/.test(up(cp.n)));
+  if(!bolsa || !esc || !jun) return null;
+  const spec = (cp, re) => { const g = cp && (cp.g.find(g=>g.t==="horizontal" && gc(g).some(c=>re.test(c))) || cp.g.find(g=>g.t==="horizontal" && !gc(g).length)); return g ? {n:g.n||1, d:g.d||1} : {n:1, d:1}; };
+  return {cfg, bolsa, esc, jun, zoc: zoc&&jz ? zoc : null, jz: zoc&&jz ? jz : null,
+          hEsc: spec(esc,/SIN_ZOCLO_INF/), hZoc: spec(zoc,/CON_ZOCLO/), hJz: spec(jz,/CON_ZOCLO/)};
+}
+function ladosValidos(F, lados){
+  const l = {...LADOS_STD, ...(lados||{})};
+  LADOS.forEach(k=>{ if(l[k]==="zoclo" && (!F.zoc || (k!=="sup" && k!=="inf"))) l[k] = LADOS_STD[k]; });
+  return l;
+}
+function condsFijo(act, l){
+  const s = new Set([...act].filter(c=>!/_(ZOCLO_INF|ZOCLO_SUP|ESCALONADO_VERT|ESCALONADO_SUP)$/.test(c)));
+  const pon = (id, on) => s.add((on?"CON_":"SIN_")+id);
+  pon("ZOCLO_INF", l.inf==="zoclo"); pon("ZOCLO_SUP", l.sup==="zoclo");
+  pon("ESCALONADO_VERT", l.izq==="escalonado" || l.der==="escalonado"); pon("ESCALONADO_SUP", l.sup==="escalonado");
+  return s;
+}
+function filasFijo(F, l, W, H, p){
+  const rows = [];
+  const fila = (cp, lado, cortes, acomp) => ({key:`${p.id}:lado:${lado}:${acomp?"j":"p"}`, clave:cp.clave, desc:cp.n, sufijo:LADO_TXT[lado], cortes,
+    m:"f-"+lado, lado, acomp, claveReceta:cp.clave, alt:[], formula:cortes.map(c=>`${c.n}×${lado==="izq"||lado==="der"?"alto":"ancho"}${c.d>1?"/"+c.d:""}`).join(" + ")});
+  LADOS.forEach(lado=>{
+    const horiz = lado==="sup" || lado==="inf", largo = horiz ? W : H, tipo = l[lado];
+    if(tipo==="bolsa") rows.push(fila(F.bolsa, lado, [{n:1, len:largo, d:1}]));
+    else if(tipo==="escalonado"){
+      const s = horiz ? F.hEsc : {n:1, d:1}, c = [{n:s.n, len:largo/s.d, d:s.d}];
+      rows.push(fila(F.esc, lado, c)); rows.push(fila(F.jun, lado, c.map(x=>({...x})), "escalonado"));
+    } else if(tipo==="zoclo"){
+      rows.push(fila(F.zoc, lado, [{n:F.hZoc.n, len:W/F.hZoc.d, d:F.hZoc.d}]));
+      rows.push(fila(F.jz, lado, [{n:F.hJz.n, len:W/F.hJz.d, d:F.hJz.d}], "zoclo"));
+    }
+  });
+  return rows;
+}
+// Grupos de bolsa que NO son laterales ni superior (intermedios, travesaños)
+function restoBolsa(b){
+  const gs = b.g.map(g=>({...g}));
+  const iL = gs.findIndex(g=>g.t==="vertical" && gc(g).includes("SIN_ESCALONADO_VERT"));
+  if(iL>=0) gs.splice(iL,1); else { const u = gs.find(g=>g.t==="vertical" && !gc(g).length && g.n>=2); if(u) u.n -= 2; }
+  const iS = gs.findIndex(g=>g.t==="horizontal" && gc(g).some(c=>c==="SIN_ESCALONADO_SUP" || c==="SIN_ZOCLO_SUP"));
+  if(iS>=0) gs.splice(iS,1); else { const u = gs.find(g=>g.t==="horizontal" && !gc(g).length && g.n>=1); if(u) u.n -= 1; }
+  return gs.filter(g=>!gc(g).some(c=>/ZOCLO|ESCALONADO/.test(c)));
+}
+
+/* ---------- Fórmulas de los manuales Cuprum: L, H en mm ---------- */
+function evalF(expr, L, H){
+  let s = String(expr).replace(/\s+/g,"").replace(/H1/g,"H");
+  if(!/^[0-9LH+\-*/().]+$/.test(s)) return NaN;
+  s = s.replace(/(\d)([LH(])/g,"$1*$2").replace(/\)([\dLH(])/g,")*$1");
+  try { return Function("L","H","return ("+s+")")(L,H); } catch(e){ return NaN; }
+}
+function lineal(expr){ const c = evalF(expr,0,0); return {c, a:evalF(expr,1,0)-c, b:evalF(expr,0,1)-c}; }
+
+/* ---------- Receta Cuprum ---------- */
+function recetaCuprum(p, code, L, H, mosq, lados){
+  const out = {perfiles:[], herrajes:[], notas:[]};
+  const conf = p.configs.find(c=>c.c===code) || p.configs[0];
+  out.estado = conf.estado;
+  const usar = r => !r.opcional || (r.opcional==="mosquitero" && mosq);
+  const fila = (r,i,pzs,mm,f,calc)=>({...r, key:p.id+":"+i, cortes:[{n:pzs,len:mm/1000}], formula:f, calc, base:r});
+  if(p.tipo!=="corrediza"){
+    // Fijo Cuprum con bolsa/escalonado/junquillo: mismo modelo por lados que los fijos SCAVi
+    const fb=p.tipo==="fijo" && p.perfiles.find(r=>/^bolsa/i.test(r.desc)&&r.m==="lat"), fs=p.tipo==="fijo" && p.perfiles.find(r=>/^bolsa/i.test(r.desc)&&r.m==="sup"),
+          fe=p.perfiles.find(r=>/^escalonado/i.test(r.desc)), fj=p.perfiles.find(r=>/^junquillo/i.test(r.desc));
+    if(fb && fs && fe && fj){
+      const l = {...LADOS_STD, ...(lados||{})}; LADOS.forEach(k=>{ if(l[k]==="zoclo") l[k]=LADOS_STD[k]; });
+      out.fijo = {lados:l, zoclo:false};
+      LADOS.forEach(lado=>{
+        const horiz = lado==="sup"||lado==="inf", fx = horiz ? fs.corte : fb.corte, mm = evalF(fx,L,H);
+        const fila2 = (r, acomp) => ({clave:r.clave, desc:r.desc, sufijo:LADO_TXT[lado], key:`${p.id}:lado:${lado}:${acomp?"j":"p"}`, cortes:[{n:1,len:mm/1000}], formula:fx, m:"f-"+lado, lado, acomp, alt:[], base:r});
+        if(l[lado]==="bolsa") out.perfiles.push(fila2(fb));
+        else { out.perfiles.push(fila2(fe)); out.perfiles.push(fila2(fj,"escalonado")); }
+      });
+      const v=p.vidrio; out.vidrio={pzs:v.pzs, w:evalF(v.L,L,H)/1000, h:evalF(v.H,L,H)/1000, fL:v.L, fH:v.H};
+      p.herrajes.filter(usar).forEach(h=>out.herrajes.push(herrajeCuprum(h,L,H,1,1,false)));
+      return out;
+    }
+    p.perfiles.forEach((r,i)=>{ if(usar(r)) out.perfiles.push(fila(r,i,r.pzs,evalF(r.corte,L,H),r.corte,false)); });
+    const v=p.vidrio; out.vidrio={pzs:v.pzs, w:evalF(v.L,L,H)/1000, h:evalF(v.H,L,H)/1000, fL:v.L, fH:v.H};
+    // Regla de bisagras (usuario): por hoja, 2 hasta 2.64 m², 3 si supera 2.64 m², 4 si supera 3 m²
+    const hojas=code.length, areaHoja=(L/1000/hojas)*(H/1000), nBis = areaHoja>3?4 : areaHoja>2.64?3 : 2;
+    p.herrajes.filter(usar).forEach(h=>{
+      const bis = p.tipo==="puerta" && /bisagra/i.test(h.desc);
+      out.herrajes.push(herrajeCuprum(bis ? {...h, cant:String(nBis*hojas), estimado:false, desc:`${h.desc} · ${nBis} por hoja (${areaHoja.toFixed(2)} m²)`} : h, L,H,1,1,false));
+    });
+    return out;
+  }
+  const n=code.length, nX=[...code].filter(c=>c==="X").length;
+  // Adaptador OXXO (usuario): solo donde dos hojas corredizas cierran al centro (OXXO, OOXXOO, XXXX, XXX-XXX, OXXXXO…)
+  const meet = (n>2 && n%2===0 && code===[...code].reverse().join("") && code[n/2-1]==="X" && code[n/2]==="X") ? 1 : 0;
+  const juntas=n-1-meet, t=p.corrediza.t;
+  const rowH = p.perfiles.find(r=>r.rol==="hojaH"), aOff = evalF(rowH.corte,0,0), esXX = n===2;
+  const W = (L + (n-2)*t)/n + aOff;
+  const fW = esXX ? rowH.corte : `(L+${n-2}·t)/${n}${aOff? (aOff>0?"+":"")+aOff : ""}`;
+  const nMosq = Math.ceil(nX/2);
+  p.perfiles.forEach((r,i)=>{
+    if(!usar(r)) return;
+    let pzs=r.pzs, mm=evalF(r.corte,L,H), f=r.corte, calc=false;
+    if(r.rol==="hojaH"){ pzs=2*n; mm=W; f=fW; calc=!esXX; }
+    else if(r.rol==="hojaV"){ pzs=2*n; calc=!esXX; }
+    else if(r.rol==="cerco"){ pzs=2+2*meet; calc=!!meet; }
+    else if(r.rol==="traslape"){ pzs=2*juntas; calc=!esXX; }
+    else if(r.rol==="mosqH"){ pzs=2*nMosq; mm=W-aOff+evalF(r.corte,0,0); calc=!esXX; f=esXX?r.corte:"hoja + ("+(evalF(r.corte,0,0)-aOff)+")"; }
+    else if(r.rol==="mosqV"){ pzs=2*nMosq; calc=!esXX; }
+    out.perfiles.push(fila(r,i,pzs,mm,f,calc));
+  });
+  if(meet && p.corrediza.adaptadorO){
+    const ad=p.corrediza.adaptadorO, vert=p.perfiles.find(r=>r.rol==="cerco"||r.rol==="hojaV");
+    out.perfiles.push({clave:ad.clave, desc:ad.desc+" (cierre al centro)", m:"adap", key:p.id+":adap", cortes:[{n:meet,len:evalF(vert.corte,L,H)/1000}], formula:vert.corte+" · 1 por encuentro al centro", calc:true, estimado:true, base:ad});
+  }
+  const v=p.vidrio, gOff=evalF(v.L,0,0);
+  out.vidrio={pzs:n, w:(W-aOff+gOff)/1000, h:evalF(v.H,L,H)/1000, fL:esXX?v.L:"hoja + ("+(gOff-aOff)+")", fH:v.H};
+  const fac = {hoja:n/2, movil:nX/2, junta:juntas, fija:1};
+  p.herrajes.filter(usar).forEach(h=>out.herrajes.push(herrajeCuprum(h,L,H,fac[h.base||"fija"]??1, h.base==="hoja"?n/2:1, !esXX && h.base && h.base!=="fija")));
+  if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t) ÷ ${n}${aOff?(aOff>0?" + ":" − ")+Math.abs(aOff)+" mm":""}, con t = ${t} mm (por validar).`);
+  return out;
+}
+function herrajeCuprum(h, L, H, f, fH, calc){
+  let cant;
+  if(h.u==="m"){ const q=lineal(h.cant); cant=(q.a*L + q.b*H*fH + q.c*fH)/1000; }
+  else if(h.u==="cartucho"){ cant=Math.max(1,Math.ceil(evalF(h.cant,L,H))); }
+  else { cant=Math.round(evalF(h.cant,L,H)*f); }
+  const eq = (DB.equivHerrajes||{})[h.clave], sh = eq && HERR.get(String(eq.id));
+  let pu, precioTag, desc=h.desc;
+  if(sh){
+    pu = (h.u==="m" ? sh.ml : sh.pu) * (eq.factor ?? 1);
+    precioTag = eq.conf==="media" ? "equivalencia por validar" : null;
+    desc = h.desc + " → " + sh.d + (eq.factor===0 ? " (incluido)" : "");
+  } else { pu = precioHerrajeEj(h); precioTag = "precio ejemplo"; }
+  return {clave:h.clave, desc, hid: sh ? String(eq.id) : "cu:"+h.clave, qty: h.u==="m"?{ml:cant}:h.u==="cartucho"?{cart:cant}:{pz:cant},
+          cantTxt:(h.u==="m"?cant.toFixed(2):cant)+" "+h.u, formula:h.cant, puTxt:mxn(pu)+"/"+h.u, imp:cant*pu,
+          tags:[h.estimado?"estimado":calc?"calculado":null, precioTag].filter(Boolean)};
+}
+function hash(s){ let x=0; for(const c of String(s)) x=(x*31+c.charCodeAt(0))>>>0; return x; }
+function precioHerrajeEj(h){
+  const d=h.desc.toLowerCase();
+  const tabla=[["multipunto",1450],["cerradura",650],["chapa",620],["manilla",520],["operador",380],["carretilla 2",210],["carretilla",95],["brazo",160],["cierre",165],["broche",150],["bisagra",120],["tensor",140],["gancho",85],["contra",45],["flecha",40],["enganche",48],["candado",38],["jaladera",110],["uñero",35],["cortavient",18],["tapa",9],["escuadra",6],["calza",3],["pasador",95],["soporte",55],["tapón",2.5],["taquete",1.5],["pija",1.2],["silicón",98],["felpa",7],["empaque",9],["vinil",8],["epdm",11],["cola de rata",6]];
+  const hit=tabla.find(([k])=>d.includes(k)); return hit?hit[1]:25;
+}
+
+/* ---------- Receta SCAVi (port de cotizarPartida) — W, H en metros ---------- */
+function evalGrupos(gs, W, H, act){
+  const cortes=[], ori=new Set();
+  gs.forEach(g=>{
+    if(g.c && !g.c.some(c=>act.has(String(c).toUpperCase()))) return;
+    const n = g.auto ? (g.t==="horizontal"?H:W)>0 ? Math.ceil((g.t==="horizontal"?H:W)/g.auto-1e-6) : 0 : (g.n||0);
+    const len = g.t==="fijo" ? (g.l||0) : g.t==="vertical" ? H/(g.d||1) : W/(g.d||1);
+    if(!n || !len) return;
+    cortes.push({n,len}); ori.add(g.t==="vertical"?"v":"h");
+  });
+  return {cortes, ori};
+}
+function recetaSCAVi(p, cfgName, W, H, act, vid, lados){
+  const out = {perfiles:[], herrajes:[], notas:[], estado:"scavi"};
+  const cfg = p.src.configs.find(c=>c.tipo===cfgName) || p.src.configs[0];
+  const tvSel = vid ? vid.tipo : "SENCILLO";
+  const F = fijoFamilia(p, cfgName, tvSel);
+  if(F){
+    lados = ladosValidos(F, lados);
+    act = condsFijo(act, lados);
+    out.fijo = {lados, zoclo:!!F.zoc};
+    out.perfiles.push(...filasFijo(F, lados, W, H, p));
+    // Resto de la receta: intermedios de bolsa (sin laterales ni superior), tapas, travesaños…
+    const gB = restoBolsa(F.bolsa);
+    const rb = evalGrupos(gB, W, H, act);
+    if(rb.cortes.length) out.perfiles.push({key:p.id+":mul", clave:F.bolsa.clave, desc:F.bolsa.n, sufijo:"Intermedios", cortes:rb.cortes, m:"f-mul", claveReceta:F.bolsa.clave, alt:[], formula:"según receta SCAVi"});
+  }
+  const enFamilia = cp => F && [F.bolsa,F.esc,F.jun,F.zoc,F.jz].includes(cp);
+  // Regla de bisagras (usuario) también para puertas SCAVi: 2 / 3 (>2.64 m²) / 4 (>3 m²) por hoja.
+  // No aplica a pivotes ni bisagras de piso; "PAR BISAGRA" se cuenta por par.
+  const dd = dib(p, cfgName), esPuerta = dd.tipo==="puerta", hojas = dd.code.length;
+  const areaHoja = (W/hojas)*H, nBis = areaHoja>3?4 : areaHoja>2.64?3 : 2;
+  cfg.perfiles.forEach((cp,pi)=>{
+    if(cp.tv && cp.tv!==tvSel) return;
+    if(enFamilia(cp)) return;
+    const {cortes, ori} = evalGrupos(cp.g, W, H, act);
+    if(!cortes.length) return;
+    out.perfiles.push({key:p.id+":"+pi, clave:cp.clave, desc:cp.n, cortes, m:F?"f-mul":([...ori].join("")||"h"), claveReceta:cp.clave,
+      alt:(cp.g.flatMap(g=>g.op||[])).map(([clave,desc])=>({clave,desc})), formula:cp.g.map(g=>`${g.n}×${g.t==="vertical"?"alto":g.t==="fijo"?g.l+"m":"ancho"}${g.d>1?"/"+g.d:""}`).join(" + ")});
+  });
+  cfg.herrajes.forEach(ch=>{
+    if(ch.c && !act.has(ch.c.toUpperCase())) return;
+    if(ch.tv && ch.tv!==tvSel) return;
+    const h = HERR.get(String(ch.id));
+    if(!h){ out.herrajes.push({clave:"", desc:ch.n+" (no encontrado en catálogo)", cantTxt:"—", puTxt:"—", imp:0, tags:["sin precio"]}); return; }
+    let costo=0; const cant=[], pu=[], qty={};
+    const vA = (ch.mv||0)>0 && act.has((ch.cv||"SIEMPRE").toUpperCase()), hA = (ch.mh||0)>0 && act.has((ch.ch||"SIEMPRE").toUpperCase());
+    const ml = (vA?ch.mv*H:0)+(hA?ch.mh*W:0);
+    if(ml>0){ costo+=(h.ml||0)*ml; cant.push(ml.toFixed(2)+" ml"); pu.push(mxn(h.ml)+"/ml"); qty.ml=ml; }
+    const esBis = esPuerta && /BISAGRA/i.test(h.d) && !/PISO|HIDRAULICA/i.test(h.d), esPar = /^PAR\b/i.test(h.d.trim());
+    if(esBis && (ch.q||0)>0) ch = {...ch, q: esPar ? Math.ceil(nBis*hojas/2) : nBis*hojas};
+    const cA = (ch.q||0)>0 && act.has((ch.cq||"SIEMPRE").toUpperCase());
+    let nCortes=0; if(ch.pcp>0 && ch.pcc) out.perfiles.forEach(r=>{ if(r.claveReceta===ch.pcc) r.cortes.forEach(c=>nCortes+=c.n); });
+    const pz=(cA?ch.q:0)+(nCortes>0?ch.pcp*nCortes:0);
+    if(pz>0){ costo+=(h.pu||0)*pz; cant.push(pz+" pza"); pu.push(mxn(h.pu)+"/pza"); qty.pz=pz; }
+    if((h.m2||0)>0 && act.has((ch.cm||"SIEMPRE").toUpperCase())){ const m2=(W/(ch.da||1))*(H/(ch.dh||1)); costo+=h.m2*m2; cant.push(m2.toFixed(2)+" m²"); pu.push(mxn(h.m2)+"/m²"); qty.m2=m2; }
+    if(costo===0) return;
+    out.herrajes.push({hid:String(h.id), qty, clave:h.clave, desc:h.d+(esBis?` · ${nBis} por hoja (${areaHoja.toFixed(2)} m²)${esPar?", por par":""}`:""), cantTxt:cant.join(" + "), puTxt:pu.join(" + "), imp:costo, tags:[]});
+  });
+  out.vidrio = {pzs:1, w:W, h:H, fL:"ancho", fH:"alto", scavi:true, sep: vid && vid.tipo==="DUOVENT" && p.src.sepPrecio>0 ? {ml:(cfg.sepV||0)*H+(cfg.sepH||0)*W, pu:p.src.sepPrecio, nom:p.src.sep} : null};
+  return out;
+}
+
+/* ---------- Partida completa ----------
+   pd (datos de una partida, lo que se guarda en el proyecto):
+   {linea, prodId, cfg, ancho, alto (m), cantidad, acabado, vidrioId, ubicacion, conds, lados, subs, extras}
+   extras: {tipo:"perfil", clave, v, lv, h, lh} | {tipo:"herraje", herrajeId, cant, v, lv, h, lh}
+   (v/h = número de cortes verticales/horizontales; lv/lh = largo en m, 0 = alto/ancho de la partida) */
+function leerEditor(){
+  const L = toMM($("in-w").value)||1800, H = toMM($("in-h").value)||1200;
+  return {linea:st.linea, prodId:st.prod, cfg:st.cfg, ancho:L/1000, alto:H/1000,
+    cantidad:Math.max(1, parseInt($("in-q").value)||1), acabado:$("in-acab").value, vidrioId:$("in-vid").value,
+    ubicacion:($("in-ubi")&&$("in-ubi").value||"").trim(),
+    conds:{...st.conds}, lados:{...st.lados}, subs:JSON.parse(JSON.stringify(st.subs)), extras:JSON.parse(JSON.stringify(st.extras||[]))};
+}
+function cargarEnEditor(pd){
+  st.linea = pd.linea; st.prod = pd.prodId; st.cfg = pd.cfg; st.sel = null; st.selRow = null;
+  st.conds = {...(pd.conds||{})}; st.lados = {...LADOS_STD, ...(pd.lados||{})}; st.subs = JSON.parse(JSON.stringify(pd.subs||{})); st.extras = JSON.parse(JSON.stringify(pd.extras||[]));
+  $("in-w").value = (+pd.ancho).toFixed(2); $("in-h").value = (+pd.alto).toFixed(2); $("in-q").value = pd.cantidad||1;
+  if(ACABADOS.includes(pd.acabado)) $("in-acab").value = pd.acabado;
+  if(VIDRIOS.some(v=>String(v.id)===String(pd.vidrioId))) $("in-vid").value = String(pd.vidrioId);
+  if($("in-ubi")) $("in-ubi").value = pd.ubicacion||"";
+  render();
+}
+function buildPartida(pd){
+  const p = prodById(pd.prodId); if(!p) return null;
+  const L = Math.round((+pd.ancho||0)*1000)||1800, H = Math.round((+pd.alto||0)*1000)||1200, q = Math.max(1, parseInt(pd.cantidad)||1);
+  const acab = pd.acabado, vid = VIDRIOS.find(v=>String(v.id)===String(pd.vidrioId)) || VIDRIOS[0];
+  const conds = pd.conds||{}, subs = pd.subs||{}, lados = {...LADOS_STD, ...(pd.lados||{})};
+  const cfg = p.configs.some(c=>c.c===pd.cfg) ? pd.cfg : p.configs[0].c;
+  const act = activas(conds);
+  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : recetaCuprum(p, cfg, L, H, !!conds.CON_MOSQUITERO, lados);
+  // Extras (como SCAVi): se recalculan con las medidas actuales
+  (pd.extras||[]).forEach((ex,i)=>{
+    const lv = +ex.lv||H/1000, lh = +ex.lh||L/1000;
+    if(ex.tipo==="perfil"){
+      const cortes=[]; if(+ex.v>0) cortes.push({n:+ex.v, len:lv}); if(+ex.h>0) cortes.push({n:+ex.h, len:lh});
+      if(cortes.length) r.perfiles.push({key:"ex:"+i, clave:String(ex.clave), desc:ex.desc||String(ex.clave), cortes, m:"x", extra:i, alt:[],
+        formula:[+ex.v>0?`${ex.v}×${ex.lv?ex.lv+" m":"alto"}`:"", +ex.h>0?`${ex.h}×${ex.lh?ex.lh+" m":"ancho"}`:""].filter(Boolean).join(" + ")});
+    } else {
+      const h = HERR.get(String(ex.herrajeId));
+      if(!h){ r.herrajes.push({clave:"", desc:"Herraje extra no encontrado", cantTxt:"—", puTxt:"—", imp:0, tags:["extra","sin precio"], extra:i}); return; }
+      const ml = (+ex.v||0)*lv + (+ex.h||0)*lh, pz = +ex.cant||0, cant=[], pu=[], qty={}; let costo=0;
+      if(ml>0){ costo += (h.ml||0)*ml; cant.push(ml.toFixed(2)+" ml"); pu.push(mxn(h.ml)+"/ml"); qty.ml=ml; }
+      if(pz>0){ costo += (h.pu||0)*pz; cant.push(pz+" pza"); pu.push(mxn(h.pu)+"/pza"); qty.pz=pz; }
+      r.herrajes.push({hid:String(h.id), qty, clave:h.clave, desc:h.d, cantTxt:cant.join(" + ")||"—", puTxt:pu.join(" + ")||"—", imp:costo, tags:["extra"], extra:i});
+    }
+  });
+  r.perfiles.forEach(x=>{
+    x.claveOrig = x.clave;
+    const s=subs[x.key]; if(s){ x.clave=s.clave; x.desc=s.desc||x.desc; }
+    const cat = perfilCat(x.clave, acab);
+    if(cat && (p.tipo==="scavi" || x.extra!=null)) x.desc = cat.nombre;
+    x.cat = cat;
+    x.ml = x.cortes.reduce((a,c)=>a+c.n*c.len,0);
+    x.pu = cat ? cat.pml : (p.tipo==="scavi" || x.extra!=null ? 0 : 58+(hash(x.clave)%90));
+    x.precioFuente = cat ? "scavi" : (p.tipo==="scavi" || x.extra!=null ? "sin" : "ejemplo");
+    x.imp = x.ml*x.pu;
+  });
+  const v=r.vidrio; v.id=vid.id; v.d=vid.d; v.tipo=vid.tipo; v.pu=vid.m2; v.m2=v.pzs*v.w*v.h; v.imp=v.m2*v.pu;
+  if(v.sep){ v.sepImp=v.sep.ml*v.sep.pu; v.imp+=v.sepImp; }
+  r.sP = r.perfiles.reduce((a,x)=>a+x.imp,0); r.sH = r.herrajes.reduce((a,x)=>a+x.imp,0); r.sV=v.imp;
+  Object.assign(r,{p, pd, L, H, q, acabado:acab, cfg, draw:dib(p,cfg), unit:r.sP+r.sH+r.sV});
+  return r;
+}
+function build(){
+  const p = prodById(st.prod); if(!p || !prods(st.linea).includes(p)) return null;
+  return buildPartida(leerEditor());
+}
+
+/* ---------- Pantalla ---------- */
+function dirOf(i,n){ return n===1?1:(i===0?1:i===n-1?-1:(i%2?1:-1)); }
+function thumb(code){
+  const W=88,H=56,n=code.length,pw=(W-8)/n; let s=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="2" y="2" width="${W-4}" height="${H-4}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+  for(let i=0;i<n;i++){const x=4+i*pw, cx=x+pw/2, cy=H/2, L=code[i];
+    s+=`<rect x="${x+.5}" y="5" width="${Math.max(1,pw-1)}" height="${H-10}" fill="var(--glass)" stroke="currentColor" stroke-width=".8"/>`;
+    if(L==="X"){const d=dirOf(i,n); s+=`<path d="M${cx-8} ${cy}h16 M${cx+8*d} ${cy} l${-4*d} -4 M${cx+8*d} ${cy} l${-4*d} 4" fill="none" stroke="currentColor" stroke-width="1.4"/>`;}
+    else if(L==="A"){const r=(n>1&&i===0); s+=`<path d="M${r?x+3:x+pw-2} 6L${r?x+pw-2:x+3} ${cy}L${r?x+3:x+pw-2} ${H-6}" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2"/>`;}
+    else if(L==="P"){s+=`<path d="M${x+3} 6L${cx} ${H-6}L${x+pw-2} 6" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2"/>`;}
+    else if(n<=6){s+=`<text x="${cx}" y="${cy+3}" text-anchor="middle" font-size="9" font-family="IBM Plex Mono,monospace" fill="currentColor" opacity=".6">F</text>`;}}
+  return s+"</svg>";
+}
+function renderLines(){ $("lines").innerHTML = LINEAS.map(l=>`<button class="chip${prods(l).length?"":" off"}" type="button" aria-pressed="${l===st.linea}" data-l="${esc(l)}">${esc(l)}</button>`).join(""); }
+function renderProds(){
+  const ps=prods(st.linea);
+  if(!ps.length){ $("prods").innerHTML=`<p class="empty">No hay recetas de ${esc(st.linea)} en los manuales Cuprum ni en SCAVi. Se pueden capturar cuando tenga la información.</p>`; return; }
+  $("prods").innerHTML = ps.map(p=>`<button class="prod" type="button" aria-pressed="${p.id===st.prod}" data-p="${p.id}">${esc(p.nombre)}<small>${p.configs.length} conf.</small></button>`).join("");
+}
+function renderCfgs(p){
+  if(!p){ $("cfgs").innerHTML=""; $("cfg-count").textContent=""; return; }
+  if(!p.configs.some(c=>c.c===st.cfg)) st.cfg=p.configs[0].c;
+  $("cfg-count").textContent=`· ${p.configs.length} disponibles`;
+  $("cfgs").innerHTML = p.configs.map((c,i)=>{ const d=dib(p,c.c); const lab=c.c.length>9?c.c.replace(/MODULOS?/i,"MÓD."):c.c;
+    return `<button class="cfg" type="button" aria-pressed="${c.c===st.cfg}" data-ci="${i}" title="${esc(c.c)} · ${esc(ESTADO[c.estado])}">${thumb(d.code)}<span>${esc(lab)}</span><i class="dot-${c.estado}"></i></button>`; }).join("");
+}
+function renderConds(p){
+  const cs = p ? condsDeConfig(p, st.cfg) : [];
+  $("opt-conds").innerHTML = cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
+  $("opt-conds").hidden = !cs.length;
+}
+const rowOn = (R,r) => st.sel && (R.fijo ? r.m===st.sel : R.p.tipo==="scavi" ? [...st.sel].some(ch=>r.m.includes(ch)) : r.m===st.sel);
+function alternativas(R, r){
+  if(R.p.tipo!=="scavi") return [{clave:r.base.clave, desc:r.base.desc}, ...(r.base.alt||[])];
+  const acab=$("in-acab").value, orig=perfilCat(r.claveOrig,acab), w=(orig?orig.nombre:r.desc).split(/[\s.]+/)[0].toUpperCase();
+  const lista=[{clave:r.claveOrig, desc:orig?orig.nombre:r.desc}, ...r.alt];
+  PERF_L.forEach(x=>{ if(norm(x.acabado)===norm(acab) && x.nombre.toUpperCase().startsWith(w) && !lista.some(y=>y.clave===x.clave)) lista.push({clave:x.clave, desc:x.nombre}); });
+  return lista.slice(0,25);
+}
+function renderDetail(R){
+  if(!R){ $("rec").innerHTML=`<tr><td colspan="6" class="empty">Elija un producto con receta.</td></tr>`; $("totals").innerHTML=""; $("det-note").textContent=""; return; }
+  let h=`<tr class="grp"><td colspan="5">Perfiles · acabado ${esc($("in-acab").value)}</td><td class="r">${mxn(R.sP)}</td></tr>`;
+  R.perfiles.forEach(r=>{
+    const on=rowOn(R,r), abierto=st.selRow===r.key, alts=abierto&&!r.lado?alternativas(R,r):[];
+    const opLado = r.lado&&!r.acomp ? ["bolsa","escalonado"].concat(R.fijo.zoclo&&(r.lado==="sup"||r.lado==="inf")?["zoclo"]:[]) : [];
+    const selLado = abierto&&opLado.length ? `<div class="swap"><select data-lado="${r.lado}" aria-label="Perfil del lado ${esc(LADO_TXT[r.lado])}">${opLado.map(t=>`<option value="${t}"${R.fijo.lados[r.lado]===t?" selected":""}>${esc(TIPO_TXT[t])}</option>`).join("")}</select></div>` : "";
+    const lab = r.sufijo ? ` <span class="lado">· ${esc(r.sufijo)}</span>` : "";
+    const acompTag = (r.acomp ? ` <span class="tg calc">va con ${esc(r.acomp)}</span>` : "") + (r.extra!=null ? ` <span class="tg ext">extra</span><button class="del-ex" type="button" data-del-extra="${r.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>` : "");
+    const tags=[r.estimado?'<span class="tg est">estimado</span>':r.calc?'<span class="tg calc">calculado</span>':"",
+      r.precioFuente==="ejemplo"?'<span class="tg est">precio ejemplo</span>':r.precioFuente==="sin"?'<span class="tg bad">sin precio en este acabado</span>':""].join(" ");
+    h+=`<tr class="row${on?" on":""}${abierto?" open":""}" data-r="${esc(r.m)}" data-k="${esc(r.key)}" title="Corte: ${esc(r.formula)}"><td class="cl">${esc(r.clave)}</td><td><span class="pname">${esc(r.desc)}</span>${lab}${acompTag} ${tags}${r.clave!==r.claveOrig?' <span class="changed">· cambiado</span>':""}${r.lado&&!r.acomp&&R.fijo.lados[r.lado]!==LADOS_STD[r.lado]?' <span class="changed">· cambiado</span>':""}<span class="pos">Corte ${esc(r.formula)}</span>${selLado}${abierto&&alts.length>1?`<div class="swap"><select data-swap="${esc(r.key)}" aria-label="Cambiar perfil">${alts.map((a,k)=>`<option value="${k}"${a.clave===r.clave?" selected":""}>${esc(a.clave)} · ${esc(a.desc)}</option>`).join("")}</select></div>`:""}</td>`+
+       `<td class="r cort">${r.cortes.map(c=>`${c.n} × ${m3(c.len)}`).join(" + ")}<span class="u">m</span></td><td class="r">${r.ml.toFixed(2)}<span class="u">ml</span></td><td class="r">${mxn(r.pu)}<span class="u">/ml</span></td><td class="r">${mxn(r.imp)}</td></tr>`;
+  });
+  h+=`<tr class="grp"><td colspan="5">Herrajes y accesorios</td><td class="r">${mxn(R.sH)}</td></tr>`;
+  R.herrajes.forEach(x=>{ const tags=x.tags.map(t=>`<span class="tg ${t==="calculado"?"calc":t==="sin precio"?"bad":t==="extra"?"ext":"est"}">${t}</span>`).join(" ")+(x.extra!=null?`<button class="del-ex" type="button" data-del-extra="${x.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>`:"");
+    h+=`<tr${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}</td><td class="r">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${esc(x.puTxt)}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
+  const v=R.vidrio;
+  h+=`<tr class="grp"><td colspan="5">Vidrio</td><td class="r">${mxn(R.sV)}</td></tr>`;
+  h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r">${v.pzs} × ${m3(v.w)} × ${m3(v.h)}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${mxn(v.pu)}<span class="u">/m²</span></td><td class="r">${mxn(v.imp)}</td></tr>`;
+  $("rec").innerHTML=h;
+  $("det-note").textContent=`Por pieza · ${R.perfiles.length} perfiles, ${R.herrajes.length} herrajes`;
+  $("totals").innerHTML=`<div><span class="k">Perfiles</span><span class="v">${mxn(R.sP)}</span></div><div><span class="k">Herrajes</span><span class="v">${mxn(R.sH)}</span></div><div><span class="k">Vidrio</span><span class="v">${mxn(R.sV)}</span></div><div><span class="k">Precio unitario</span><span class="v">${mxn(R.unit)}</span></div>`+
+    `<div class="grand"><span class="k">Total de la partida <span class="x">${R.q} pza × ${mxn(R.unit)} · sin IVA</span></span><span class="v">${mxn(R.unit*R.q)}</span></div>`;
+}
+
+/* ---------- Elevación ---------- */
+
+/* Dibujo del fijo por lados: bolsa, escalonado (con junquillo) o zoclo en cada lado */
+function dibFijo(R, x0, y0, fw, fh, f, SEL){
+  const L=R.fijo.lados, n=R.draw.code.length;
+  const grosor = t => t==="zoclo" ? f*2.4 : t==="escalonado" ? f*1.15 : f;
+  const tS=grosor(L.sup), tI=grosor(L.inf), tL=grosor(L.izq), tR=grosor(L.der);
+  const lado = (id, t, x, y, w, h) => { const on=SEL==="f-"+id, horiz=w>=h;
+    let o=`<g class="lado-${t}"><rect class="mem${on?" on":""}" data-m="f-${id}" x="${x}" y="${y}" width="${w}" height="${h}"><title>${LADO_TXT[id]}: ${TIPO_TXT[t]}</title></rect>`;
+    if(t!=="bolsa"){ // junquillo: franja del lado del vidrio
+      const j=Math.max(2,f*0.3);
+      const jx = horiz ? x : (id==="izq" ? x+w-j : x), jy = horiz ? (id==="sup" ? y+h-j : y) : y;
+      o+=`<rect class="jq" data-m="f-${id}" x="${jx}" y="${jy}" width="${horiz?w:j}" height="${horiz?j:h}"/>`;
+    }
+    if(t==="zoclo") o+=`<text class="dim lbl" x="${x+w/2}" y="${y+h/2+4}" text-anchor="middle">ZOCLO</text>`;
+    return o+"</g>"; };
+  let o = lado("sup",L.sup,x0,y0,fw,tS) + lado("inf",L.inf,x0,y0+fh-tI,fw,tI) + lado("izq",L.izq,x0,y0+tS,tL,fh-tS-tI) + lado("der",L.der,x0+fw-tR,y0+tS,tR,fh-tS-tI);
+  const ix=x0+tL, iy=y0+tS, iw=fw-tL-tR, ih=fh-tS-tI, pw=iw/n;
+  for(let i=0;i<n;i++){ const x=ix+i*pw, a=i>0?f/2:0, b=i<n-1?f/2:0;
+    o+=`<rect class="glass" x="${x+a+1}" y="${iy+1}" width="${Math.max(1,pw-a-b-2)}" height="${Math.max(1,ih-2)}"/>`;
+    if(i>0) o+=`<rect class="mem${SEL==="f-mul"?" on":""}" data-m="f-mul" x="${x-f/2}" y="${iy}" width="${f}" height="${ih}"><title>Intermedio</title></rect>`;
+    if(n<=8) o+=`<text class="dim" x="${x+pw/2}" y="${iy+ih/2+4}" text-anchor="middle">${n>1?"F":"FIJO"}</text>`; }
+  return o;
+}
+function renderElev(R){
+  if(!R){ $("elev").innerHTML=""; return; }
+  const box=$("elev").getBoundingClientRect();
+  const VW=Math.max(320,Math.round(box.width)||420), VH=Math.max(220,Math.round(box.height)||300);
+  $("elev").innerHTML = elevSVG(R, VW, VH, st.sel);
+}
+// Elevación como texto SVG: la pantalla la usa con selección; el PDF sin selección
+function elevSVG(R, VW, VH, SEL){
+  const padL=14,padR=34,padT=8,padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
+  let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
+  const x0=padL+(aw-fw)/2, y0=padT+(ah-fh)/2, sc=fw/R.L;
+  const f=Math.max(6,Math.min(14,55*sc)), hf=Math.max(5,Math.min(11,45*sc));
+  const esSC = R.p.tipo==="scavi";
+  const has = m => esSC ? !["adap","jun","ht","hinf"].includes(m) : R.perfiles.some(r=>r.m===m);
+  const mem = (m,x,y,w,h) => { if(!(w>0&&h>0)) return ""; const id = esSC ? (w>=h?"h":"v") : m;
+    const on = SEL && (esSC ? SEL.includes(id) : SEL===id);
+    return `<rect class="mem${on?" on":""}" data-m="${id}" x="${x}" y="${y}" width="${w}" height="${h}"/>`; };
+  const top = has("sup")?"sup":has("supinf")?"supinf":null, bot = has("inf")?"inf":has("supinf")?"supinf":null;
+  let s=`<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Elevación ${esc(R.cfg)}">`;
+  if(R.fijo){ s+=dibFijo(R, x0, y0, fw, fh, f, SEL); } else {
+  if(top) s+=mem(top,x0,y0,fw,f);
+  if(bot) s+=mem(bot,x0,y0+fh-f,fw,f);
+  s+=mem("lat",x0,y0+(top?f:0),f,fh-(top?f:0)-(bot?f:0))+mem("lat",x0+fw-f,y0+(top?f:0),f,fh-(top?f:0)-(bot?f:0));
+  const ix=x0+f, iy=y0+(top?f:0), iw=fw-2*f, ih=fh-(top?f:0)-(bot?f:0);
+  const {code,tipo}=R.draw, n=code.length, v=R.p.vidrio||{L:"",H:""};
+  const cols = /L\/2/.test(v.L)&&tipo!=="corrediza"&&n===1?2:1, rows=/H\/4/.test(v.H)?4:/H\/2/.test(v.H)?2:1;
+  function panes(x,y,w,h){ let o=""; const cw=w/cols, rh=h/rows;
+    for(let c=0;c<cols;c++) for(let r=0;r<rows;r++) o+=`<rect class="glass" x="${x+c*cw+1}" y="${y+r*rh+1}" width="${Math.max(1,cw-2)}" height="${Math.max(1,rh-2)}"/>`;
+    for(let c=1;c<cols;c++) o+=mem(has("inter")?"inter":"jun",x+c*cw-hf/3,y,hf/1.5,h);
+    for(let r=1;r<rows;r++) o+=mem(has("inter")?"inter":"jun",x,y+r*rh-hf/3,w,hf/1.5);
+    return o; }
+  if(tipo==="fijo"){
+    const pw=iw/n;
+    for(let i=0;i<n;i++){ const x=ix+i*pw;
+      if(i>0) s+=mem("lat",x-f/2,iy,f,ih);
+      s+=panes(x+(i>0?f/2:0)+2,iy+2,pw-(i>0?f/2:0)-(i<n-1?f/2:0)-4,ih-4);
+      if(n<=8) s+=`<text class="dim" x="${x+pw/2}" y="${iy+ih/2+4}" text-anchor="middle">${n>1?"F":"FIJO"}</text>`; }
+    const j=Math.max(3,hf*.45); if(has("jun")) s+=mem("jun",ix+2,iy+2,iw-4,j)+mem("jun",ix+2,iy+ih-2-j,iw-4,j)+mem("jun",ix+2,iy+2+j,j,ih-4-2*j)+mem("jun",ix+iw-2-j,iy+2+j,j,ih-4-2*j);
+  } else if(tipo==="corrediza"){
+    const pw=iw/n;
+    for(let i=0;i<n;i++){
+      const L=code[i], x=ix+i*pw, ov=hf*.6, lx=x-(i>0?ov:0), lw=pw+(i>0?ov:0)+(i<n-1?ov:0);
+      s+=`<rect class="glass" x="${lx+hf}" y="${iy+hf}" width="${lw-2*hf}" height="${ih-2*hf}"/>`;
+      s+=mem("hh",lx,iy,lw,hf)+mem("hh",lx,iy+ih-hf,lw,hf);
+      const lId=(i===0||!has("ht"))?"hc":"ht", rId=(i===n-1||!has("ht"))?"hc":"ht";
+      s+=mem(lId,lx,iy+hf,hf,ih-2*hf)+mem(rId,lx+lw-hf,iy+hf,hf,ih-2*hf);
+      const cx=lx+lw/2, cy=iy+ih/2;
+      if(L==="X"){ const d=dirOf(i,n), a=Math.min(22,pw/4); s+=`<path class="glyph" d="M${cx-a} ${cy}h${2*a} M${cx+a*d} ${cy} l${-7*d} -6 M${cx+a*d} ${cy} l${-7*d} 6"/>`; }
+      else { s+=`<text class="dim" x="${cx}" y="${cy+4}" text-anchor="middle">FIJO</text>`; }
+    }
+    if(has("adap")) s+=mem("adap",ix+iw/2-hf*0.4,iy+hf,hf*0.8,ih-2*hf);
+  } else {
+    const pw=iw/n;
+    for(let i=0;i<n;i++){
+      const x=ix+i*pw, w=pw;
+      if(i>0 && has("inter")) s+=mem("inter",x-f/2,iy,f,ih);
+      s+=panes(x+hf,iy+hf,w-2*hf,ih-2*hf);
+      s+=mem("hh",x,iy,w,hf)+mem(has("hinf")?"hinf":"hh",x,iy+ih-hf,w,hf)+mem("hc",x,iy+hf,hf,ih-2*hf)+mem("hc",x+w-hf,iy+hf,hf,ih-2*hf);
+      const L=code[i];
+      if(L==="P") s+=`<path class="glyph" stroke-dasharray="5 4" d="M${x+hf} ${iy+hf}L${x+w/2} ${iy+ih-hf}L${x+w-hf} ${iy+hf}"/>`;
+      else { const left=(n>1&&i===0); s+=`<path class="glyph" stroke-dasharray="5 4" d="M${left?x+hf:x+w-hf} ${iy+hf}L${left?x+w-hf:x+hf+4} ${iy+ih/2}L${left?x+hf:x+w-hf} ${iy+ih-hf}"/>`; }
+    }
+  }
+  }
+  const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
+  const xd=x0+fw+12; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`;
+  return s+"</svg>";
+}
+
+/* ---------- Ciclo ---------- */
+let R;
+function render(){
+  renderLines(); renderProds();
+  const p=prodById(st.prod), ok = p && prods(st.linea).includes(p);
+  renderCfgs(ok?p:null); renderConds(ok?p:null);
+  R = ok ? build() : null;
+  if(R){
+    const conf=p.configs.find(c=>c.c===st.cfg);
+    const fuente = p.fuente==="scavi" ? `precios del catálogo SCAVi (exportado ${SC.exportado})` : `${p.fuente==="classic"?"Manual Eurovent Classic":"Manual Eurovent Premium"}, pág. PDF ${p.pdf} · precios SCAVi donde existe la clave`;
+    $("ai-text").innerHTML = `<b>${esc(p.nombre)} · ${esc(st.cfg)}</b> · ${esc(ESTADO[conf.estado])} · ${esc(fuente)}${R.notas.length?" · "+esc(R.notas[0]):""}`;
+    $("ai-strip").className = "ai-strip st-"+conf.estado;
+    $("crumbs").textContent = `${p.nombre} · ${st.cfg}`;
+  } else {
+    $("ai-text").textContent = `Sin recetas para ${st.linea}.`;
+    $("ai-strip").className = "ai-strip st-none";
+  }
+  renderElev(R); renderDetail(R);
+}
+function medidasTipicas(id){
+  const p=prodById(id); if(!p) return; const nm=(p.nombre+" "+(p.src?p.src.linea:"")).toLowerCase(); const d=dib(p,p.configs[0].c);
+  const m = /fachada/.test(nm)?[3.00,3.00] : /domo/.test(nm)?[2.00,1.50] : /espejo|sifon/.test(nm)?[1.00,1.00]
+          : d.tipo==="puerta"||p.tipo==="puerta" ? [0.90,2.10] : d.tipo==="corrediza" ? (nm.includes("puerta")?[1.80,2.10]:/baño|bano/.test(nm)?[1.40,1.90]:[1.80,1.20])
+          : p.tipo==="batiente" && p.configs[0].c==="AA" ? [1.20,1.00] : (p.tipo==="batiente"||p.tipo==="proyectable") ? [0.80,0.60] : [1.20,1.20];
+  $("in-w").value=m[0].toFixed(2); $("in-h").value=m[1].toFixed(2);
+}
+function elegirProducto(id){ st.prod=id; st.cfg=null; st.sel=null; st.selRow=null; st.subs={}; st.conds={}; st.lados={...LADOS_STD}; st.extras=[]; medidasTipicas(id); }
+function select(m, key){
+  if(key){ st.selRow = st.selRow===key?null:key; st.sel = st.selRow ? m : null; }
+  else { st.sel = st.sel===m?null:m; st.selRow = null;
+    if(st.sel && R){ const r=R.perfiles.find(x=>R.fijo?(x.m===m&&!x.acomp):R.p.tipo==="scavi"?x.m.includes(m):x.m===m); if(r) st.selRow=r.key; } }
+  render(); const tr=document.querySelector("tr.row.on"); if(tr) tr.scrollIntoView({block:"nearest"});
+}
+document.addEventListener("click", e=>{
+  const l=e.target.closest("[data-l]"); if(l){ st.linea=l.dataset.l; const ps=prods(st.linea); if(ps.length) elegirProducto(ps[0].id); render(); return; }
+  const p=e.target.closest("[data-p]"); if(p){ elegirProducto(p.dataset.p); render(); return; }
+  const c=e.target.closest("[data-ci]"); if(c){ const pr=prodById(st.prod); st.cfg=pr.configs[+c.dataset.ci].c; st.sel=null; st.selRow=null; render(); return; }
+  const m=e.target.closest("[data-m]"); if(m){ select(m.dataset.m); return; }
+  if(e.target.closest("select")) return;
+  const r=e.target.closest("tr[data-k]"); if(r) select(r.dataset.r, r.dataset.k);
+});
+document.addEventListener("change", e=>{
+  const k=e.target.dataset.swap;
+  if(k){ const row=R.perfiles.find(x=>x.key===k); const a=alternativas(R,row)[+e.target.value];
+    if(a.clave===row.claveOrig) delete st.subs[k]; else st.subs[k]=a; render(); return; }
+  if(e.target.dataset.lado){ st.lados[e.target.dataset.lado]=e.target.value; render(); return; }
+  if(e.target.dataset.cond){ st.conds[e.target.dataset.cond]=e.target.checked; render(); return; }
+  if(e.target.closest(".side")) render();
+});
+document.addEventListener("input", e=>{ if(e.target.matches(".side input[type=number]")) render(); });
+document.addEventListener("click", e=>{ const d=e.target.closest("[data-del-extra]"); if(d){ e.stopPropagation(); st.extras.splice(+d.dataset.delExtra,1); render(); } }, true);
+
+/* ---------- Arranque ---------- */
+$("in-acab").innerHTML = ACABADOS.map(a=>`<option${a==="Negro"?" selected":""}>${a}</option>`).join("");
+$("in-vid").innerHTML = VIDRIOS.map(v=>`<option value="${v.id}"${v.d==="Cristal Claro 6 mm"?" selected":""}>${esc(v.d)}</option>`).join("");
+let rt; const re=()=>{ clearTimeout(rt); rt=setTimeout(()=>R&&renderElev(R),60); };
+window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObserver(re).observe($("elev"));
+elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
+render();
+window.dispatchEvent(new Event("cotizador-listo"));
+window.__cot = window.COT = {build, buildPartida, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
+  perfilCat, PERF_L, HERR, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto};
+})();

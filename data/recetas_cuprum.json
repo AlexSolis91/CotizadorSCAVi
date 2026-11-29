@@ -1,0 +1,3844 @@
+{
+ "version": "2026-11-28",
+ "nota": "Transcrito de las TABLAS DE DESCUENTOS y listas de accesorios de los manuales Cuprum 2024-2025. L = ancho del cancel, H = alto del cancel, en mm. 'pdf' = número de página del archivo PDF. Herrajes con estimado=true no traen cantidad en el manual: la cantidad es propuesta y debe validarse. En corredizas, solo la configuración XX tiene tabla oficial; las demás se calculan con el parámetro 't' (traslape entre hojas, por validar).",
+ "fuentes": {
+  "classic": "Catalogo-de-Lujo-Classic-2024-2025-V_241007.pdf (Manual Eurovent Classic, MEC-2024)",
+  "premium": "Catalogo-de-Lujo-Premium-2024-2025-V_240928.pdf (Manual Eurovent Premium)"
+ },
+ "lineas": {
+  "Eurovent Classic": [
+   {
+    "id": "cl-f35",
+    "nombre": "Fijo Serie 35",
+    "tipo": "fijo",
+    "fuente": "classic",
+    "pdf": 9,
+    "configs": [
+     {
+      "c": "O",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "12606",
+      "desc": "Bolsa",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "12606",
+      "desc": "Bolsa",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "sup"
+     },
+     {
+      "clave": "12608",
+      "desc": "Escalonado",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "inf"
+     },
+     {
+      "clave": "12609",
+      "desc": "Junquillo",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-75",
+     "H": "H-75",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2609NE",
+      "desc": "Empaque EZ",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza de silicón",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PFNG-0817",
+      "desc": "Pija #8 x 1 1/2\"",
+      "cant": "4",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "cl-f50",
+    "nombre": "Fijo Serie 50",
+    "tipo": "fijo",
+    "fuente": "classic",
+    "pdf": 14,
+    "configs": [
+     {
+      "c": "O",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "12604",
+      "desc": "Bolsa",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "12604",
+      "desc": "Bolsa",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "sup"
+     },
+     {
+      "clave": "12513",
+      "desc": "Escalonado",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "inf"
+     },
+     {
+      "clave": "12507",
+      "desc": "Junquillo",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-75",
+     "H": "H-75",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2609NE",
+      "desc": "Empaque EZ",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza 1/4\" x 3/8\" x 4\"",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PFNG-1017",
+      "desc": "Pija #10 x 1 1/2\"",
+      "cant": "4",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "cl-f60",
+    "nombre": "Fijo Serie 60",
+    "tipo": "fijo",
+    "fuente": "classic",
+    "pdf": 20,
+    "configs": [
+     {
+      "c": "O",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "82079",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "L",
+      "m": "sup",
+      "alt": [
+       {
+        "clave": "82093",
+        "desc": "Escalonado"
+       }
+      ]
+     },
+     {
+      "clave": "82079",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "alt": [
+       {
+        "clave": "82093",
+        "desc": "Escalonado"
+       }
+      ]
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "L-43",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "H-43",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-45",
+     "H": "H-45",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-498",
+      "desc": "Escuadra de botón contramarco",
+      "cant": "4",
+      "u": "pza"
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza"
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "1",
+      "u": "pza"
+     },
+     {
+      "clave": "EN-1012",
+      "desc": "Empaque respaldo",
+      "cant": "2L+2H",
+      "u": "m"
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña",
+      "cant": "2L+2H",
+      "u": "m"
+     }
+    ]
+   },
+   {
+    "id": "cl-f70",
+    "nombre": "Fijo Serie 70",
+    "tipo": "fijo",
+    "fuente": "classic",
+    "pdf": 26,
+    "configs": [
+     {
+      "c": "O",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "22504",
+      "desc": "Bolsa",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "22504",
+      "desc": "Bolsa",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "sup"
+     },
+     {
+      "clave": "22513",
+      "desc": "Escalonado",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "inf"
+     },
+     {
+      "clave": "42507",
+      "desc": "Junquillo",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-75",
+     "H": "H-75",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2609NE",
+      "desc": "Empaque EZ",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PFNG-1017",
+      "desc": "Pija #10 x 1 1/2\"",
+      "cant": "4",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "cl-f140",
+    "nombre": "Fijo Serie 140",
+    "tipo": "fijo",
+    "fuente": "classic",
+    "pdf": 33,
+    "configs": [
+     {
+      "c": "O",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "13614",
+      "desc": "Bolsa",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "13614",
+      "desc": "Bolsa",
+      "pzs": 1,
+      "corte": "L-102",
+      "m": "sup"
+     },
+     {
+      "clave": "13617",
+      "desc": "Escalonado",
+      "pzs": 1,
+      "corte": "L-102",
+      "m": "inf"
+     },
+     {
+      "clave": "13616",
+      "desc": "Junquillo",
+      "pzs": 1,
+      "corte": "L-102",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-83",
+     "H": "H-83",
+     "esp": "9 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "VN-E2609NE",
+      "desc": "Empaque EZ",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PFNG-1017",
+      "desc": "Pija #10 x 1 1/2\"",
+      "cant": "4",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "cl-c50",
+    "nombre": "Ventana corrediza S50",
+    "tipo": "corrediza",
+    "fuente": "classic",
+    "pdf": 46,
+    "pdfSoluciones": 36,
+    "corrediza": {
+     "t": 25,
+     "adaptadorO": {
+      "clave": "50701",
+      "desc": "Adaptador OXXO"
+     }
+    },
+    "configs": [
+     {
+      "c": "XX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XO",
+      "estado": "oficial"
+     },
+     {
+      "c": "OX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XOX",
+      "estado": "solucion"
+     },
+     {
+      "c": "XXXX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXXO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OXO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OXX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XXO",
+      "estado": "derivada"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "68844",
+      "desc": "Jamba",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "rol": "marco"
+     },
+     {
+      "clave": "68842",
+      "desc": "Riel",
+      "pzs": 2,
+      "corte": "L-20",
+      "m": "supinf",
+      "rol": "marco"
+     },
+     {
+      "clave": "68843",
+      "desc": "Zoclo",
+      "pzs": 4,
+      "corte": "L/2-2",
+      "m": "hh",
+      "rol": "hojaH"
+     },
+     {
+      "clave": "68850",
+      "desc": "Cerco",
+      "pzs": 2,
+      "corte": "H-66",
+      "m": "hc",
+      "rol": "cerco"
+     },
+     {
+      "clave": "68845",
+      "desc": "Traslape",
+      "pzs": 2,
+      "corte": "H-66",
+      "m": "ht",
+      "rol": "traslape"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-84",
+     "H": "H-160",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "EH-01",
+      "desc": "Empaque de hermeticidad",
+      "cant": "4",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-001",
+      "desc": "Carretilla ajustable de baleros",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-552",
+      "desc": "Broche mini 160 mm (embutido)",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-556B",
+      "desc": "Flecha",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-556C",
+      "desc": "Contra",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-190",
+      "desc": "Cortaviento",
+      "cant": "2",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren con válvula",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-105",
+      "desc": "Tapón desagüe",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-696",
+      "desc": "Tapa traslape",
+      "cant": "4",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "VN-19513NE",
+      "desc": "Vinil cuña para cristal",
+      "cant": "2L+4H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "4L+6H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza de silicón",
+      "cant": "4",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "PFNG-0811",
+      "desc": "Pija #8 x 1\" cabeza fijadora",
+      "cant": "17",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "PFNG-0805",
+      "desc": "Pija #8 x 1/2\" cabeza plana",
+      "cant": "4",
+      "u": "pza",
+      "base": "fija"
+     }
+    ]
+   },
+   {
+    "id": "cl-c60v",
+    "nombre": "Ventana corrediza S60",
+    "tipo": "corrediza",
+    "fuente": "classic",
+    "pdf": 62,
+    "pdfSoluciones": 48,
+    "corrediza": {
+     "t": 25,
+     "adaptadorO": {
+      "clave": "62078",
+      "desc": "Adaptador OXXO"
+     }
+    },
+    "configs": [
+     {
+      "c": "XX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XO",
+      "estado": "solucion"
+     },
+     {
+      "c": "OX",
+      "estado": "solucion"
+     },
+     {
+      "c": "XOX",
+      "estado": "solucion"
+     },
+     {
+      "c": "XXXX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXXO",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OXX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XXO",
+      "estado": "derivada"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "88300",
+      "desc": "Jamba (riel triple)",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "rol": "marco"
+     },
+     {
+      "clave": "88300",
+      "desc": "Riel cabezal triple",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf",
+      "rol": "marco",
+      "alt": [
+       {
+        "clave": "87896",
+        "desc": "Marco 2 vías S-60"
+       }
+      ]
+     },
+     {
+      "clave": "62066",
+      "desc": "Cerco",
+      "pzs": 4,
+      "corte": "H-57",
+      "m": "hc",
+      "rol": "hojaV"
+     },
+     {
+      "clave": "62066",
+      "desc": "Cabezal-zoclo",
+      "pzs": 4,
+      "corte": "L/2",
+      "m": "hh",
+      "rol": "hojaH"
+     },
+     {
+      "clave": "62070",
+      "desc": "Traslape",
+      "pzs": 2,
+      "corte": "H-57",
+      "m": "ht",
+      "rol": "traslape"
+     },
+     {
+      "clave": "68337",
+      "desc": "Zoclo-cabezal mosquitero",
+      "pzs": 2,
+      "corte": "L/2",
+      "m": "mosq",
+      "rol": "mosqH",
+      "opcional": "mosquitero"
+     },
+     {
+      "clave": "68337",
+      "desc": "Cerco mosquitero",
+      "pzs": 2,
+      "corte": "H-57",
+      "m": "mosq",
+      "rol": "mosqV",
+      "opcional": "mosquitero"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-82",
+     "H": "H-138",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "FN-492E",
+      "desc": "Enganche",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-492F",
+      "desc": "Flecha",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-552",
+      "desc": "Cierre chico",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-105",
+      "desc": "Tapón desagüe",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-493F",
+      "desc": "Carretilla (25 kg x pza)",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-497A",
+      "desc": "Candado antielevación",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-498",
+      "desc": "Escuadra de botón contramarco",
+      "cant": "4",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-499",
+      "desc": "Escuadra de botón de hoja",
+      "cant": "8",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren con válvula",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "16",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-696",
+      "desc": "Tapa traslape",
+      "cant": "4",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-695",
+      "desc": "Cortavientos",
+      "cant": "2",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "VN-E2610NE",
+      "desc": "Empaque cuña",
+      "cant": "2L+4H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "4L+6H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "VN-E2002NE",
+      "desc": "Empaque cola de rata (mosquitero)",
+      "cant": "1L+2H",
+      "u": "m",
+      "base": "fija",
+      "opcional": "mosquitero"
+     },
+     {
+      "clave": "GN-559F",
+      "desc": "Uñero embutido (mosquitero)",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija",
+      "opcional": "mosquitero"
+     },
+     {
+      "clave": "GN-499",
+      "desc": "Escuadra mosquitero",
+      "cant": "4",
+      "u": "pza",
+      "base": "fija",
+      "opcional": "mosquitero"
+     },
+     {
+      "clave": "GN-493F",
+      "desc": "Carretilla mosquitero",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija",
+      "opcional": "mosquitero"
+     }
+    ]
+   },
+   {
+    "id": "cl-c60p",
+    "nombre": "Puerta corrediza S60",
+    "tipo": "corrediza",
+    "fuente": "classic",
+    "pdf": 62,
+    "pdfSoluciones": 48,
+    "corrediza": {
+     "t": 25,
+     "adaptadorO": {
+      "clave": "62078",
+      "desc": "Adaptador OXXO"
+     }
+    },
+    "configs": [
+     {
+      "c": "XX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XO",
+      "estado": "solucion"
+     },
+     {
+      "c": "OX",
+      "estado": "solucion"
+     },
+     {
+      "c": "XOX",
+      "estado": "solucion"
+     },
+     {
+      "c": "XXXX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXXO",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XXO",
+      "estado": "derivada"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "88300",
+      "desc": "Jamba (riel triple)",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "rol": "marco"
+     },
+     {
+      "clave": "88300",
+      "desc": "Riel cabezal triple",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf",
+      "rol": "marco",
+      "alt": [
+       {
+        "clave": "87896",
+        "desc": "Marco 2 vías S-60"
+       }
+      ]
+     },
+     {
+      "clave": "67894",
+      "desc": "Cerco puerta",
+      "pzs": 4,
+      "corte": "H-57",
+      "m": "hc",
+      "rol": "hojaV"
+     },
+     {
+      "clave": "67894",
+      "desc": "Cabezal-zoclo",
+      "pzs": 4,
+      "corte": "L/2+7",
+      "m": "hh",
+      "rol": "hojaH"
+     },
+     {
+      "clave": "67899",
+      "desc": "Traslape",
+      "pzs": 2,
+      "corte": "H-57",
+      "m": "ht",
+      "rol": "traslape"
+     },
+     {
+      "clave": "68299",
+      "desc": "Zoclo-cabezal mosquitero",
+      "pzs": 2,
+      "corte": "L/2+7",
+      "m": "mosq",
+      "rol": "mosqH",
+      "opcional": "mosquitero"
+     },
+     {
+      "clave": "68299",
+      "desc": "Cerco mosquitero",
+      "pzs": 2,
+      "corte": "H-57",
+      "m": "mosq",
+      "rol": "mosqV",
+      "opcional": "mosquitero"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-110",
+     "H": "H-175",
+     "esp": "6 mm"
+    },
+    "notaHerrajes": "El manual no publica lista de accesorios para la puerta S60; se usa la de la ventana S60.",
+    "herrajes": [
+     {
+      "clave": "FN-492E",
+      "desc": "Enganche",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil",
+      "estimado": true
+     },
+     {
+      "clave": "FN-492F",
+      "desc": "Flecha",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil",
+      "estimado": true
+     },
+     {
+      "clave": "FN-552",
+      "desc": "Cierre chico",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil",
+      "estimado": true
+     },
+     {
+      "clave": "GN-105",
+      "desc": "Tapón desagüe",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija",
+      "estimado": true
+     },
+     {
+      "clave": "GN-493F",
+      "desc": "Carretilla (25 kg x pza)",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil",
+      "estimado": true
+     },
+     {
+      "clave": "GN-497A",
+      "desc": "Candado antielevación",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil",
+      "estimado": true
+     },
+     {
+      "clave": "GN-498",
+      "desc": "Escuadra de botón contramarco",
+      "cant": "4",
+      "u": "pza",
+      "base": "fija",
+      "estimado": true
+     },
+     {
+      "clave": "GN-499",
+      "desc": "Escuadra de botón de hoja",
+      "cant": "8",
+      "u": "pza",
+      "base": "hoja",
+      "estimado": true
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren con válvula",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija",
+      "estimado": true
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "16",
+      "u": "pza",
+      "base": "hoja",
+      "estimado": true
+     },
+     {
+      "clave": "GN-696",
+      "desc": "Tapa traslape",
+      "cant": "4",
+      "u": "pza",
+      "base": "junta",
+      "estimado": true
+     },
+     {
+      "clave": "GN-695",
+      "desc": "Cortavientos",
+      "cant": "2",
+      "u": "pza",
+      "base": "junta",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2610NE",
+      "desc": "Empaque cuña",
+      "cant": "2L+4H",
+      "u": "m",
+      "base": "hoja",
+      "estimado": true
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "4L+6H",
+      "u": "m",
+      "base": "hoja",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "cl-c70v",
+    "nombre": "Ventana corrediza S70",
+    "tipo": "corrediza",
+    "fuente": "classic",
+    "pdf": 84,
+    "pdfSoluciones": 65,
+    "corrediza": {
+     "t": 27,
+     "adaptadorO": {
+      "clave": "50701",
+      "desc": "Adaptador OXXO"
+     }
+    },
+    "configs": [
+     {
+      "c": "XX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XOX",
+      "estado": "solucion"
+     },
+     {
+      "c": "XXXX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXXO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OXO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OXX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XXO",
+      "estado": "derivada"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "78407",
+      "desc": "Riel-cabezal",
+      "pzs": 2,
+      "corte": "L-26",
+      "m": "supinf",
+      "rol": "marco",
+      "alt": [
+       {
+        "clave": "72373",
+        "desc": "Riel triple"
+       }
+      ]
+     },
+     {
+      "clave": "78408",
+      "desc": "Jamba",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "rol": "marco",
+      "alt": [
+       {
+        "clave": "62374",
+        "desc": "Jamba"
+       }
+      ]
+     },
+     {
+      "clave": "18411",
+      "desc": "Cerco",
+      "pzs": 2,
+      "corte": "H-66",
+      "m": "hc",
+      "rol": "cerco",
+      "alt": [
+       {
+        "clave": "18421",
+        "desc": "Cerco doble vidrio"
+       }
+      ]
+     },
+     {
+      "clave": "12547",
+      "desc": "Cabezal-zoclo",
+      "pzs": 4,
+      "corte": "L/2",
+      "m": "hh",
+      "rol": "hojaH",
+      "alt": [
+       {
+        "clave": "12664",
+        "desc": "Zoclo-cabezal doble vidrio"
+       }
+      ]
+     },
+     {
+      "clave": "78412",
+      "desc": "Traslape",
+      "pzs": 2,
+      "corte": "H-66",
+      "m": "ht",
+      "rol": "traslape",
+      "alt": [
+       {
+        "clave": "78422",
+        "desc": "Traslape doble vidrio"
+       }
+      ]
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-100",
+     "H": "H-189",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "EH-70I",
+      "desc": "Junta de hermeticidad",
+      "cant": "4",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-552",
+      "desc": "Cierre chico 165 mm",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-557B",
+      "desc": "Flecha",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-557C",
+      "desc": "Contra",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren con válvula",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-105",
+      "desc": "Tapón desagüe",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-123F",
+      "desc": "Carretilla",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-631T",
+      "desc": "Tapa traslape ventana",
+      "cant": "4",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-633T",
+      "desc": "Tapa cerco ventana",
+      "cant": "4",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-635",
+      "desc": "Cortaviento",
+      "cant": "2",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "PFNG-1017",
+      "desc": "Pija #10 x 1 1/2\"",
+      "cant": "24",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "PFNG-0805",
+      "desc": "Pija #8 x 2\"",
+      "cant": "8",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "VN-E2002NE",
+      "desc": "Empaque cola de rata",
+      "cant": "1L+2H",
+      "u": "m",
+      "base": "fija"
+     },
+     {
+      "clave": "VN-E2610NE",
+      "desc": "Vinil cuña para cristal",
+      "cant": "2L+4H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "4L+6H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza de neopreno",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     }
+    ]
+   },
+   {
+    "id": "cl-c70p",
+    "nombre": "Puerta corrediza S70",
+    "tipo": "corrediza",
+    "fuente": "classic",
+    "pdf": 85,
+    "pdfSoluciones": 65,
+    "corrediza": {
+     "t": 27,
+     "adaptadorO": {
+      "clave": "50701",
+      "desc": "Adaptador OXXO"
+     }
+    },
+    "configs": [
+     {
+      "c": "XX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XOX",
+      "estado": "solucion"
+     },
+     {
+      "c": "XXXX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXXO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OXX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XXO",
+      "estado": "derivada"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "78407",
+      "desc": "Riel-cabezal",
+      "pzs": 2,
+      "corte": "L-26",
+      "m": "supinf",
+      "rol": "marco",
+      "alt": [
+       {
+        "clave": "72373",
+        "desc": "Riel triple"
+       }
+      ]
+     },
+     {
+      "clave": "78408",
+      "desc": "Jamba",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "rol": "marco"
+     },
+     {
+      "clave": "18409",
+      "desc": "Cerco",
+      "pzs": 2,
+      "corte": "H-66",
+      "m": "hc",
+      "rol": "cerco",
+      "alt": [
+       {
+        "clave": "18419",
+        "desc": "Cerco doble vidrio"
+       }
+      ]
+     },
+     {
+      "clave": "12263",
+      "desc": "Cabezal-zoclo",
+      "pzs": 4,
+      "corte": "L/2+9",
+      "m": "hh",
+      "rol": "hojaH",
+      "alt": [
+       {
+        "clave": "12437",
+        "desc": "Zoclo-cabezal doble vidrio"
+       }
+      ]
+     },
+     {
+      "clave": "78410",
+      "desc": "Traslape",
+      "pzs": 2,
+      "corte": "H-66",
+      "m": "ht",
+      "rol": "traslape",
+      "alt": [
+       {
+        "clave": "78420",
+        "desc": "Traslape doble vidrio"
+       }
+      ]
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-126",
+     "H": "H-223",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "EH-70I",
+      "desc": "Junta de hermeticidad",
+      "cant": "4",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-553",
+      "desc": "Cierre grande 185 mm",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-557B",
+      "desc": "Flecha",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-557C",
+      "desc": "Contra",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren con válvula",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-105",
+      "desc": "Tapón desagüe",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-123F",
+      "desc": "Carretilla",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-632",
+      "desc": "Tapa traslape puerta",
+      "cant": "4",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-634",
+      "desc": "Tapa cerco puerta",
+      "cant": "4",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-638",
+      "desc": "Cortaviento",
+      "cant": "2",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "PFNG-1017",
+      "desc": "Pija #10 x 1 1/2\"",
+      "cant": "24",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "PFNG-0805",
+      "desc": "Pija #8 x 2\"",
+      "cant": "8",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "VN-E2002NE",
+      "desc": "Empaque cola de rata",
+      "cant": "1L+2H",
+      "u": "m",
+      "base": "fija"
+     },
+     {
+      "clave": "VN-E2610NE",
+      "desc": "Vinil cuña para cristal",
+      "cant": "2L+4H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "4L+6H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza de neopreno",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     }
+    ]
+   },
+   {
+    "id": "cl-p35",
+    "nombre": "Ventana de proyección S35",
+    "tipo": "proyectable",
+    "fuente": "classic",
+    "pdf": 104,
+    "configs": [
+     {
+      "c": "P",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "12273",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "L",
+      "m": "sup"
+     },
+     {
+      "clave": "12273",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "12274",
+      "desc": "Marco",
+      "pzs": 2,
+      "corte": "H-48",
+      "m": "hc"
+     },
+     {
+      "clave": "12274",
+      "desc": "Marco",
+      "pzs": 2,
+      "corte": "L-48",
+      "m": "hh"
+     },
+     {
+      "clave": "5173",
+      "desc": "Mosquitero",
+      "pzs": 2,
+      "corte": "H-69",
+      "m": "mosq",
+      "opcional": "mosquitero"
+     },
+     {
+      "clave": "5173",
+      "desc": "Mosquitero",
+      "pzs": 2,
+      "corte": "L-69",
+      "m": "mosq",
+      "opcional": "mosquitero"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-115",
+     "H": "H-115",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "OP1141IE4",
+      "desc": "Operador",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "B2176DERNE",
+      "desc": "Brazo derecho",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "B2176IZQNE",
+      "desc": "Brazo izquierdo",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "CF2149NE",
+      "desc": "Cierre",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "ESC2039",
+      "desc": "Escuadra",
+      "cant": "8",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2610NE",
+      "desc": "Empaque cuña",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2613NE",
+      "desc": "Empaque hongo",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "GN-102D",
+      "desc": "Tapón cubrepija",
+      "cant": "8",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "cl-b35",
+    "nombre": "Ventana batiente S35 (2 hojas)",
+    "tipo": "batiente",
+    "fuente": "classic",
+    "pdf": 105,
+    "configs": [
+     {
+      "c": "AA",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "12273",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf"
+     },
+     {
+      "clave": "12273",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "12275",
+      "desc": "Intermedio",
+      "pzs": 1,
+      "corte": "H-40",
+      "m": "inter"
+     },
+     {
+      "clave": "12274",
+      "desc": "Marco",
+      "pzs": 4,
+      "corte": "H-48",
+      "m": "hc"
+     },
+     {
+      "clave": "12274",
+      "desc": "Marco",
+      "pzs": 4,
+      "corte": "L/2-38",
+      "m": "hh"
+     },
+     {
+      "clave": "5173",
+      "desc": "Mosquitero",
+      "pzs": 4,
+      "corte": "H-68",
+      "m": "mosq",
+      "opcional": "mosquitero"
+     },
+     {
+      "clave": "5173",
+      "desc": "Mosquitero",
+      "pzs": 4,
+      "corte": "L/2-59",
+      "m": "mosq",
+      "opcional": "mosquitero"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-103",
+     "H": "H-114",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "OP1141DE4",
+      "desc": "Operador derecho",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "OP1141IE4",
+      "desc": "Operador izquierdo",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "B2176DERNE",
+      "desc": "Brazo derecho",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "B2176IZQNE",
+      "desc": "Brazo izquierdo",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "CF2149NE",
+      "desc": "Cierre",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "ESC2039",
+      "desc": "Escuadra",
+      "cant": "16",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2610NE",
+      "desc": "Empaque cuña",
+      "cant": "2L+4H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2613NE",
+      "desc": "Empaque hongo",
+      "cant": "2L+4H",
+      "u": "m",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "cl-pc50",
+    "nombre": "Puerta batiente comercial S50",
+    "tipo": "puerta",
+    "fuente": "classic",
+    "pdf": 116,
+    "configs": [
+     {
+      "c": "A",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "12617",
+      "desc": "Batiente",
+      "pzs": 1,
+      "corte": "L-51",
+      "m": "sup"
+     },
+     {
+      "clave": "12617",
+      "desc": "Batiente",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "12542",
+      "desc": "Cerco",
+      "pzs": 2,
+      "corte": "H-44",
+      "m": "hc",
+      "alt": [
+       {
+        "clave": "12544",
+        "desc": "Cerco de lujo"
+       }
+      ]
+     },
+     {
+      "clave": "12562",
+      "desc": "Zoclo",
+      "pzs": 1,
+      "corte": "L-171",
+      "m": "hinf",
+      "alt": [
+       {
+        "clave": "12596",
+        "desc": "Zoclo de lujo"
+       }
+      ]
+     },
+     {
+      "clave": "12545",
+      "desc": "Cabezal",
+      "pzs": 1,
+      "corte": "L-171",
+      "m": "hh"
+     },
+     {
+      "clave": "12569",
+      "desc": "Intermedio",
+      "pzs": 1,
+      "corte": "L-171",
+      "m": "inter"
+     },
+     {
+      "clave": "12543",
+      "desc": "Junquillo",
+      "pzs": 8,
+      "corte": "L-209",
+      "m": "jun",
+      "alt": [
+       {
+        "clave": "12576",
+        "desc": "Junquillo colonial"
+       }
+      ]
+     },
+     {
+      "clave": "12543",
+      "desc": "Junquillo",
+      "pzs": 8,
+      "corte": "H/2-121",
+      "m": "jun",
+      "alt": [
+       {
+        "clave": "12576",
+        "desc": "Junquillo colonial"
+       }
+      ]
+     },
+     {
+      "clave": "12566",
+      "desc": "Sello de hermeticidad",
+      "pzs": 1,
+      "corte": "L-74",
+      "m": "hinf"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L-180",
+     "H": "H/2-132",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "B2177000NE",
+      "desc": "Bisagra libro",
+      "cant": "3",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "CERRADURA",
+      "desc": "Cerradura con manija",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PN-0919",
+      "desc": "Soporte intermedio",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PN-0918",
+      "desc": "Calza de vidrio S-50PB",
+      "cant": "4",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "EN-2402H",
+      "desc": "Empaque hongo S-50PB",
+      "cant": "2H+L",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2609NE",
+      "desc": "Empaque batiente",
+      "cant": "2L+4H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1003",
+      "desc": "Vinil aleta",
+      "cant": "L",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "2H+L",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "T21371000",
+      "desc": "Tensor",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-102D",
+      "desc": "Tapón cubre pija",
+      "cant": "10",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "TAQ1147",
+      "desc": "Taquete",
+      "cant": "8",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "cl-pr50",
+    "nombre": "Puerta batiente residencial S50",
+    "tipo": "puerta",
+    "fuente": "classic",
+    "pdf": 125,
+    "configs": [
+     {
+      "c": "A",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "12617",
+      "desc": "Batiente",
+      "pzs": 1,
+      "corte": "L-51",
+      "m": "sup"
+     },
+     {
+      "clave": "12617",
+      "desc": "Batiente",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "12544",
+      "desc": "Cerco de lujo",
+      "pzs": 2,
+      "corte": "H-44",
+      "m": "hc"
+     },
+     {
+      "clave": "12596",
+      "desc": "Zoclo de lujo",
+      "pzs": 2,
+      "corte": "L-266",
+      "m": "hh"
+     },
+     {
+      "clave": "12569",
+      "desc": "Intermedio",
+      "pzs": 6,
+      "corte": "L/2-154",
+      "m": "inter"
+     },
+     {
+      "clave": "12569",
+      "desc": "Intermedio",
+      "pzs": 1,
+      "corte": "H-349",
+      "m": "inter"
+     },
+     {
+      "clave": "12595",
+      "desc": "Junquillo alto relieve",
+      "pzs": 32,
+      "corte": "L/2-146",
+      "m": "jun"
+     },
+     {
+      "clave": "12595",
+      "desc": "Junquillo alto relieve",
+      "pzs": 32,
+      "corte": "H/4-111",
+      "m": "jun"
+     },
+     {
+      "clave": "12566",
+      "desc": "Sello de hermeticidad",
+      "pzs": 2,
+      "corte": "L-73",
+      "m": "hinf"
+     }
+    ],
+    "vidrio": {
+     "pzs": 8,
+     "L": "L/2-165",
+     "H": "H/4-130",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "B2177000NE",
+      "desc": "Bisagra libro",
+      "cant": "3",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "CERRADURA",
+      "desc": "Cerradura con manija",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PN-0919",
+      "desc": "Soporte intermedio",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PN-0918",
+      "desc": "Calza de vidrio S-50PB",
+      "cant": "16",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "EN-2402H",
+      "desc": "Empaque hongo S-50PB",
+      "cant": "2H+L",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "VN-E2609NE",
+      "desc": "Empaque batiente",
+      "cant": "8L+8H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1003",
+      "desc": "Vinil aleta",
+      "cant": "L",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "FN-100P",
+      "desc": "Felpa",
+      "cant": "2H+L",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "T21371000",
+      "desc": "Tensor",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-102D",
+      "desc": "Tapón cubre pija",
+      "cant": "10",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   }
+  ],
+  "Eurovent Premium": [
+   {
+    "id": "pr-f45",
+    "nombre": "Fijo Serie 45",
+    "tipo": "fijo",
+    "fuente": "premium",
+    "pdf": 11,
+    "configs": [
+     {
+      "c": "O",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "62033",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf"
+     },
+     {
+      "clave": "62033",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "L-46",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "H-46",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-64",
+     "H": "H-64",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón (marco)",
+      "cant": "4",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1012",
+      "desc": "Empaque respaldo",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "pr-f80",
+    "nombre": "Fijo Serie 80",
+    "tipo": "fijo",
+    "fuente": "premium",
+    "pdf": 18,
+    "configs": [
+     {
+      "c": "O",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "82092",
+      "desc": "Fijo 2 vías",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf",
+      "alt": [
+       {
+        "clave": "87734",
+        "desc": "Fijo 4\""
+       }
+      ]
+     },
+     {
+      "clave": "82092",
+      "desc": "Fijo 2 vías",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "alt": [
+       {
+        "clave": "87734",
+        "desc": "Fijo 4\""
+       }
+      ]
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo vidrio 6 mm",
+      "pzs": 2,
+      "corte": "L-42",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo vidrio 6 mm",
+      "pzs": 2,
+      "corte": "H-42",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-64",
+     "H": "H-64",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón (marco)",
+      "cant": "4",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "PN-0922",
+      "desc": "Calza",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1012",
+      "desc": "Empaque respaldo",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "pr-f150",
+    "nombre": "Fijo Serie 150",
+    "tipo": "fijo",
+    "fuente": "premium",
+    "pdf": 24,
+    "configs": [
+     {
+      "c": "O",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "67734",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf"
+     },
+     {
+      "clave": "67734",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "82030",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "L-44",
+      "m": "jun"
+     },
+     {
+      "clave": "82030",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "H-44",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-61",
+     "H": "H-61",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón (marco)",
+      "cant": "4",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1012",
+      "desc": "Empaque respaldo",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "pr-c80v",
+    "nombre": "Ventana corrediza S80",
+    "tipo": "corrediza",
+    "fuente": "premium",
+    "pdf": 43,
+    "pdfSoluciones": 27,
+    "corrediza": {
+     "t": 25,
+     "adaptadorO": {
+      "clave": "82103",
+      "desc": "Adaptador OXXO"
+     }
+    },
+    "configs": [
+     {
+      "c": "XX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XOX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXXO",
+      "estado": "solucion"
+     },
+     {
+      "c": "XXXX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XXO",
+      "estado": "derivada"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "82000",
+      "desc": "Riel / cabezal",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf",
+      "rol": "marco",
+      "alt": [
+       {
+        "clave": "82017",
+        "desc": "Marco 3 vías"
+       }
+      ]
+     },
+     {
+      "clave": "82000",
+      "desc": "Jamba",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "rol": "marco"
+     },
+     {
+      "clave": "82001",
+      "desc": "Zoclo / cabezal",
+      "pzs": 4,
+      "corte": "L/2-2",
+      "m": "hh",
+      "rol": "hojaH"
+     },
+     {
+      "clave": "82001",
+      "desc": "Cerco / traslape",
+      "pzs": 4,
+      "corte": "H-72",
+      "m": "hc",
+      "rol": "hojaV"
+     },
+     {
+      "clave": "82002",
+      "desc": "Tapa traslape",
+      "pzs": 2,
+      "corte": "H-72",
+      "m": "ht",
+      "rol": "traslape"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-117",
+     "H": "H-186",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "HPEN-031T",
+      "desc": "Silicón (cartucho)",
+      "cant": "(4H+4L)/6350",
+      "u": "cartucho",
+      "base": "fija"
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "4L+6H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-552",
+      "desc": "Cierre embutido ventana",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-604A",
+      "desc": "Gancho",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-604C",
+      "desc": "Contra",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-102D",
+      "desc": "Tapón cubrepija",
+      "cant": "18",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "TMNG-1026",
+      "desc": "Pijas para instalación",
+      "cant": "18",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "TAQ1147",
+      "desc": "Taquete",
+      "cant": "18",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-105",
+      "desc": "Tapón desagüe",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-467",
+      "desc": "Escuadra de botón (hoja)",
+      "cant": "8",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón (marco)",
+      "cant": "4",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "16",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-601F",
+      "desc": "Carretilla 1 rueda 40 kg",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "PN-0924",
+      "desc": "Cortavientos",
+      "cant": "2",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-606T",
+      "desc": "Tapa traslape",
+      "cant": "4",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-607B",
+      "desc": "Candado de hoja",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "PN-0923",
+      "desc": "Calza para vidrio",
+      "cant": "4",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "EN-2402H",
+      "desc": "Empaque traslape",
+      "cant": "2H",
+      "u": "m",
+      "base": "junta"
+     },
+     {
+      "clave": "EN-1013",
+      "desc": "EPDM cuña para vidrio 6 y 18 mm",
+      "cant": "4L+8H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "PFNG-0805",
+      "desc": "Pija #8 x 1/2\" cabeza fijadora",
+      "cant": "30",
+      "u": "pza",
+      "base": "fija"
+     }
+    ]
+   },
+   {
+    "id": "pr-c80p",
+    "nombre": "Puerta corrediza S80",
+    "tipo": "corrediza",
+    "fuente": "premium",
+    "pdf": 43,
+    "pdfSoluciones": 27,
+    "corrediza": {
+     "t": 25,
+     "adaptadorO": {
+      "clave": "82103",
+      "desc": "Adaptador OXXO"
+     }
+    },
+    "configs": [
+     {
+      "c": "XX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XOX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXXO",
+      "estado": "solucion"
+     },
+     {
+      "c": "XXXX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XXO",
+      "estado": "derivada"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "82000",
+      "desc": "Riel / cabezal",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf",
+      "rol": "marco",
+      "alt": [
+       {
+        "clave": "82017",
+        "desc": "Marco 3 vías"
+       }
+      ]
+     },
+     {
+      "clave": "82000",
+      "desc": "Jamba",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "rol": "marco"
+     },
+     {
+      "clave": "82001",
+      "desc": "Zoclo / cabezal",
+      "pzs": 4,
+      "corte": "L/2-2",
+      "m": "hh",
+      "rol": "hojaH"
+     },
+     {
+      "clave": "82001",
+      "desc": "Cerco / traslape",
+      "pzs": 4,
+      "corte": "H-72",
+      "m": "hc",
+      "rol": "hojaV"
+     },
+     {
+      "clave": "82002",
+      "desc": "Tapa traslape",
+      "pzs": 2,
+      "corte": "H-72",
+      "m": "ht",
+      "rol": "traslape"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-117",
+     "H": "H-186",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "HPEN-031T",
+      "desc": "Silicón (cartucho)",
+      "cant": "(4H+4L)/6350",
+      "u": "cartucho",
+      "base": "fija"
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "4L+6H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-553",
+      "desc": "Cierre embutido puerta",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-604A",
+      "desc": "Gancho",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-604C",
+      "desc": "Contra",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-102D",
+      "desc": "Tapón cubrepija",
+      "cant": "18",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "TMNG-1026",
+      "desc": "Pijas para instalación",
+      "cant": "18",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "TAQ1147",
+      "desc": "Taquete",
+      "cant": "18",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-105",
+      "desc": "Tapón desagüe",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-467",
+      "desc": "Escuadra de botón (hoja)",
+      "cant": "8",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón (marco)",
+      "cant": "4",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "16",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-559F",
+      "desc": "Uñero",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-614F",
+      "desc": "Carretilla 2 ruedas 100 kg",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "PN-0924",
+      "desc": "Cortavientos",
+      "cant": "2",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-606T",
+      "desc": "Tapa traslape",
+      "cant": "4",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-607B",
+      "desc": "Candado de hoja",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "PN-0923",
+      "desc": "Calza para vidrio",
+      "cant": "4",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "EN-2402H",
+      "desc": "Empaque traslape",
+      "cant": "2H",
+      "u": "m",
+      "base": "junta"
+     },
+     {
+      "clave": "EN-1013",
+      "desc": "EPDM cuña para vidrio 6 y 18 mm",
+      "cant": "4L+8H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "PFNG-0805",
+      "desc": "Pija #8 x 1/2\" cabeza fijadora",
+      "cant": "30",
+      "u": "pza",
+      "base": "fija"
+     }
+    ]
+   },
+   {
+    "id": "pr-c150",
+    "nombre": "Corrediza Serie 150",
+    "tipo": "corrediza",
+    "fuente": "premium",
+    "pdf": 58,
+    "pdfSoluciones": 45,
+    "corrediza": {
+     "t": 30,
+     "adaptadorO": null
+    },
+    "configs": [
+     {
+      "c": "XX",
+      "estado": "oficial"
+     },
+     {
+      "c": "XO",
+      "estado": "derivada"
+     },
+     {
+      "c": "OX",
+      "estado": "derivada"
+     },
+     {
+      "c": "XOX",
+      "estado": "solucion"
+     },
+     {
+      "c": "OXXO",
+      "estado": "derivada"
+     },
+     {
+      "c": "XXXX",
+      "estado": "solucion"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "62052",
+      "desc": "Riel / cabezal",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf",
+      "rol": "marco"
+     },
+     {
+      "clave": "62052",
+      "desc": "Jamba",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat",
+      "rol": "marco"
+     },
+     {
+      "clave": "62055",
+      "desc": "Zoclo / cabezal",
+      "pzs": 4,
+      "corte": "L/2+3",
+      "m": "hh",
+      "rol": "hojaH"
+     },
+     {
+      "clave": "62055",
+      "desc": "Cerco / traslape",
+      "pzs": 4,
+      "corte": "H-78",
+      "m": "hc",
+      "rol": "hojaV"
+     },
+     {
+      "clave": "62058",
+      "desc": "Tapa traslape",
+      "pzs": 2,
+      "corte": "H-78",
+      "m": "ht",
+      "rol": "traslape"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L/2-131",
+     "H": "H-212",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "6L+4H",
+      "u": "m",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-105",
+      "desc": "Tapón desagüe",
+      "cant": "1",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra botón 421",
+      "cant": "12",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "FN-553",
+      "desc": "Cierre grande",
+      "cant": "1",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "MP1504PE4",
+      "desc": "Multipunto 4 puntos",
+      "cant": "1",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "GN-623",
+      "desc": "Candado de hoja",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "16",
+      "u": "pza",
+      "base": "hoja"
+     },
+     {
+      "clave": "GN-622CAHEF",
+      "desc": "Carretilla 100 kg",
+      "cant": "4",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-604C",
+      "desc": "Contra",
+      "cant": "1",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "FN-628",
+      "desc": "Gancho",
+      "cant": "1",
+      "u": "pza",
+      "base": "movil"
+     },
+     {
+      "clave": "GN-622 TT",
+      "desc": "Tapa traslape",
+      "cant": "4",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-622 CV",
+      "desc": "Cortavientos",
+      "cant": "2",
+      "u": "pza",
+      "base": "junta"
+     },
+     {
+      "clave": "GN-102",
+      "desc": "Tapón cubrepija",
+      "cant": "15",
+      "u": "pza",
+      "base": "fija"
+     },
+     {
+      "clave": "FN-560",
+      "desc": "Jaladera sobrepuesta",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil",
+      "opcional": "jaladera"
+     }
+    ]
+   },
+   {
+    "id": "pr-v45i",
+    "nombre": "Ventana S45 apertura interior",
+    "tipo": "batiente",
+    "fuente": "premium",
+    "pdf": 77,
+    "configs": [
+     {
+      "c": "A",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "62033",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf"
+     },
+     {
+      "clave": "62033",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "62027",
+      "desc": "\"Z\" apertura interior",
+      "pzs": 2,
+      "corte": "L-45",
+      "m": "hh"
+     },
+     {
+      "clave": "62027",
+      "desc": "\"Z\" apertura interior",
+      "pzs": 2,
+      "corte": "H-45",
+      "m": "hc"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "L-128",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "H-128",
+      "m": "jun"
+     },
+     {
+      "clave": "45050",
+      "desc": "Pletina",
+      "pzs": 2,
+      "corte": "H/2-141",
+      "m": "hc"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-146",
+     "H": "H-146",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón",
+      "cant": "8",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-451F",
+      "desc": "Bisagra",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-450F",
+      "desc": "Herraje de cierre",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1012",
+      "desc": "Empaque respaldo",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1017",
+      "desc": "Empaque",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EP-0124",
+      "desc": "Empaque hongo decentrado",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "pr-v45e",
+    "nombre": "Ventana S45 apertura exterior",
+    "tipo": "proyectable",
+    "fuente": "premium",
+    "pdf": 77,
+    "configs": [
+     {
+      "c": "P",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "62033",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf"
+     },
+     {
+      "clave": "62033",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "62026",
+      "desc": "\"T\" apertura exterior",
+      "pzs": 2,
+      "corte": "L-45",
+      "m": "hh"
+     },
+     {
+      "clave": "62026",
+      "desc": "\"T\" apertura exterior",
+      "pzs": 2,
+      "corte": "H-45",
+      "m": "hc"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "L-128",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "H-128",
+      "m": "jun"
+     },
+     {
+      "clave": "45050",
+      "desc": "Pletina",
+      "pzs": 2,
+      "corte": "H/2-129",
+      "m": "hc"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-146",
+     "H": "H-146",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón",
+      "cant": "8",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-476F",
+      "desc": "Brazo de proyección",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-471F",
+      "desc": "Cierre",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1017",
+      "desc": "Empaque",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EP-0135",
+      "desc": "Empaque hongo centrado",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     }
+    ]
+   },
+   {
+    "id": "pr-p45ce",
+    "nombre": "Puerta Serie 45 CE",
+    "tipo": "puerta",
+    "fuente": "premium",
+    "pdf": 90,
+    "configs": [
+     {
+      "c": "A",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "62033",
+      "desc": "Batiente",
+      "pzs": 1,
+      "corte": "L",
+      "m": "sup"
+     },
+     {
+      "clave": "62033",
+      "desc": "Batiente",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "62085",
+      "desc": "Cerco",
+      "pzs": 1,
+      "corte": "L-44",
+      "m": "hh"
+     },
+     {
+      "clave": "62085",
+      "desc": "Cerco",
+      "pzs": 2,
+      "corte": "H-32",
+      "m": "hc"
+     },
+     {
+      "clave": "62041",
+      "desc": "Intermedio",
+      "pzs": 1,
+      "corte": "L-178",
+      "m": "inter"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 4,
+      "corte": "L-169",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 4,
+      "corte": "H/2-105",
+      "m": "jun"
+     },
+     {
+      "clave": "62038",
+      "desc": "Zoclo",
+      "pzs": 1,
+      "corte": "L-178",
+      "m": "hinf"
+     },
+     {
+      "clave": "62040",
+      "desc": "Sello de hermeticidad",
+      "pzs": 1,
+      "corte": "L-90",
+      "m": "hinf"
+     }
+    ],
+    "vidrio": {
+     "pzs": 2,
+     "L": "L-186",
+     "H": "H/2-125",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "VN-E2611NE",
+      "desc": "Empaque aleta",
+      "cant": "L",
+      "u": "m"
+     },
+     {
+      "clave": "EP-0124",
+      "desc": "Empaque hongo (decentrado)",
+      "cant": "L+2H",
+      "u": "m"
+     },
+     {
+      "clave": "EN-1012",
+      "desc": "Empaque respaldo",
+      "cant": "2H+2L",
+      "u": "m"
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña fijo",
+      "cant": "2H+2L",
+      "u": "m"
+     },
+     {
+      "clave": "EP-0135",
+      "desc": "Empaque hongo (centrado)",
+      "cant": "H+2L",
+      "u": "m"
+     },
+     {
+      "clave": "GN-102D",
+      "desc": "Tapón cubre pija",
+      "cant": "10",
+      "u": "pza"
+     },
+     {
+      "clave": "GN-451F",
+      "desc": "Bisagra grip dos palas",
+      "cant": "2",
+      "u": "pza"
+     },
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón",
+      "cant": "4",
+      "u": "pza"
+     },
+     {
+      "clave": "GN-612",
+      "desc": "Bernina",
+      "cant": "2",
+      "u": "pza"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "4",
+      "u": "pza"
+     },
+     {
+      "clave": "184/6R",
+      "desc": "Cerradura CVL",
+      "cant": "1",
+      "u": "pza"
+     },
+     {
+      "clave": "F-204GEM",
+      "desc": "Manilla Geminis",
+      "cant": "1",
+      "u": "pza"
+     },
+     {
+      "clave": "T2137120",
+      "desc": "Tensor 3/8\"",
+      "cant": "1",
+      "u": "pza"
+     }
+    ]
+   },
+   {
+    "id": "pr-p45per",
+    "nombre": "Puerta S45 perimetral",
+    "tipo": "puerta",
+    "fuente": "premium",
+    "pdf": 97,
+    "configs": [
+     {
+      "c": "A",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "62035",
+      "desc": "Batiente",
+      "pzs": 1,
+      "corte": "L",
+      "m": "sup"
+     },
+     {
+      "clave": "62035",
+      "desc": "Batiente",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "62046",
+      "desc": "Zoclo - cabezal",
+      "pzs": 2,
+      "corte": "L-119",
+      "m": "hh"
+     },
+     {
+      "clave": "62046",
+      "desc": "Cerco chapa",
+      "pzs": 2,
+      "corte": "H-65",
+      "m": "hc"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "L-214",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "H-160",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-236",
+     "H": "H-182",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "EP-0124",
+      "desc": "Empaque hongo decentrado",
+      "cant": "L+2H",
+      "u": "m"
+     },
+     {
+      "clave": "EN-1012",
+      "desc": "Empaque respaldo",
+      "cant": "2L+2H",
+      "u": "m"
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña fijo",
+      "cant": "2L+2H",
+      "u": "m"
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "8L+6H",
+      "u": "m"
+     },
+     {
+      "clave": "GN-611",
+      "desc": "Escuadra 5008",
+      "cant": "6",
+      "u": "pza"
+     },
+     {
+      "clave": "GN-147",
+      "desc": "Bisagra",
+      "cant": "1",
+      "u": "pza"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "4",
+      "u": "pza"
+     },
+     {
+      "clave": "CHAPA",
+      "desc": "Chapa",
+      "cant": "1",
+      "u": "pza"
+     }
+    ]
+   },
+   {
+    "id": "pr-p45z",
+    "nombre": "Puerta S45 con zoclo",
+    "tipo": "puerta",
+    "fuente": "premium",
+    "pdf": 97,
+    "configs": [
+     {
+      "c": "A",
+      "estado": "oficial"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "62035",
+      "desc": "Batiente",
+      "pzs": 1,
+      "corte": "L",
+      "m": "sup"
+     },
+     {
+      "clave": "62035",
+      "desc": "Batiente",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "62046",
+      "desc": "Cabezal",
+      "pzs": 1,
+      "corte": "L-119",
+      "m": "hh"
+     },
+     {
+      "clave": "62046",
+      "desc": "Cerco chapa",
+      "pzs": 2,
+      "corte": "H-70",
+      "m": "hc"
+     },
+     {
+      "clave": "62038",
+      "desc": "Zoclo",
+      "pzs": 1,
+      "corte": "L-224",
+      "m": "hinf"
+     },
+     {
+      "clave": "62040",
+      "desc": "Sello de hermeticidad",
+      "pzs": 1,
+      "corte": "L-128",
+      "m": "hinf"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "L-214",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "H-214",
+      "m": "jun"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-236",
+     "H": "H-236",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "VN-E2611NE",
+      "desc": "Vinil aleta",
+      "cant": "L",
+      "u": "m"
+     },
+     {
+      "clave": "EP-0124",
+      "desc": "Empaque hongo decentrado",
+      "cant": "L+2H",
+      "u": "m"
+     },
+     {
+      "clave": "EN-1012",
+      "desc": "Empaque respaldo",
+      "cant": "2L+2H",
+      "u": "m"
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña fijo",
+      "cant": "2L+2H",
+      "u": "m"
+     },
+     {
+      "clave": "FN-110P",
+      "desc": "Felpa con plástico",
+      "cant": "8L+4H",
+      "u": "m"
+     },
+     {
+      "clave": "GN-611",
+      "desc": "Escuadra 5008",
+      "cant": "4",
+      "u": "pza"
+     },
+     {
+      "clave": "GN-147",
+      "desc": "Bisagra",
+      "cant": "1",
+      "u": "pza"
+     },
+     {
+      "clave": "CHAPA",
+      "desc": "Chapa",
+      "cant": "1",
+      "u": "pza"
+     },
+     {
+      "clave": "T2137120",
+      "desc": "Tensor 3/8\"",
+      "cant": "1",
+      "u": "pza"
+     }
+    ]
+   }
+  ]
+ },
+ "sinReceta": {
+  "Panorama": "Cuprum solo publica el catálogo de perfiles (Catalogo-Panorama-Solo-Perfiles); no trae tablas de descuentos.",
+  "Smart Frame": "Cuprum solo publica el catálogo de perfiles; no trae tablas de descuentos.",
+  "Fachadas": "El Manual Classic incluye Muro Cortina MC-500 sin tabla de descuentos.",
+  "Canceles de Baño": "No hay manual Cuprum publicado.",
+  "Domos": "No hay manual Cuprum publicado.",
+  "Barandales": "No hay manual Cuprum publicado.",
+  "Canceles Templados": "No hay manual Cuprum publicado."
+ }
+}

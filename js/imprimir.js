@@ -1,0 +1,296 @@
+(function(){
+/* =====================================================================
+   Formatos imprimibles (estilo de los formatos de SCAVi):
+   · Cotización de materiales (a costo, con sobrante informativo)
+   · Cotización con utilidad (factor + IVA opcional, sobrante prorrateado)
+   · Lista de material (tramos optimizados FFD, herrajes, vidrio, cortes)
+   Se muestran en una vista previa con botón «Imprimir / Guardar PDF».
+   ===================================================================== */
+const C = window.COT, UI = window.UI, PROY = window.PROY, $ = id => document.getElementById(id);
+const E = s => String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = v => "$" + (+v||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
+const n2 = v => (+v||0).toFixed(2);
+
+/* ---------- Optimización de cortes: First Fit Decreasing en mm enteros (igual que SCAVi, kerf 0, despunte 0) ---------- */
+function ffd(cortes, tramoM, medios){
+  const Lmm=Math.round((+tramoM||6.1)*1000), util=Lmm, medio=Math.floor(Lmm/2);
+  const piezas=[], exced=[];
+  cortes.forEach(c=>{ const mm=Math.round(c.longitud*1000); if(mm<=0) return; if(mm>util) exced.push(c); else piezas.push({mm, c}); });
+  piezas.sort((a,b)=>b.mm-a.mm);
+  const bins=[];
+  piezas.forEach(p=>{ const b=bins.find(b=>util-b.usado>=p.mm); if(b){ b.cortes.push(p.c); b.usado+=p.mm; } else bins.push({cortes:[p.c], usado:p.mm}); });
+  const tramos=bins.map(b=>{ const m=!!medios && b.usado<=medio, cap=m?medio:util; return {cortes:b.cortes, usado:b.usado/1000, libre:(cap-b.usado)/1000, total:cap/1000, medio:m}; });
+  const sobrante=tramos.reduce((a,t)=>a+t.libre,0), nMed=tramos.filter(t=>t.medio).length;
+  return {tramos, sobrante, completos:tramos.length-nMed, medios:nMed, metros:tramos.reduce((a,t)=>a+t.total,0), excedentes:exced};
+}
+const txtTramos = r => { const c=r.completos, m=r.medios; const tc=c?c+" tramo"+(c!==1?"s":""):""; return m ? (tc?tc+" + ":"")+m+" medio"+(m!==1?"s":"") : (tc||"0 tramos"); };
+
+/* ---------- Recopila materiales de todo el proyecto ---------- */
+function recopilar(rows){
+  const perf=new Map(), herr=new Map(), vid=new Map();
+  rows.forEach(({pd,R},i)=>{ if(!R) return; const q=+pd.cantidad||1, ubi="P"+(i+1);
+    R.perfiles.forEach(x=>{
+      const k=x.clave+"|"+R.acabado;
+      if(!perf.has(k)) perf.set(k,{clave:x.clave, nombre:x.cat?x.cat.nombre:x.desc, acabado:x.cat?x.cat.acabado:R.acabado, tramo:x.cat?x.cat.tramo:6.1, pml:x.pu, cortes:[]});
+      const P=perf.get(k); x.cortes.forEach(c=>{ for(let k2=0;k2<c.n*q;k2++) P.cortes.push({longitud:c.len, ubicacion:ubi}); });
+    });
+    R.herrajes.forEach(h=>{ if(!h.qty) return; const k=h.hid||h.clave||h.desc;
+      if(!herr.has(k)) herr.set(k,{clave:h.clave, desc:h.desc.split(" → ").pop().replace(/ · \d+ por hoja.*$/,""), ml:0, pz:0, m2:0, cart:0});
+      const H=herr.get(k); ["ml","pz","m2","cart"].forEach(u=>{ if(h.qty[u]) H[u]+=h.qty[u]*q; }); });
+    const v=R.vidrio; const kv=v.d; if(!vid.has(kv)) vid.set(kv,{d:v.d, tipo:v.tipo, m2:0, piezas:0}); const V=vid.get(kv); V.m2+=v.m2*q; V.piezas+=v.pzs*q;
+  });
+  return {perf:[...perf.values()], herr:[...herr.values()], vid:[...vid.values()]};
+}
+function sobrantes(mat, medios){
+  return mat.perf.map(p=>{ const r=ffd(p.cortes,p.tramo,medios); return {...p, r, costo:r.sobrante*p.pml}; });
+}
+
+/* ---------- Texto de cada partida ---------- */
+const HERRAJES_PRINCIPALES=[
+  [/BISAGRA.*CRISTAL\s*-\s*CRISTAL/,"bis_cc","Bisagra cristal-cristal"],[/BISAGRA.*TEMPLADA DE BA/,"bis_bano","Bisagra para puerta templada de baño"],
+  [/BANDEROLA/,"banderola","Soporte banderola con pivote"],[/HERRAJE INFERIOR|ZAPATA/,"zapata","Zapata inferior hidráulica"],[/TOALLERO/,"toallero","Barra toallero con pomo"],
+  [/POMO/,"pomo","Jaladera de pomo"],[/BOTAGUA/,"botagua","Botagua"],[/\bCLIP/,"clip","Clip"],[/PIPETA|CHAPETON/,"pipeta","Pipeta con chapetón"],
+  [/BISAGRA.*HIDR|HIDR.*PISO/,"piso_h","Bisagra hidráulica de piso"],[/BISAGRA DE PISO/,"piso","Bisagra de piso"],[/BISAGRA DE LIBRO|BISAGRA LIBRO/,"libro","Bisagra de libro"],
+  [/PIVOTE/,"pivote","Bisagra de pivote"],[/BISAGRA/,"bisagra","Bisagra"],[/CIERRAPUERTA/,"cierra","Cierrapuertas aéreo"],
+  [/TIPO\s*H\b/,"jal_h","Jaladera tipo H"],[/CHIVAS/,"jal_chiv","Jaladera de chivaso"],[/TIPO\s*C\b/,"jal_c","Jaladera tipo C"],[/TROMPA/,"jal_trompa","Jaladera trompa de elefante"],
+  [/BARRA DE EMPUJE/,"barra","Barra de empuje"],[/CHAPA.*SIN MANIJA/,"chapa_sin","Chapa sin manija"],[/CHAPA DE PISO/,"chapa_piso","Chapa de piso"],
+  [/CHAPA.*(MANIJA|PALETA)|CERRADURA CON MANIJA/,"chapa_man","Chapa con manija"],[/CERRADURA CILINDRICA/,"cilindrica","Cerradura cilíndrica"],[/CERRADURA/,"cerradura","Cerradura"],
+  [/MANILLA/,"manilla","Manilla"],[/MULTIPUNTO/,"multipunto","Cierre multipunto"],[/OPERADOR/,"operador","Operador"],[/PASADOR DE MAROMA/,"maroma","Pasador de maroma"]
+];
+function medidaJaladera(t){ const m=t.match(/(\d+(?:\.\d+)?)\s*(MTS?|M\b|CM)/); if(!m) return 0; return /CM/.test(m[2])?(+m[1])/100:+m[1]; }
+function textoHerrajes(R){
+  const vistos={}, lista=[];
+  R.herrajes.forEach(h=>{ const t=String(h.desc||"").toUpperCase(); const k=HERRAJES_PRINCIPALES.find(([re])=>re.test(t)); if(!k) return;
+    const med=/^jal_|toallero/.test(k[1])?medidaJaladera(t):0, key=k[1]+"|"+med; if(vistos[key]) return; vistos[key]=1;
+    lista.push(k[2]+(med?` ${med>=1?med.toFixed(2)+" m":Math.round(med*100)+" cm"}`:"")); });
+  return lista.join(" · ");
+}
+function textoPerfiles(R){
+  const t=[];
+  if(R.fijo) ["sup","izq","der","inf"].forEach(k=>{ if(R.fijo.lados[k]!==C.LADOS_STD[k]) t.push(`${C.LADO_TXT[k].toLowerCase()} con ${C.TIPO_TXT[R.fijo.lados[k]].toLowerCase()}`); });
+  R.perfiles.forEach(x=>{ if(x.extra==null && x.claveOrig && x.clave!==x.claveOrig) t.push(`${x.claveOrig} cambiado por ${x.clave}`); });
+  const ex=R.perfiles.filter(x=>x.extra!=null).map(x=>x.desc);
+  if(ex.length) t.push("incluye "+ex.join(", ").toLowerCase());
+  return t.join(" · ");
+}
+// Herrajes extra que no son «principales» (los principales ya salen en la línea Herrajes)
+function textoExtrasHerraje(R){
+  return R.herrajes.filter(h=>h.extra!=null && !HERRAJES_PRINCIPALES.some(([re])=>re.test(String(h.desc).toUpperCase()))).map(h=>h.desc.toLowerCase()).join(", ");
+}
+
+/* ---------- Encabezado, firma y estilos (formato SCAVi) ---------- */
+const LOGO=`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="SCAVi"><defs><linearGradient id="lgv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc6e3"/><stop offset="1" stop-color="#2f8fb5"/></linearGradient><linearGradient id="lga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7f9"/><stop offset="1" stop-color="#b9c6d0"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="12" fill="url(#lga)"/><rect x="9" y="9" width="21" height="46" rx="2.5" fill="url(#lgv)"/><rect x="34" y="9" width="21" height="46" rx="2.5" fill="url(#lgv)"/><path d="M12 26 L24 12 L28 12 L12 31 Z" fill="#fff" opacity=".55"/><path d="M37 40 L51 23 L52 28 L40 42 Z" fill="#fff" opacity=".45"/><rect x="30.5" y="6" width="3" height="52" rx="1.5" fill="#0f2a3d"/></svg>`;
+const FIRMA=`<div class="sign"><div><div class="name">Alejandro Solis</div><div class="role">Analista de Costos · SCAVi</div></div>
+  <div class="contact"><div><span class="lbl">Teléfono / WhatsApp</span>81 1178 5641</div><div><span class="lbl">Oficina</span>Calle Privada Rosendo Ocaña No. 6A,<br>Col. San Jerónimo, Nuevo León</div></div></div>`;
+const CSS_BASE=`@page{size:Letter;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-height:1.38;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media screen{body{background:#e9edf0}.page{margin:16px auto;box-shadow:0 2px 12px rgba(0,0,0,.15)}}
+.page{width:8.5in;height:11in;position:relative;overflow:hidden;background:#fff;page-break-after:always;break-after:page}
+.page:last-child{page-break-after:auto;break-after:auto}
+.hero{background:#0f2a3d;color:#fff;padding:.3in .6in .24in;position:relative;display:flex;justify-content:space-between;align-items:center}
+.hero::after{content:"";position:absolute;right:0;top:0;width:3in;height:100%;pointer-events:none;background:linear-gradient(115deg,transparent 0 35%,rgba(47,143,181,.30) 35% 55%,rgba(255,255,255,.07) 55% 70%,transparent 70%)}
+.hero.mini{padding:.16in .6in}
+.logo{display:flex;align-items:center;gap:12pt}.logo svg{width:50pt;height:50pt;flex-shrink:0}.hero.mini .logo svg{width:30pt;height:30pt}
+.brand{font-size:27pt;font-weight:700;letter-spacing:.14em;line-height:1}.hero.mini .brand{font-size:16pt}.brand span{color:#7cc6e3;font-weight:600}
+.tagline{font-size:9.3pt;font-weight:300;margin-top:4pt;color:#d6e6ee}
+.doc{text-align:right;position:relative;z-index:1}
+.doc .tipo{font-size:8pt;letter-spacing:.2em;text-transform:uppercase;border:1px solid rgba(255,255,255,.45);padding:3pt 9pt;border-radius:20pt;display:inline-block}
+.doc .folio{font-size:13pt;font-weight:700;margin-top:6pt;letter-spacing:.04em}.hero.mini .doc .folio{margin-top:0;font-size:11pt}
+.doc .fecha{font-size:9pt;color:#d6e6ee;margin-top:1pt}
+.content{padding:.2in .6in 0}
+.titulo{font-size:15pt;font-weight:700;color:#0f2a3d}
+.subtitulo{font-size:9pt;letter-spacing:.14em;text-transform:uppercase;color:#2f8fb5;font-weight:600;margin-top:1pt}
+.datos{display:flex;margin-top:10pt;border:1px solid #d9e1e7;border-radius:7pt;overflow:hidden}
+.datos div{flex:1;padding:6pt 11pt;border-right:1px solid #d9e1e7}.datos div:last-child{border-right:none}
+.datos .lbl{display:block;font-size:7.3pt;letter-spacing:.1em;text-transform:uppercase;color:#5b6a76}.datos b{color:#0f2a3d;font-size:10pt}
+.c{text-align:center}.r{text-align:right;white-space:nowrap}.mu{color:#5b6a76}
+.continua{margin-top:6pt;font-size:8.3pt;color:#5b6a76;text-align:right;font-style:italic}
+.box{border:1px solid #d9e1e7;border-radius:8pt;padding:9pt 13pt}.box h3{font-size:10.5pt;color:#0f2a3d;margin-bottom:4pt}
+.box table{width:100%;border-collapse:collapse;font-size:9pt}.box td{padding:2.5pt 0;border-bottom:1px solid #d9e1e7}.box tr:last-child td{border-bottom:none}
+.box td+td{padding-left:8pt}.cl{font-size:7.5pt;color:#5b6a76}
+.total{background:#0f2a3d;color:#fff;border-radius:8pt;padding:11pt 16pt;display:flex;justify-content:space-between;align-items:center;gap:12pt}
+.total .lbl{font-size:9pt;color:#d6e6ee;white-space:nowrap}.total .lbl b{display:block;color:#fff;font-size:11pt}
+.total .amt{white-space:nowrap;font-size:16pt;font-weight:700}.total .amt small{font-size:9.5pt;font-weight:400;color:#d6e6ee;margin-left:3pt}
+.legend{background:#e8f3f8;border-left:4pt solid #2f8fb5;border-radius:6pt;padding:8pt 12pt;font-size:8.7pt;color:#24414f}.legend b{color:#0f2a3d}
+.note{background:#eef1f4;border-radius:6pt;padding:7pt 11pt;font-size:8.4pt;color:#33434f}
+.sign{position:absolute;left:.6in;right:.6in;bottom:.6in;padding-top:9pt;border-top:1px solid #d9e1e7;display:flex;justify-content:space-between;gap:16pt;align-items:flex-end}
+.sign .name{font-size:11.5pt;font-weight:700;color:#0f2a3d}.sign .role{color:#5b6a76;font-size:9.2pt}
+.contact{display:flex;gap:20pt;font-size:9pt}.contact .lbl{display:block;font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;color:#5b6a76}
+.footer{position:absolute;bottom:0;left:0;right:0;padding:9pt .6in;border-top:1px solid #d9e1e7;display:flex;justify-content:space-between;font-size:8pt;color:#5b6a76}.footer b{color:#0f2a3d}
+/* elevación */
+.mem{fill:#b9c3c8;stroke:#0f2a3d;stroke-width:.6}.glass{fill:#d7ebf3;stroke:#8fb7c9;stroke-width:.6}.glyph{stroke:#0f2a3d;stroke-width:1.2;fill:none;opacity:.6}
+.dim{font:500 9px "Segoe UI",Arial,sans-serif;fill:#5b6a76}.dimline{stroke:#5b6a76;stroke-width:.6}.jq{fill:#2f8fb5}.lado-zoclo .mem{fill:#d3dae0}`;
+const CSS_COT=`.thead,.partida{display:grid;grid-template-columns:24pt 1fr 34pt 74pt 80pt 1.55in;gap:0 8pt}
+.thead{margin-top:12pt;border-bottom:1.5pt solid #0f2a3d;padding:0 0 3pt;font-size:7.6pt;letter-spacing:.08em;text-transform:uppercase;color:#5b6a76}
+.hero.mini+.content .thead{margin-top:4pt}
+.partida{align-items:center;border-bottom:1px solid #d9e1e7;padding:7pt 0;min-height:1.2in;break-inside:avoid}
+.partida .n{font-weight:700;color:#fff;background:#2f8fb5;min-width:20pt;height:20pt;padding:0 3pt;border-radius:10pt;display:flex;align-items:center;justify-content:center;font-size:8.5pt}
+.partida .ubi{font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;color:#2f8fb5;font-weight:700}
+.partida .desc{font-weight:700;color:#0f2a3d;font-size:10.2pt;line-height:1.25}
+.partida .esp{color:#40505c;font-size:8.6pt;margin-top:2pt}.partida .esp b{color:#0f2a3d}
+.partida .med{display:inline-block;margin-top:4pt;background:#eef1f4;border-radius:4pt;padding:1pt 6pt;font-size:8.3pt;color:#0f2a3d;font-weight:600}
+.partida .cant{font-weight:700;font-size:11pt;color:#0f2a3d}.partida .st{font-weight:700;color:#0f2a3d;font-size:10.4pt}
+.partida .img{height:1.12in;display:flex;align-items:center;justify-content:center;background:linear-gradient(#fbfcfd,#f3f6f8);border:1px solid #d9e1e7;border-radius:6pt}
+.partida .img svg{width:100%;height:100%}
+.resumen{display:flex;gap:14pt;margin-top:14pt;align-items:stretch}
+.resumen .izq{flex:1;display:flex;flex-direction:column;gap:9pt}.resumen .der{width:3.25in;display:flex;flex-direction:column;gap:9pt}
+.sobr{border-left:4pt solid #b7791f}.sobr h3 span{font-size:8pt;font-weight:400;color:#5b6a76;margin-left:4pt}
+.sobr .tot td{font-weight:700;color:#b7791f;font-size:10pt;padding-top:5pt}
+.tots td{padding:4pt 0;font-size:9.6pt}`;
+
+/* Paginación por hoja carta (misma lógica que SCAVi): bloques que no caben pasan a la siguiente hoja */
+function paginar(){
+  const D=window.__DOC, IN=96, PAGE_H=11*IN, LIM=PAGE_H-0.85*IN, LIM_FIRMA=PAGE_H-1.62*IN, root=document.getElementById("root"), pages=[];
+  function nueva(primera,sinThead){ const pg=document.createElement("section"); pg.className="page";
+    pg.innerHTML=(primera?D.hero:D.heroMini)+'<div class="content">'+(primera?D.cabecera:"")+(sinThead?"":D.thead)+"</div>"+'<div class="footer"><span><b>SCAVi</b> · '+D.folio+'</span><span class="pnum"></span></div>';
+    root.appendChild(pg); pages.push(pg); return pg.querySelector(".content"); }
+  const fondo=(pg,el)=>el.getBoundingClientRect().bottom-pg.getBoundingClientRect().top;
+  const mk=h=>{ const t=document.createElement("div"); t.innerHTML=h; return t.firstElementChild; };
+  let cont=nueva(true);
+  const saltar=(sinThead)=>{ cont.appendChild(mk('<div class="continua">Continúa en la siguiente página →</div>')); cont=nueva(false,sinThead); };
+  const pg=()=>pages[pages.length-1];
+  // Coloca un bloque; si no cabe pasa a la hoja siguiente; si ni así cabe y es una tabla, la parte por renglones
+  function colocar(el, continuacion){
+    cont.appendChild(el);
+    if(fondo(pg(),el)<=LIM) return;
+    if(!continuacion && cont.children.length>1){ el.remove(); saltar(false); cont.appendChild(el); if(fondo(pg(),el)<=LIM) return; }
+    const tb=el.querySelector("tbody"); if(!tb || tb.rows.length<2) return;
+    const resto=el.cloneNode(true), rtb=resto.querySelector("tbody"); rtb.innerHTML="";
+    while(fondo(pg(),el)>LIM && tb.rows.length>1) rtb.insertBefore(tb.rows[tb.rows.length-1], rtb.firstChild);
+    resto.querySelectorAll("h2").forEach(h=>h.remove());
+    saltar(true); colocar(resto, true);
+  }
+  D.bloques.forEach(h=>colocar(mk(h)));
+  if(D.resumen){ const res=mk(D.resumen); cont.appendChild(res); if(fondo(pages[pages.length-1],res)>(D.firma?LIM_FIRMA:LIM)){ res.remove(); saltar(true); cont.appendChild(res); } }
+  if(D.firma) pages[pages.length-1].insertAdjacentHTML("beforeend",D.firma);
+  pages.forEach((pg,i)=>{ pg.querySelector(".pnum").textContent="Página "+(i+1)+" de "+pages.length; });
+}
+function documento(titulo, css, doc){
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${E(titulo)}</title><style>${CSS_BASE}${css}</style></head><body><div id="root"></div>
+  <script>window.__DOC=${JSON.stringify(doc).replace(/</g,"\\u003c")};(${paginar.toString()})();<\/script></body></html>`;
+}
+function hero(tipo, P, fecha){
+  return {hero:`<div class="hero"><div class="logo">${LOGO}<div><div class="brand">SCAV<span>i</span></div><div class="tagline">Consultoría Especializada en Proyectos de Aluminio y Vidrio</div></div></div>
+    <div class="doc"><div class="tipo">${E(tipo)}</div><div class="folio">${E(P.folio)}</div><div class="fecha">Nuevo León, ${fecha}</div></div></div>`,
+    heroMini:`<div class="hero mini"><div class="logo">${LOGO}<div class="brand">SCAV<span>i</span></div></div><div class="doc"><div class="folio">${E(P.folio)}</div><div class="fecha">${E(P.proyecto||P.cliente)}</div></div></div>`};
+}
+
+/* ---------- Cotización (a costo o con utilidad) ---------- */
+function cotizacion(venta, medios){
+  const P=PROY.actual, rows=PROY.calcular(P).filter(x=>x.R), fecha=new Date().toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
+  const sob=sobrantes(recopilar(rows), medios), sobTot=sob.reduce((a,s)=>a+s.costo,0), sobM=sob.reduce((a,s)=>a+s.r.sobrante,0);
+  const costos=rows.map(({pd,R})=>R.unit*pd.cantidad), base=costos.reduce((a,c)=>a+c,0);
+  let total=0, piezas=0;
+  const bloques=rows.map(({pd,R},i)=>{
+    const cant=+pd.cantidad||1; let pu, st;
+    if(venta){ const parte=base>0?sobTot*costos[i]/base:0; pu=Math.round((costos[i]*venta.factor+parte)/cant); st=pu*cant; } else { st=costos[i]; pu=R.unit; }
+    total+=st; piezas+=cant;
+    const herr=[textoHerrajes(R), textoExtrasHerraje(R)].filter(Boolean).join(" · "), perf=textoPerfiles(R);
+    const esp=[R.p.src?R.p.src.linea:pd.linea, "Acabado "+R.acabado].join(" · ");
+    return `<div class="partida"><div><div class="n">${i+1}</div></div>
+      <div>${pd.ubicacion?`<div class="ubi">${E(pd.ubicacion)}</div>`:""}<div class="desc">${E(R.p.nombre)} ${E(pd.cfg)}</div>
+        <div class="esp">${E(esp)}</div><div class="esp"><b>Vidrio:</b> ${E(R.vidrio.d)}</div>${herr?`<div class="esp"><b>Herrajes:</b> ${E(herr)}</div>`:""}${perf?`<div class="esp"><b>Perfiles:</b> ${E(perf)}</div>`:""}
+        <span class="med">${n2(pd.ancho)} × ${n2(pd.alto)} m</span></div>
+      <div class="c cant">${cant}</div><div class="r pu">${fmt(pu)}</div><div class="r st">${fmt(st)}</div>
+      <div class="img">${C.elevSVG(R, 300, 215, null)}</div></div>`;
+  });
+  const h=hero(venta?"Cotización":"Cotización de materiales", P, fecha);
+  const cabecera=`<div class="titulo">${venta?"Cotización de Cancelería de Aluminio y Vidrio":"Cotización de Materiales de Aluminio y Vidrio"}</div>
+    ${venta?"":'<div class="subtitulo">Servicios Profesionales de Análisis de Costos</div>'}
+    <div class="datos">${P.cliente?`<div><span class="lbl">Cliente</span><b>${E(P.cliente)}</b></div>`:""}${P.proyecto?`<div><span class="lbl">Proyecto</span><b>${E(P.proyecto)}</b></div>`:""}
+      <div style="flex:.55"><span class="lbl">Partidas</span><b>${rows.length}</b></div><div style="flex:.55"><span class="lbl">Piezas</span><b>${piezas}</b></div></div>`;
+  const thead=`<div class="thead"><span>#</span><span>Descripción</span><span class="c">Cant.</span><span class="r">P. unitario</span><span class="r">Subtotal</span><span class="c">Elevación</span></div>`;
+  const iva=venta&&venta.iva?Math.round(total*16)/100:0;
+  const filasSob=sob.filter(s=>s.r.sobrante>0.01).sort((a,b)=>b.costo-a.costo);
+  const tablaSob=(filasSob.length?filasSob.slice(0,6).map(s=>`<tr><td>${E(s.nombre)} <span class="cl">${E(s.clave)}</span></td><td class="r mu">${n2(s.r.sobrante)} m</td><td class="r">${fmt(s.costo)}</td></tr>`).join("")
+      +(filasSob.length>6?`<tr><td colspan="3" class="mu" style="font-size:8pt">y ${filasSob.length-6} perfiles más</td></tr>`:""):`<tr><td colspan="3" class="mu">Sin sobrante significativo de perfil.</td></tr>`)
+      +`<tr class="tot"><td>Costo total del sobrante</td><td class="r">${n2(sobM)} m</td><td class="r">${fmt(sobTot)}</td></tr>`;
+  const resumen = venta ? `<div class="resumen"><div class="izq"><div class="note">Precios en pesos mexicanos (MXN)${venta.iva?", con IVA desglosado":""}, calculados con las medidas y especificaciones proporcionadas. Vigentes a la fecha de emisión y sujetos a cambio sin previo aviso.</div></div>
+      <div class="der"><div class="box"><table class="tots"><tr><td>Partidas</td><td class="r">${rows.length}</td></tr><tr><td>Piezas totales</td><td class="r">${piezas}</td></tr><tr><td>Subtotal</td><td class="r">${fmt(total)}</td></tr>${venta.iva?`<tr><td>IVA 16%</td><td class="r">${fmt(iva)}</td></tr>`:""}</table></div>
+      <div class="total"><div class="lbl"><b>Total</b>${E(P.folio)}</div><div class="amt">${fmt(total+iva)}<small>MXN</small></div></div></div></div>`
+    : `<div class="resumen"><div class="izq"><div class="box sobr"><h3>Sobrante de perfil del proyecto <span>optimización de cortes · ${medios?"medios tramos":"tramos completos"}</span></h3><table>${tablaSob}</table></div>
+      <div class="legend"><b>Importante:</b> los importes de esta cotización corresponden exclusivamente al <b>costo de material</b> (perfiles de aluminio, vidrio y herrajes) calculado con las medidas y especificaciones proporcionadas.</div></div>
+      <div class="der"><div class="box"><table class="tots"><tr><td>Partidas</td><td class="r">${rows.length}</td></tr><tr><td>Piezas totales</td><td class="r">${piezas}</td></tr><tr><td>Subtotal de material</td><td class="r">${fmt(total)}</td></tr></table></div>
+      <div class="total"><div class="lbl"><b>Total de material</b>${E(P.folio)}</div><div class="amt">${fmt(total)}<small>MXN</small></div></div>
+      <div class="note">Precios vigentes a la fecha de emisión, sujetos a cambio sin previo aviso por parte de los proveedores.</div></div></div>`;
+  return documento((venta?"Cotización ":"Cotización de materiales ")+P.folio, CSS_COT, {folio:P.folio, ...h, cabecera, thead, bloques, resumen, firma:FIRMA});
+}
+
+/* ---------- Lista de material (formato nuevo) ---------- */
+const CSS_LISTA=`h2.sec{font-size:10.5pt;color:#0f2a3d;margin:12pt 0 4pt;border-left:4pt solid #2f8fb5;padding-left:8pt}
+h2.sec span{font-size:8pt;font-weight:400;color:#5b6a76;margin-left:4pt}
+table.t{width:100%;border-collapse:collapse;font-size:8.8pt;break-inside:avoid}
+table.t th{text-align:left;font-size:7.4pt;letter-spacing:.08em;text-transform:uppercase;color:#5b6a76;border-bottom:1.5pt solid #0f2a3d;padding:3pt 6pt}
+table.t td{padding:3pt 6pt;border-bottom:1px solid #d9e1e7;vertical-align:top}
+table.t th.r{text-align:right}.mono{font-family:Consolas,"Courier New",monospace}
+.tramo{display:flex;flex-wrap:wrap;gap:3pt;margin:1pt 0}.tramo i{font-style:normal;background:#eef1f4;border-radius:3pt;padding:0 4pt;font-size:8pt}
+.tramo i.med{background:#fff4e5}.tramo .lib{color:#b7791f;font-size:8pt}
+.res{display:flex;gap:10pt;margin-top:10pt}.res .box{flex:1}.res b.big{font-size:13pt;color:#0f2a3d}`;
+function listaMaterial(medios){
+  const P=PROY.actual, rows=PROY.calcular(P).filter(x=>x.R), fecha=new Date().toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
+  const mat=recopilar(rows), perf=sobrantes(mat, medios).sort((a,b)=>String(a.clave).localeCompare(String(b.clave)));
+  const piezas=rows.reduce((a,x)=>a+(+x.pd.cantidad||1),0);
+  const h=hero("Lista de material", P, fecha);
+  const cabecera=`<div class="titulo">Lista de Material</div><div class="subtitulo">${medios?"Optimización con medios tramos":"Optimización en tramos completos"} · sin desperdicio de corte</div>
+    <div class="datos">${P.cliente?`<div><span class="lbl">Cliente</span><b>${E(P.cliente)}</b></div>`:""}${P.proyecto?`<div><span class="lbl">Proyecto</span><b>${E(P.proyecto)}</b></div>`:""}
+      <div style="flex:.55"><span class="lbl">Partidas</span><b>${rows.length}</b></div><div style="flex:.55"><span class="lbl">Piezas</span><b>${piezas}</b></div></div>`;
+  const bloques=[];
+  // Partidas incluidas (referencia P1, P2… usada en los cortes)
+  bloques.push(`<div><h2 class="sec">Partidas <span>referencia de los cortes</span></h2><table class="t"><thead><tr><th>Ref.</th><th>Partida</th><th>Medidas</th><th class="r">Cant.</th></tr></thead><tbody>${rows.map(({pd,R},i)=>`<tr><td class="mono">P${i+1}</td><td>${E(R.p.nombre)} ${E(pd.cfg)}${pd.ubicacion?` · <span class="mu">${E(pd.ubicacion)}</span>`:""}</td><td class="mono">${n2(pd.ancho)} × ${n2(pd.alto)} m</td><td class="r">${pd.cantidad}</td></tr>`).join("")}</tbody></table></div>`);
+  const totT=perf.reduce((a,p)=>a+p.r.tramos.length,0), totSob=perf.reduce((a,p)=>a+p.r.sobrante,0);
+  bloques.push(`<div><h2 class="sec">Perfiles de aluminio <span>${totT} tramos · sobrante ${n2(totSob)} m</span></h2><table class="t"><thead><tr><th>Clave</th><th>Perfil</th><th>Acabado</th><th class="r">Tramo</th><th class="r">Requerido</th><th class="r">Comprar</th><th class="r">Sobrante</th></tr></thead><tbody>${
+    perf.map(p=>`<tr><td class="mono"><b>${E(p.clave)}</b></td><td>${E(p.nombre)}</td><td>${E(p.acabado)}</td><td class="r mono">${n2(p.tramo)} m</td><td class="r mono">${n2(p.cortes.reduce((a,c)=>a+c.longitud,0))} m</td><td class="r"><b>${txtTramos(p.r)}</b></td><td class="r mono">${n2(p.r.sobrante)} m</td></tr>${p.r.excedentes.length?`<tr><td colspan="7" style="color:#b42318;font-size:8pt">⚠ ${p.r.excedentes.length} corte(s) más largos que el tramo: requieren empalme o tramo especial.</td></tr>`:""}`).join("")}</tbody></table></div>`);
+  const hml=mat.herr.filter(x=>x.ml>0.01), hpz=mat.herr.filter(x=>x.pz>0), hm2=mat.herr.filter(x=>x.m2>0.001), hca=mat.herr.filter(x=>x.cart>0);
+  if(hpz.length) bloques.push(`<div><h2 class="sec">Herrajes y accesorios <span>por pieza</span></h2><table class="t"><thead><tr><th>Clave</th><th>Descripción</th><th class="r">Cantidad</th></tr></thead><tbody>${hpz.sort((a,b)=>a.desc.localeCompare(b.desc)).map(x=>`<tr><td class="mono">${E(x.clave||"—")}</td><td>${E(x.desc)}</td><td class="r mono"><b>${Math.ceil(x.pz)} pzs</b></td></tr>`).join("")}</tbody></table></div>`);
+  if(hml.length||hca.length) bloques.push(`<div><h2 class="sec">Herrajes y accesorios <span>por metro lineal</span></h2><table class="t"><thead><tr><th>Clave</th><th>Descripción</th><th class="r">Cantidad</th></tr></thead><tbody>${hml.sort((a,b)=>a.desc.localeCompare(b.desc)).map(x=>`<tr><td class="mono">${E(x.clave||"—")}</td><td>${E(x.desc)}</td><td class="r mono"><b>${n2(x.ml)} ml</b></td></tr>`).join("")}${hca.map(x=>`<tr><td class="mono">${E(x.clave||"—")}</td><td>${E(x.desc)}</td><td class="r mono"><b>${Math.ceil(x.cart)} cartuchos</b></td></tr>`).join("")}</tbody></table></div>`);
+  bloques.push(`<div><h2 class="sec">Vidrio${hm2.length?" y materiales por m²":""}</h2><table class="t"><thead><tr><th>Material</th><th class="r">Piezas</th><th class="r">Total m²</th></tr></thead><tbody>${mat.vid.map(v=>`<tr><td>${E(v.d)}</td><td class="r mono">${v.piezas}</td><td class="r mono"><b>${n2(v.m2)} m²</b></td></tr>`).join("")}${hm2.map(x=>`<tr><td>${E(x.desc)}</td><td class="r">—</td><td class="r mono"><b>${n2(x.m2)} m²</b></td></tr>`).join("")}</tbody></table></div>`);
+  // Distribución de cortes: un bloque por perfil
+  bloques.push(`<div><h2 class="sec">Distribución de cortes <span>cada fila es un tramo · referencia de partida entre paréntesis</span></h2></div>`);
+  perf.forEach(p=>{ bloques.push(`<div><table class="t"><thead><tr><th style="width:24%">${E(p.clave)} · ${E(p.nombre)}</th><th>Cortes en el tramo (m)</th></tr></thead><tbody>${p.r.tramos.map((t,k)=>`<tr><td class="mono">Tramo ${k+1}${t.medio?" (medio)":""} · ${n2(t.total)} m</td><td><div class="tramo">${t.cortes.map(c=>`<i${t.medio?' class="med"':""}>${(+c.longitud).toFixed(3)} (${E(c.ubicacion)})</i>`).join("")}<span class="lib">libre ${n2(t.libre)} m</span></div></td></tr>`).join("")}</tbody></table></div>`); });
+  const resumen=`<div class="res"><div class="box"><span class="cl">Tramos de perfil</span><br><b class="big">${totT}</b></div><div class="box"><span class="cl">Sobrante de perfil</span><br><b class="big">${n2(totSob)} m</b></div><div class="box"><span class="cl">Vidrio</span><br><b class="big">${n2(mat.vid.reduce((a,v)=>a+v.m2,0))} m²</b></div></div>`;
+  return documento("Lista de material "+P.folio, CSS_LISTA, {folio:P.folio, ...h, cabecera, thead:"", bloques, resumen, firma:""});
+}
+
+/* ---------- Vista previa e impresión ---------- */
+function vistaPrevia(titulo, html){
+  const b=UI.modal(`<div class="mb-head"><h2>${E(titulo)}</h2><button class="btn pri" type="button" id="vp-print">Imprimir / Guardar PDF</button><button class="btn" type="button" id="vp-cerrar">Cerrar</button></div><iframe id="vp-frame" title="${E(titulo)}"></iframe>`, true);
+  const fr=b.querySelector("#vp-frame"); fr.srcdoc=html;
+  b.querySelector("#vp-print").onclick=()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ UI.toast("No se pudo abrir la impresión: "+e.message, true); } };
+  b.querySelector("#vp-cerrar").onclick=UI.cerrarModal;
+}
+function abrir(tipo){
+  const P=PROY.actual;
+  if(!P.partidas.length){ UI.toast("Agregue al menos una partida", true); return; }
+  const rows=PROY.calcular(P).filter(x=>x.R), mat=recopilar(rows);
+  const sobT=m=>sobrantes(mat,m).reduce((a,s)=>a+s.costo,0), sc=sobT(false), sm=sobT(true);
+  let medios=!!P.mediosTramos;
+  const titulo={costo:"Cotización de materiales", venta:"Cotización con utilidad", lista:"Lista de material"}[tipo];
+  const b=UI.modal(`<div class="mb-head"><h2>${titulo}</h2><button class="btn" type="button" id="op-cerrar">Cerrar</button></div>
+    <p class="note">Proyecto ${E(P.folio||"sin guardar")} · ${rows.length} partidas.</p>
+    <div class="tramos-op"><button type="button" data-m="0"><b>Tramos completos</b><span>Todos los perfiles en tramo completo</span><span>Sobrante ${fmt(sc)}</span></button>
+      <button type="button" data-m="1"><b>Medios tramos</b><span>Si los cortes caben en la mitad, se compra medio tramo</span><span>Sobrante ${fmt(sm)}</span></button></div>
+    ${tipo==="venta"?`<div class="kv"><label>Factor de utilidad<input id="op-factor" type="number" min="1" step="0.01" value="${P.factorUtilidad||1.35}"></label>
+      <label style="align-self:end"><span class="check" style="margin:0"><input id="op-iva" type="checkbox"${P.cotVentaIva?" checked":""}> Agregar IVA 16%</span></label></div>
+      <p class="prev" id="op-prev"></p>`:""}
+    <div class="fila-btns"><button class="btn pri" type="button" id="op-ok">Generar</button></div>`);
+  const marcar=()=>b.querySelectorAll(".tramos-op button").forEach(x=>x.classList.toggle("on", (x.dataset.m==="1")===medios));
+  const prev=()=>{ if(tipo!=="venta") return; const f=+b.querySelector("#op-factor").value||1, costo=rows.reduce((a,{pd,R})=>a+R.unit*pd.cantidad,0), s=medios?sm:sc;
+    const sub=costo*f+s, iva=b.querySelector("#op-iva").checked; b.querySelector("#op-prev").innerHTML=`Costo ${fmt(costo)} × ${f} + sobrante ${fmt(s)} ≈ <b>${fmt(sub*(iva?1.16:1))}</b>${iva?" con IVA":" sin IVA"} (cada precio unitario se redondea a peso).`; };
+  marcar(); prev();
+  b.querySelector(".tramos-op").addEventListener("click", e=>{ const t=e.target.closest("[data-m]"); if(!t) return; medios=t.dataset.m==="1"; marcar(); prev(); });
+  b.addEventListener("input", prev);
+  b.querySelector("#op-cerrar").onclick=UI.cerrarModal;
+  b.querySelector("#op-ok").onclick=async ()=>{
+    P.mediosTramos=medios;
+    let html;
+    if(tipo==="venta"){ const f=+b.querySelector("#op-factor").value; if(!(f>=1)){ UI.toast("El factor debe ser 1 o mayor", true); return; }
+      P.factorUtilidad=f; P.cotVentaIva=b.querySelector("#op-iva").checked; html=cotizacion({factor:f, iva:P.cotVentaIva}, medios); }
+    else if(tipo==="costo") html=cotizacion(null, medios);
+    else html=listaMaterial(medios);
+    if(P.id) await PROY.guardar(true);
+    vistaPrevia(titulo+" · "+(P.folio||""), html);
+  };
+}
+window.IMPR={abrir, cotizacion, listaMaterial, ffd, recopilar};
+})();
