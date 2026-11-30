@@ -2,8 +2,16 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Cotizador por Líneas</title>
-<meta name="theme-color" content="#1f6f68">
+<title>SCAVi · Cotizador</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="img/favicon-48.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SCAVi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f2a3d">
 <script>try{var t=localStorage.getItem("tema");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -200,6 +208,9 @@ td.r.cort{white-space:normal;max-width:96px;overflow-wrap:anywhere}
 .login-box h1{font-size:1.3rem}
 .login-brand{font-family:var(--f-display);font-weight:800;letter-spacing:-.01em;color:var(--accent)}
 .login-box .field input{font-family:var(--f-body)}
+.ayuda-inst{position:fixed;inset:0;z-index:80;background:rgba(10,20,24,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.ayuda-inst ol{margin:0 0 0 18px;display:grid;gap:6px;font-size:.9rem}
+.btn.instalar{white-space:nowrap}
 .login-err{font-size:.84rem;color:var(--sel);min-height:1.2em}
 .linkbtn{background:none;border:0;color:var(--accent);cursor:pointer;font-size:.84rem;justify-self:start;padding:0;text-decoration:underline}
 /* Columna 3: detalle de partida */
@@ -370,6 +381,12 @@ fieldset.kv .check input{width:auto}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
+<div class="ayuda-inst" id="ayuda-instalar" hidden><div class="login-box" role="dialog" aria-label="Instalar en iPhone o iPad">
+  <div class="login-brand">Instalar SCAVi · Cotizador</div>
+  <p><b>En iPhone o iPad (Safari):</b></p>
+  <ol><li>Toque el botón <b>Compartir</b> (el cuadro con la flecha hacia arriba).</li><li>Elija <b>Agregar a pantalla de inicio</b>.</li><li>Toque <b>Agregar</b>. El ícono de SCAVi aparece con sus demás apps.</li></ol>
+  <p class="note">En Chrome o Edge de computadora, también puede usar el ícono de instalar que aparece a la derecha de la barra de direcciones.</p>
+  <button class="btn pri" type="button" data-cerrar-ayuda>Entendido</button></div></div>
 <div class="login" id="cargando"><div class="login-box"><div class="login-brand">SCAVi · Cotizador</div><p>Cargando…</p></div></div>
 <div class="login" id="login" hidden>
   <form class="login-box" id="login-form" autocomplete="on">
@@ -379,6 +396,7 @@ fieldset.kv .check input{width:auto}
     <label class="field">Contraseña<input id="login-pass" type="password" autocomplete="current-password" required></label>
     <button class="btn pri" id="login-btn" type="submit">Entrar</button>
     <button class="linkbtn" id="login-olvido" type="button">Olvidé mi contraseña</button>
+    <button class="btn instalar" type="button" data-instalar hidden>Instalar como app</button>
     <p class="login-err" id="login-err" role="alert"></p>
   </form>
 </div>
@@ -393,6 +411,7 @@ fieldset.kv .check input{width:auto}
     <button class="btn solo-cot" id="btn-partidas" type="button">Partidas <b id="n-partidas">0</b></button>
     <button class="btn solo-cot" id="btn-cancel" type="button" hidden>Cancelar edición</button>
     <button class="btn pri solo-cot" type="button" id="btn-add">Agregar partida</button>
+    <button class="btn instalar" type="button" data-instalar hidden title="Instalar el cotizador como app en este equipo">Instalar app</button>
     <button class="btn tema" type="button" id="btn-tema" aria-label="Cambiar a modo oscuro" title="Modo claro / oscuro"></button>
   </div>
   <div class="cols">
@@ -458,6 +477,25 @@ fieldset.kv .check input{width:auto}
   b.addEventListener("click", function(){ var t=oscuro()?"light":"dark"; document.documentElement.dataset.theme=t; try{localStorage.setItem("tema",t)}catch(e){} pintar(); });
   if(mq.addEventListener) mq.addEventListener("change", pintar);
   pintar();
+})();
+</script>
+<script>
+/* Instalar como app: Chrome / Edge (PC y Android) usan su aviso de instalación; en iPhone / iPad se explica cómo hacerlo desde Safari */
+(function(){
+  var aviso=null, btns=function(){ return document.querySelectorAll("[data-instalar]"); };
+  var instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+  function mostrar(v){ btns().forEach(function(b){ b.hidden=!v; }); }
+  if("serviceWorker" in navigator) addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(e){ console.warn("SW:", e.message); }); });
+  addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); aviso=e; if(!instalada) mostrar(true); });
+  addEventListener("appinstalled", function(){ aviso=null; mostrar(false); });
+  if(ios && !instalada) mostrar(true);
+  document.addEventListener("click", function(e){
+    if(!e.target.closest("[data-instalar]")) return;
+    if(aviso){ aviso.prompt(); aviso.userChoice.then(function(){ aviso=null; mostrar(false); }); return; }
+    var m=document.getElementById("ayuda-instalar"); m.hidden=false;
+  });
+  document.addEventListener("click", function(e){ if(e.target.id==="ayuda-instalar" || e.target.closest("[data-cerrar-ayuda]")) document.getElementById("ayuda-instalar").hidden=true; });
 })();
 </script>
 <script type="module" src="js/arranque.js"></script>
