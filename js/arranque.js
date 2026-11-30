@@ -78,19 +78,38 @@ async function catalogoEditable(sc){
   return cat;
 }
 
+/* Recetas en la nube (fuente única): catalogo/recetas_cuprum, recetas_scavi, descuentos_vidrio, mosquiteros,
+   equivalencias e historial de cambios. Si un documento aún no existe se usa el archivo del repositorio. */
+const DOCS_REC = ["recetas_cuprum","recetas_scavi","descuentos_vidrio","mosquiteros","equivalencias","recetas_historial"];
+async function recetasNube(){
+  const out = {rev:{}};
+  try{
+    const ds = await Promise.all(DOCS_REC.map(t=>getDoc(doc(db,"catalogo",t))));
+    DOCS_REC.forEach((t,i)=>{ if(ds[i].exists() && ds[i].data().json){ out[t]=JSON.parse(ds[i].data().json); out.rev[t]=ds[i].data().rev||0; } });
+  }catch(e){ console.warn("Recetas en la nube no disponibles:", e.message); }
+  return out;
+}
+
 async function iniciar(user){
   vista("cargando");
   const [rec, eq, cat, dv, mq] = await Promise.all([json("data/recetas_cuprum.json"), json("data/equivalencias_herrajes.json"), catalogoSCAVi(), json("data/descuentos_vidrio.json").catch(()=>({recetas:{}})), json("data/mosquiteros.json").catch(()=>({hojasPorConfig:{}, kits:{}}))]);
   if(!cat){ $("cargando").innerHTML = `<div class="login-box"><h1>Falta el catálogo</h1><p>No se encontró el catálogo de recetas y precios en la nube. Abra la app una vez desde el equipo donde está el archivo del catálogo y súbalo desde el panel de Proyectos.</p><button class="btn" type="button" id="salir-x">Cerrar sesión</button></div>`;
     $("salir-x").onclick=()=>signOut(auth); return; }
-  rec.equivHerrajes = eq.eq; rec.descVidrio = dv.recetas || {}; rec.mosquiteros = mq;
+  const rn = await recetasNube();
+  const recBase = rn.recetas_cuprum || rec, eqB = rn.equivalencias || eq, dvB = rn.descuentos_vidrio || dv, mqB = rn.mosquiteros || mq;
+  if(rn.recetas_scavi) cat.sc.recetas = rn.recetas_scavi;
+  const recFinal = JSON.parse(JSON.stringify(recBase));
+  recFinal.equivHerrajes = eqB.eq; recFinal.descVidrio = dvB.recetas || {}; recFinal.mosquiteros = mqB;
   const ce = await catalogoEditable(cat.sc);
-  window.__DATOS = {rec, sc:cat.sc, origenCatalogo:cat.origen, cat:ce};
+  Object.assign(ce.rev, rn.rev);
+  window.__DATOS = {rec:recFinal, sc:cat.sc, origenCatalogo:cat.origen, cat:ce,
+    recetasOrigen: DOCS_REC.slice(0,5).every(t=>rn[t]) ? "nube" : "archivos",
+    fuentes:{recetas_cuprum:recBase, equivalencias:eqB, descuentos_vidrio:dvB, mosquiteros:mqB}, historial: rn.recetas_historial || []};
   // API de la nube para proyectos.js
   window.NUBE = {
     email: user.email, uid: user.uid, admin: user.uid===ADMIN_UID,
     // Guarda una categoría completa del catálogo; falla si alguien la cambió desde que se cargó
-    guardarCat: async (tipo, lista)=>{
+    guardarCat: async (tipo, lista)=>{ // también sirve para los documentos de recetas
       const ref = doc(db,"catalogo",tipo), esperada = window.__DATOS.cat.rev[tipo]||0;
       const rev = await runTransaction(db, async tx=>{
         const d = await tx.get(ref), actual = d.exists() ? (d.data().rev||0) : 0;
@@ -107,7 +126,7 @@ async function iniciar(user){
     subirCatalogo: async ()=>{ const sc=window.__DATOS.sc; await setDoc(doc(db,"catalogo","scavi"), {json:JSON.stringify(sc), exportado:sc.exportado||"", subido:serverTimestamp(), por:user.email}); window.__DATOS.origenCatalogo="nube"; }
   };
   vista("app");
-  await cargarScript("js/cotizador.js"); await cargarScript("js/proyectos.js"); await cargarScript("js/imprimir.js"); await cargarScript("js/catalogos.js");
+  await cargarScript("js/cotizador.js"); await cargarScript("js/proyectos.js"); await cargarScript("js/imprimir.js"); await cargarScript("js/catalogos.js"); await cargarScript("js/recetas.js");
 }
 
 onAuthStateChanged(auth, async user=>{

@@ -765,7 +765,7 @@ render();
 window.dispatchEvent(new Event("cotizador-listo"));
 window.__cot = window.COT = {build, buildPartida, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
-  alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados,
+  alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },
   recargarCatalogo(){ cargarCatalogo(); opcionesVidrio(); render(); }};
 })();

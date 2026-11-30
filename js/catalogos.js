@@ -61,7 +61,7 @@ function vista(v){
   document.querySelectorAll("[data-vista]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.vista===v)));
   $("v-cat").hidden = v!=="catalogos"; $("v-rec").hidden = v!=="recetas"; document.querySelector(".cols").hidden = v!=="cotizar";
   if(v==="catalogos") pintar();
-  if(v==="recetas") $("v-rec").innerHTML = `<div class="cat-wrap"><div class="cat-empty"><h2>Recetas</h2><p>En preparación: aquí podrá consultar cada línea, producto y configuración con sus perfiles, herrajes, descuentos y mosquitero.</p></div></div>`;
+  if(v==="recetas" && window.RECETAS) window.RECETAS.pintar();
   if(v==="cotizar") C.render();
 }
 

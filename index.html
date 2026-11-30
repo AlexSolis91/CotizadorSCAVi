@@ -316,6 +316,32 @@ fieldset.kv .check input{width:auto}
 .item.aviso{border-color:var(--warn);background:var(--warn-soft)}
 .cat-empty{max-width:560px;display:grid;gap:8px;padding:20px 4px}
 @media (max-width:700px){ .cat-tabla td:nth-child(n+4):not(:nth-last-child(-n+3)){display:none} .cat-tabla th:nth-child(n+4):not(:nth-last-child(-n+3)){display:none} }
+
+/* ===== Recetas ===== */
+.rec-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:250px minmax(0,1fr)}
+.rec-side{padding:12px 14px;border-right:1px solid var(--line);overflow:auto;min-height:0}
+.rec-prods{display:grid;gap:2px}
+.rec-main{overflow:auto;min-height:0;min-width:0;padding:12px 16px 24px;display:grid;gap:14px;align-content:start}
+.rec-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.rec-head h2{font-size:1.15rem}
+.rec-cfgs{flex-wrap:wrap;overflow:visible}
+.rec-ej{display:grid;grid-template-columns:repeat(3,minmax(0,140px)) minmax(0,1fr);gap:8px 12px;align-items:end;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.rec-ej .full{grid-column:1/-1}
+.rec-tot{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.8rem;color:var(--muted);justify-content:flex-end}
+.rec-tot b{font-family:var(--f-mono);color:var(--ink);font-weight:600}
+.rec-tot .t b{color:var(--accent);font-size:1rem}
+.rec-sec{display:grid;gap:6px}
+.rec-sh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rec-sh h3{font-size:.95rem}
+.rec-sec .cat-tabla{flex:none;max-height:none}
+.rec-sec .cat-tabla td{white-space:normal}
+.rec-dv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:.8rem}
+.rec-dv ul{margin:4px 0 0;padding-left:18px}
+.re-g{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.78rem;padding:4px 0;border-bottom:1px dashed var(--line)}
+.re-g input{width:70px}
+.re-g input,.re-g select,.re-busca{font:500 .84rem var(--f-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
+.re-busca{width:100%}
+@media (max-width:900px){ .rec-grid{grid-template-columns:1fr} .rec-side{border-right:0;border-bottom:1px solid var(--line);max-height:260px} .rec-ej{grid-template-columns:1fr 1fr} }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
