@@ -3,7 +3,8 @@ rules_version = '2';
 // Se publican a mano en la consola: Firestore Database → Reglas → Publicar.
 //
 // Usuarios (colección usuarios/{uid}): rol "admin" | "compartido" | "normal", taller, activo, vigencia.
-//  · admin (UID fijo): todo el catálogo y recetas; proyectos del taller "scavi"; administra usuarios y talleres.
+//  · admin (UID fijo): todo el catálogo y recetas; proyectos de su taller "scavi" y de cualquier taller
+//    cuando cotiza a nombre de un cliente; administra usuarios y talleres.
 //  · compartido: proyectos del taller "scavi" (los mismos que el admin).
 //  · normal: proyectos de su propio taller (talleres/t-{uid}).
 // Una cuenta desactivada o vencida no puede leer ni escribir nada.
@@ -20,7 +21,8 @@ service cloud.firestore {
         && yo().vigencia > request.time;
     }
     function activo() { return esAdmin() || vigente(); }
-    function deMiTaller(t) { return (esAdmin() && t == "scavi") || (vigente() && yo().taller == t); }
+    // El admin entra a cualquier taller (cotiza a nombre de sus clientes); los demás solo al suyo.
+    function deMiTaller(t) { return esAdmin() || (vigente() && yo().taller == t); }
 
     // Catálogo, recetas e historial: lo leen las cuentas activas; solo el admin lo cambia.
     match /catalogo/{docId} {

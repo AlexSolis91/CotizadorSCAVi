@@ -134,7 +134,7 @@ async function iniciar(user){
   if(perfil.rol!=="admin" && !perfil.activo){ bloquear("Cuenta desactivada", "Su cuenta del cotizador está desactivada. Comuníquese con SCAVi para reactivarla."); return; }
   if(perfil.rol!=="admin" && (!vence || vence < new Date())){ bloquear("Suscripción vencida", `Su suscripción ${vence?"venció el "+fechaMX(vence):"no tiene vigencia"}. Comuníquese con SCAVi para renovarla.`); return; }
   setDoc(doc(db,"usuarios",user.uid), {ultimoAcceso:serverTimestamp()}, {merge:true}).catch(e=>console.warn("Último acceso:", e.message));
-  const T = perfil.taller;
+  let T = perfil.taller; // el admin puede cambiarlo para cotizar en nombre de otro taller
   let taller = null;
   try{ taller = perfil.rol==="admin" ? await prepararTallerSCAVi(user) : ((await getDoc(doc(db,"talleres",T))).data() || null); }
   catch(e){ console.warn("Taller:", e.message); }
@@ -171,7 +171,13 @@ async function iniciar(user){
     leerDoc: async nombre=>{ const d = await getDoc(doc(db,"catalogo",nombre)); return d.exists() ? d.data() : null; },
     escribirDoc: async (nombre, datos)=>{ await setDoc(doc(db,"catalogo",nombre), {...datos, actualizado:serverTimestamp(), por:user.email}); },
     salir: ()=>signOut(auth),
-    taller: T,
+    get taller(){ return T; },
+    // Solo admin: trabajar los proyectos de otro taller con sus datos para las impresiones
+    cambiarTaller: async id=>{
+      const s = await getDoc(doc(db,"talleres",id));
+      T = id; window.PERFIL.taller = id; window.PERFIL.datosTaller = s.exists() ? s.data() : {nombre:id};
+      return window.PERFIL.datosTaller;
+    },
     listar: async ()=> (await getDocs(collection(db,"talleres",T,"proyectos"))).docs.map(d=>d.data()),
     // Guarda con control de versión: si otro usuario lo cambió desde que se abrió, avisa (error "conflicto")
     guardar: async (p, forzar)=>{

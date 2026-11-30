@@ -86,6 +86,7 @@ const LOGO=`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-lab
 const TALLER = () => (window.PERFIL && window.PERFIL.datosTaller) || {};
 const esSCAVi = () => !window.PERFIL || window.PERFIL.taller==="scavi";
 const logoTaller = () => { const t=TALLER(); return !esSCAVi() && t.usarLogo && /^data:image\//.test(t.logo||"") ? t.logo : ""; };
+const logoSinFondo = () => TALLER().logoFondo==="ninguno";
 function firma(){
   const t=TALLER(), nom=t.firmante||t.nombre||"", car=t.cargo||(esSCAVi()?"":t.nombre||"");
   const c=[t.telefono?`<div><span class="lbl">Teléfono / WhatsApp</span>${E(t.telefono)}</div>`:"", t.direccion?`<div><span class="lbl">Oficina</span>${E(t.direccion)}</div>`:"", t.correo?`<div><span class="lbl">Correo</span>${E(t.correo)}</div>`:""].join("");
@@ -93,7 +94,7 @@ function firma(){
 }
 function marca(mini){
   const t=TALLER(), lg=logoTaller();
-  if(lg) return `<div class="logo"><img class="tlogo" src="${lg}" alt=""><div><div class="brand tb">${E(t.nombre||"")}</div>${mini?"":`<div class="tagline">Cotización elaborada con SCAVi · Consultoría en Aluminio y Vidrio</div>`}</div></div>`;
+  if(lg) return `<div class="logo"><img class="tlogo${logoSinFondo()?" sinfondo":""}" src="${lg}" alt=""><div><div class="brand tb">${E(t.nombre||"")}</div>${mini?"":`<div class="tagline">Cotización elaborada con SCAVi · Consultoría en Aluminio y Vidrio</div>`}</div></div>`;
   const sc=`${LOGO}<div><div class="brand">SCAV<span>i</span></div>`;
   if(!esSCAVi()) return `<div class="logo">${sc}${mini?"":`<div class="tagline">${E(t.nombre||"")}</div>`}</div></div>`;
   return `<div class="logo">${sc}${mini?"":`<div class="tagline">Consultoría Especializada en Proyectos de Aluminio y Vidrio</div>`}</div></div>`;
@@ -108,7 +109,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-
 .hero{background:#0f2a3d;color:#fff;padding:.3in .6in .24in;position:relative;display:flex;justify-content:space-between;align-items:center}
 .hero::after{content:"";position:absolute;right:0;top:0;width:3in;height:100%;pointer-events:none;background:linear-gradient(115deg,transparent 0 35%,rgba(47,143,181,.30) 35% 55%,rgba(255,255,255,.07) 55% 70%,transparent 70%)}
 .hero.mini{padding:.16in .6in}
-.logo{display:flex;align-items:center;gap:12pt}.logo img.tlogo{height:50pt;max-width:130pt;object-fit:contain;background:#fff;border-radius:6pt;padding:3pt;flex-shrink:0}.hero.mini .logo img.tlogo{height:30pt;max-width:80pt}.brand.tb{font-size:20pt;letter-spacing:.04em}.hero.mini .brand.tb{font-size:13pt}.logo svg{width:50pt;height:50pt;flex-shrink:0}.hero.mini .logo svg{width:30pt;height:30pt}
+.logo{display:flex;align-items:center;gap:12pt}.logo img.tlogo{height:50pt;max-width:130pt;object-fit:contain;background:#fff;border-radius:6pt;padding:3pt;flex-shrink:0}.hero.mini .logo img.tlogo{height:30pt;max-width:80pt}.logo img.tlogo.sinfondo{background:none;padding:0;height:62pt}.hero.mini .logo img.tlogo.sinfondo{height:34pt}.brand.tb{font-size:20pt;letter-spacing:.04em}.hero.mini .brand.tb{font-size:13pt}.logo svg{width:50pt;height:50pt;flex-shrink:0}.hero.mini .logo svg{width:30pt;height:30pt}
 .brand{font-size:27pt;font-weight:700;letter-spacing:.14em;line-height:1}.hero.mini .brand{font-size:16pt}.brand span{color:#7cc6e3;font-weight:600}
 .tagline{font-size:9.3pt;font-weight:300;margin-top:4pt;color:#d6e6ee}
 .doc{text-align:right;position:relative;z-index:1}

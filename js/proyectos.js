@@ -38,9 +38,12 @@ const Local = {
 // En la nube (Firebase) cuando hay sesión; si falla, se avisa y no se pierde nada del editor
 const N = window.NUBE;
 const Nube = N && {
-  nombre: "la base de datos del cotizador (Firebase), no en su Google Drive ni en su correo · taller " + ((window.PERFIL&&window.PERFIL.datosTaller.nombre)||N.taller) + " · sesión " + N.email,
+  get nombre(){ return "la base de datos del cotizador (Firebase), no en su Google Drive ni en su correo · taller " + ((window.PERFIL&&window.PERFIL.datosTaller.nombre)||N.taller) + " · sesión " + N.email; },
   _cache: null,
-  async listar(){ try{ this._cache = await N.listar(); }catch(e){ UI.toast("No se pudieron leer los proyectos de la nube: "+e.message, true); this._cache = this._cache||[]; } return this._cache; },
+  async listar(){ const t=N.taller;
+    try{ this._cache = await N.listar(); this._cacheT = t; }
+    catch(e){ UI.toast("No se pudieron leer los proyectos de la nube: "+e.message, true); if(this._cacheT!==t){ this._cache = []; this._cacheT = t; } else this._cache = this._cache||[]; } // nunca muestra los de otro taller
+    return this._cache; },
   async guardar(p, forzar){ try{ return await N.guardar(p, forzar); }catch(e){ if(e.code==="conflicto") return {conflicto:true, otro:e.otro}; UI.toast("No se pudo guardar en la nube: "+e.message, true); return false; } },
   async borrar(id){ try{ await N.borrar(id); return true; }catch(e){ UI.toast("No se pudo eliminar en la nube: "+e.message, true); return false; } }
 };
@@ -91,6 +94,8 @@ function pintarBarra(estado){
   document.body.classList.toggle("editando", editIdx!=null);
   $("btn-add").textContent = editIdx!=null ? `Actualizar partida ${editIdx+1}` : "Agregar partida";
   $("btn-cancel").hidden = editIdx==null;
+  const ct=$("como-taller"), otro=window.PERFIL && window.PERFIL.admin && window.PERFIL.taller!=="scavi";
+  if(ct){ ct.hidden=!otro; if(otro) ct.textContent="Cotizando para: "+(window.PERFIL.datosTaller.nombre||window.PERFIL.taller); }
 }
 /* Calcula todas las partidas con precios vigentes del catálogo */
 const calcular = p => p.partidas.map(pd=>({pd, R:C.buildPartida(pd, p.precios||null)}));
@@ -171,6 +176,8 @@ async function panelProyectos(){
   const totalP=p=>calcular(p).reduce((a,{pd,R})=>a+(R?R.unit*pd.cantidad:0),0);
   UI.drawer(`<div class="dr-head"><h2>Proyectos</h2><button class="btn" type="button" data-cerrar>Cerrar</button></div>
   <div class="dr-body">
+    ${window.PERFIL&&window.PERFIL.admin?`<div class="item como"><label class="kv-l">Cotizar para el taller<select id="pr-taller"><option value="${esc(window.PERFIL.taller)}">${esc(window.PERFIL.datosTaller.nombre||window.PERFIL.taller)}</option></select></label>
+      <span class="note">Elija un taller cliente para ver y editar sus proyectos o cotizar a su nombre: las impresiones salen con sus datos y su logo.</span></div>`:""}
     <div class="item on"><h3>${P.folio?esc(P.folio):"Proyecto nuevo (sin guardar)"}</h3>
       <div class="kv"><label class="full">Cliente<input id="pr-cliente" value="${esc(P.cliente)}" maxlength="80" placeholder="Nombre del cliente"></label>
       <label class="full">Proyecto<input id="pr-proyecto" value="${esc(P.proyecto)}" maxlength="80" placeholder="Ej. Casa Cipreses 54"></label></div>
@@ -189,10 +196,26 @@ async function panelProyectos(){
       ${N && Local._leer().length ? `<button class="btn" type="button" data-accion="migrar">Subir proyectos de este navegador</button>` : ""}
       <button class="btn" type="button" data-accion="exportar">Descargar respaldo</button><button class="btn" type="button" data-accion="importar">Cargar respaldo</button>
       ${N ? `<button class="btn" type="button" data-accion="salir">Cerrar sesión</button>` : ""}</div></div>`);
+  if($("pr-taller")) llenarTalleres();
   $("pr-busca").addEventListener("input", e=>{ const q=e.target.value.toLowerCase().trim(); document.querySelectorAll("#pr-lista .item").forEach(it=>it.hidden=q&&!it.dataset.busca.includes(q)); });
   ["pr-cliente","pr-proyecto"].forEach(id=>$(id).addEventListener("change", async ()=>{ leerDatos(); if(P.id) await guardar(true); pintarBarra(); }));
 }
 $("btn-proy").addEventListener("click", panelProyectos);
+/* Admin: cambiar el taller con el que se cotiza (sus proyectos, folios, datos y logo) */
+async function llenarTalleres(){
+  const s=$("pr-taller"); if(!s) return;
+  let ts=[]; try{ ts=await N.talleres(); }catch(e){ return; }
+  const act=window.PERFIL.taller;
+  ts.sort((a,b)=>(a.id==="scavi"?-1:b.id==="scavi"?1:String(a.nombre||a.id).localeCompare(String(b.nombre||b.id),"es")));
+  s.innerHTML=ts.map(t=>`<option value="${esc(t.id)}"${t.id===act?" selected":""}>${esc(t.id==="scavi"?"SCAVi (mi taller)":(t.nombre||t.id))}</option>`).join("");
+  s.onchange=async ()=>{
+    const id=s.value; s.disabled=true;
+    try{ await N.cambiarTaller(id); ponerP(nuevoProyecto()); editIdx=null; pintarBarra("Sin guardar");
+      UI.toast(id==="scavi"?"Cotizando para SCAVi":"Cotizando para "+(window.PERFIL.datosTaller.nombre||id)); }
+    catch(e){ UI.toast("No se pudo cambiar de taller: "+e.message, true); }
+    panelProyectos();
+  };
+}
 
 /* ---------- Respaldo ---------- */
 async function exportar(){

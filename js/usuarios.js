@@ -171,11 +171,14 @@ function editarTaller(id, volver){
       <div class="logo-prev" id="ut-prev">${logo?`<img src="${logo}" alt="Logo">`:`<span class="note">Sin logo cargado</span>`}</div>
       <div class="fila-btns"><button class="btn mini" type="button" id="ut-subir">Cargar logo…</button><button class="btn mini" type="button" id="ut-quitar"${logo?"":" disabled"}>Quitar logo</button></div>
       <label class="check"><input type="checkbox" id="ut-usar"${t.usarLogo?" checked":""}> Usar el logo del taller en sus impresiones (el de SCAVi pasa a «Cotización elaborada con SCAVi»)</label>
+      <label class="kv-l">Fondo del logo en la impresión<select id="ut-fondo"><option value="blanco"${t.logoFondo!=="ninguno"?" selected":""}>Recuadro blanco (logos oscuros o con fondo blanco)</option><option value="ninguno"${t.logoFondo==="ninguno"?" selected":""}>Sin recuadro, sobre el encabezado azul (logos claros o con fondo transparente)</option></select></label>
       <input type="file" id="ut-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></div>`}
     <div class="fila-btns"><button class="btn pri" type="button" id="ut-ok">Guardar</button></div>`);
   const q = x => b.querySelector("#"+x);
   q("ut-cerrar").onclick = ()=> volver ? editar(volver) : UI.cerrarModal();
   if(!esS){
+    const fondoPrev = ()=>{ q("ut-prev").style.background = q("ut-fondo").value==="ninguno" ? "#0f2a3d" : "#fff"; };
+    q("ut-fondo").onchange = fondoPrev; setTimeout(fondoPrev);
     const pintarLogo = ()=>{ q("ut-prev").innerHTML = logo ? `<img src="${logo}" alt="Logo">` : `<span class="note">Sin logo cargado</span>`; q("ut-quitar").disabled = !logo; };
     q("ut-subir").onclick = ()=>q("ut-file").click();
     q("ut-quitar").onclick = ()=>{ logo = ""; q("ut-usar").checked = false; pintarLogo(); };
@@ -184,7 +187,7 @@ function editarTaller(id, volver){
   }
   q("ut-ok").onclick = async ()=>{
     const datos = {nombre:q("ut-nombre").value.trim(), firmante:q("ut-firm").value.trim(), cargo:q("ut-cargo").value.trim(), telefono:q("ut-tel").value.trim(), correo:q("ut-correo").value.trim(), direccion:q("ut-dir").value.trim()};
-    if(!esS){ datos.logo = logo; datos.usarLogo = !!(logo && q("ut-usar").checked); }
+    if(!esS){ datos.logo = logo; datos.usarLogo = !!(logo && q("ut-usar").checked); datos.logoFondo = q("ut-fondo").value; }
     if(!datos.nombre){ UI.toast("Escriba el nombre del taller", true); return; }
     try{
       await N.guardarTaller(id, datos);
