@@ -104,7 +104,7 @@ async function perfilDe(user){
   try{ const s = await getDoc(ref); d = s.exists() ? s.data() : null; }catch(e){ if(!esA) throw e; }
   if(esA){
     if(!d){ d = {email:user.email, nombre:"Alejandro Solis", rol:"admin", taller:"scavi", activo:true, creado:serverTimestamp()}; try{ await setDoc(ref, d); }catch(e){ console.warn(e.message); } }
-    return {...d, rol:"admin", taller:"scavi", activo:true, vigencia:null};
+    return {...d, rol:"admin", taller:d.tallerInicio||"scavi", activo:true, vigencia:null}; // abre en su taller de trabajo (p. ej. IDACSA)
   }
   return d;
 }
@@ -136,7 +136,11 @@ async function iniciar(user){
   setDoc(doc(db,"usuarios",user.uid), {ultimoAcceso:serverTimestamp()}, {merge:true}).catch(e=>console.warn("Último acceso:", e.message));
   let T = perfil.taller; // el admin puede cambiarlo para cotizar en nombre de otro taller
   let taller = null;
-  try{ taller = perfil.rol==="admin" ? await prepararTallerSCAVi(user) : ((await getDoc(doc(db,"talleres",T))).data() || null); }
+  try{
+    if(perfil.rol==="admin"){ const sc = await prepararTallerSCAVi(user); taller = sc;
+      if(T!=="scavi"){ const s = await getDoc(doc(db,"talleres",T)); if(s.exists()) taller = s.data(); else T = "scavi"; } }
+    else taller = (await getDoc(doc(db,"talleres",T))).data() || null;
+  }
   catch(e){ console.warn("Taller:", e.message); }
   window.PERFIL = {...perfil, uid:user.uid, email:user.email, admin:perfil.rol==="admin", vence, taller:T, datosTaller:taller||{nombre:T}};
 
@@ -190,6 +194,7 @@ async function iniciar(user){
         tx.set(ref, nuevo); return nuevo;
       });
     },
+    datosTaller: async id=>{ const s = await getDoc(doc(db,"talleres",id)); return s.exists() ? s.data() : null; },
     leer: async id=>{ const s = await getDoc(doc(db,"talleres",T,"proyectos",String(id))); return s.exists() ? s.data() : null; },
     borrar: async id=>{ await deleteDoc(doc(db,"talleres",T,"proyectos",String(id))); return true; },
     // Folio consecutivo compartido por el taller (CL-AAAA-NNNN)

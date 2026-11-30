@@ -183,6 +183,7 @@ async function panelProyectos(){
     <div class="item on"><h3>${P.folio?esc(P.folio):"Proyecto nuevo (sin guardar)"}</h3>
       <div class="kv"><label class="full">Cliente<input id="pr-cliente" value="${esc(P.cliente)}" maxlength="80" placeholder="Nombre del cliente"></label>
       <label class="full">Proyecto<input id="pr-proyecto" value="${esc(P.proyecto)}" maxlength="80" placeholder="Ej. Casa Cipreses 54"></label></div>
+      ${window.PERFIL&&window.PERFIL.admin&&N&&N.taller==="scavi"?`<label class="full kv-l">Imprimir con datos de<select id="pr-marca"><option value="">SCAVi (consultoría)</option></select></label>`:""}
       <div class="acc"><button class="btn pri mini" type="button" data-accion="guardar">Guardar datos</button><button class="btn mini" type="button" data-accion="nuevo">Nuevo proyecto</button></div></div>
     <input id="pr-busca" type="search" placeholder="Buscar por folio, cliente o proyecto" style="font:500 .86rem var(--f-body);padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">
     <div id="pr-lista">${lista.length?lista.map(p=>`<div class="item${p.id===P.id?" on":""}" data-busca="${esc((p.folio+" "+p.cliente+" "+p.proyecto).toLowerCase())}">
@@ -199,17 +200,24 @@ async function panelProyectos(){
       <button class="btn" type="button" data-accion="exportar">Descargar respaldo</button><button class="btn" type="button" data-accion="importar">Cargar respaldo</button>
       ${N ? `<button class="btn" type="button" data-accion="salir">Cerrar sesión</button>` : ""}</div></div>`);
   if($("pr-taller")) llenarTalleres();
+  if($("pr-marca")) llenarMarca();
   $("pr-busca").addEventListener("input", e=>{ const q=e.target.value.toLowerCase().trim(); document.querySelectorAll("#pr-lista .item").forEach(it=>it.hidden=q&&!it.dataset.busca.includes(q)); });
   ["pr-cliente","pr-proyecto"].forEach(id=>$(id).addEventListener("change", async ()=>{ leerDatos(); if(P.id) await guardar(true); pintarBarra(); }));
 }
 $("btn-proy").addEventListener("click", panelProyectos);
+/* Admin, en SCAVi: imprimir un proyecto con los datos de otro taller (cuando el cliente lo pide) */
+async function llenarMarca(){
+  const s=$("pr-marca"); if(!s) return; let ts=[]; try{ ts=await N.talleres(); }catch(e){ return; }
+  ts.filter(t=>t.id!=="scavi").sort((a,b)=>String(a.nombre||a.id).localeCompare(String(b.nombre||b.id),"es")).forEach(t=>{ (window.TALLERES_IMP=window.TALLERES_IMP||{})[t.id]=t; s.insertAdjacentHTML("beforeend",`<option value="${esc(t.id)}"${P.marcaTaller===t.id?" selected":""}>${esc(t.nombre||t.id)}</option>`); });
+  s.onchange=async ()=>{ if(s.value) P.marcaTaller=s.value; else delete P.marcaTaller; if(P.id) await guardar(true); UI.toast(s.value?"Este proyecto se imprimirá con los datos de "+s.selectedOptions[0].text:"Este proyecto se imprimirá con los datos de SCAVi"); };
+}
 /* Admin: cambiar el taller con el que se cotiza (sus proyectos, folios, datos y logo) */
 async function llenarTalleres(){
   const s=$("pr-taller"); if(!s) return;
   let ts=[]; try{ ts=await N.talleres(); }catch(e){ return; }
   const act=window.PERFIL.taller;
   ts.sort((a,b)=>(a.id==="scavi"?-1:b.id==="scavi"?1:String(a.nombre||a.id).localeCompare(String(b.nombre||b.id),"es")));
-  s.innerHTML=ts.map(t=>`<option value="${esc(t.id)}"${t.id===act?" selected":""}>${esc(t.id==="scavi"?"SCAVi (mi taller)":(t.nombre||t.id))}</option>`).join("");
+  s.innerHTML=ts.map(t=>`<option value="${esc(t.id)}"${t.id===act?" selected":""}>${esc(t.id==="scavi"?"SCAVi (mi consultoría)":(t.nombre||t.id))}</option>`).join("");
   s.onchange=async ()=>{
     const id=s.value; s.disabled=true;
     try{ await N.cambiarTaller(id); ponerP(nuevoProyecto()); editIdx=null; pintarBarra("Sin guardar");

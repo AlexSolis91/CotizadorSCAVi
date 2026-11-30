@@ -83,23 +83,32 @@ function textoExtrasHerraje(R){
 /* ---------- Encabezado, firma y estilos (formato SCAVi) ---------- */
 const LOGO=`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="SCAVi"><defs><linearGradient id="lgv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc6e3"/><stop offset="1" stop-color="#2f8fb5"/></linearGradient><linearGradient id="lga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7f9"/><stop offset="1" stop-color="#b9c6d0"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="12" fill="url(#lga)"/><rect x="9" y="9" width="21" height="46" rx="2.5" fill="url(#lgv)"/><rect x="34" y="9" width="21" height="46" rx="2.5" fill="url(#lgv)"/><path d="M12 26 L24 12 L28 12 L12 31 Z" fill="#fff" opacity=".55"/><path d="M37 40 L51 23 L52 28 L40 42 Z" fill="#fff" opacity=".45"/><rect x="30.5" y="6" width="3" height="52" rx="1.5" fill="#0f2a3d"/></svg>`;
 /* Datos del taller de la cuenta: nombre, firma y contacto; logo propio solo si el admin lo activó */
-const TALLER = () => (window.PERFIL && window.PERFIL.datosTaller) || {};
-const esSCAVi = () => !window.PERFIL || window.PERFIL.taller==="scavi";
+/* Taller con cuyos datos se imprime: el taller abierto o, en proyectos de SCAVi, el que el admin elija («Imprimir con datos de») */
+const CACHE_T = window.TALLERES_IMP = window.TALLERES_IMP || {};
+const idImp = () => { const P = PROY.actual, t = window.PERFIL ? window.PERFIL.taller : "scavi"; return (t==="scavi" && P && P.marcaTaller && CACHE_T[P.marcaTaller]) ? P.marcaTaller : t; };
+const TALLER = () => { const id = idImp(); return (window.PERFIL && id===window.PERFIL.taller ? window.PERFIL.datosTaller : CACHE_T[id]) || {}; };
+const esSCAVi = () => !window.PERFIL || idImp()==="scavi";
+// la marca SCAVi se puede apagar por taller (p. ej. IDACSA); al imprimir desde SCAVi «con datos de» un cliente, nunca sale
+const conSCAVi = () => esSCAVi() || (window.PERFIL && idImp()!==window.PERFIL.taller ? false : TALLER().marcaSCAVi !== false);
+async function prepararDatos(){ const P = PROY.actual;
+  if(window.PERFIL && window.PERFIL.taller==="scavi" && P && P.marcaTaller && !CACHE_T[P.marcaTaller] && window.NUBE.datosTaller){
+    try{ const d = await window.NUBE.datosTaller(P.marcaTaller); if(d) CACHE_T[P.marcaTaller] = d; }catch(e){} } }
 const logoTaller = () => { const t=TALLER(); return !esSCAVi() && t.usarLogo && /^data:image\//.test(t.logo||"") ? t.logo : ""; };
 const logoSinFondo = () => TALLER().logoFondo==="ninguno";
 function firma(){
-  const t=TALLER(), nom=t.firmante||t.nombre||"", car=t.cargo||(esSCAVi()?"":t.nombre||"");
+  const t=TALLER(), nom=t.firmante||t.nombre||"", car=t.cargo||(esSCAVi()||!t.firmante?"":t.nombre||"");
   const c=[t.telefono?`<div><span class="lbl">Teléfono / WhatsApp</span>${E(t.telefono)}</div>`:"", t.direccion?`<div><span class="lbl">Oficina</span>${E(t.direccion)}</div>`:"", t.correo?`<div><span class="lbl">Correo</span>${E(t.correo)}</div>`:""].join("");
   return `<div class="sign"><div><div class="name">${E(nom)}</div><div class="role">${E(car)}</div></div><div class="contact">${c}</div></div>`;
 }
 function marca(mini){
   const t=TALLER(), lg=logoTaller();
-  if(lg) return `<div class="logo"><img class="tlogo${logoSinFondo()?" sinfondo":""}" src="${lg}" alt=""><div><div class="brand tb">${E(t.nombre||"")}</div>${mini?"":`<div class="tagline">Cotización elaborada con SCAVi · Consultoría en Aluminio y Vidrio</div>`}</div></div>`;
+  if(lg) return `<div class="logo"><img class="tlogo${logoSinFondo()?" sinfondo":""}" src="${lg}" alt=""><div><div class="brand tb">${E(t.nombre||"")}</div>${mini||!conSCAVi()?"":`<div class="tagline">Cotización elaborada con SCAVi · Consultoría en Aluminio y Vidrio</div>`}</div></div>`;
+  if(!esSCAVi() && !conSCAVi()) return `<div class="logo"><div><div class="brand tb">${E(t.nombre||"")}</div>${mini?"":`<div class="tagline">Cancelería de aluminio y vidrio</div>`}</div></div>`;
   const sc=`${LOGO}<div><div class="brand">SCAV<span>i</span></div>`;
   if(!esSCAVi()) return `<div class="logo">${sc}${mini?"":`<div class="tagline">${E(t.nombre||"")}</div>`}</div></div>`;
   return `<div class="logo">${sc}${mini?"":`<div class="tagline">Consultoría Especializada en Proyectos de Aluminio y Vidrio</div>`}</div></div>`;
 }
-const pie = () => esSCAVi() ? "<b>SCAVi</b>" : "<b>"+E(TALLER().nombre||"")+"</b>"+(logoTaller()?" · elaborado con SCAVi":"");
+const pie = () => esSCAVi() ? "<b>SCAVi</b>" : "<b>"+E(TALLER().nombre||"")+"</b>"+(logoTaller()&&conSCAVi()?" · elaborado con SCAVi":"");
 const CSS_BASE=`@page{size:Letter;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-height:1.38;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -458,6 +467,7 @@ function abrirVidrio(tipo){
     if(tipo==="laminas" && !nLam()){ UI.toast("Este proyecto no tiene vidrios que se corten de lámina", true); return; }
     if(tipo==="pedido") elev=q("ov-elev").checked;
     P.espejoFab=espejoFab; P.laminasFrac=frac; P.pedidoElev=elev;
+    await prepararDatos();
     const html = tipo==="pedido" ? pedidoVidrio(espejoFab, elev) : laminasVidrio(espejoFab, frac);
     if(P.id) await PROY.guardar(true);
     vistaPrevia(titulo+" · "+(P.folio||""), html);
@@ -496,6 +506,7 @@ function abrir(tipo){
   b.addEventListener("input", prev);
   b.querySelector("#op-cerrar").onclick=UI.cerrarModal;
   b.querySelector("#op-ok").onclick=async ()=>{
+    await prepararDatos();
     P.mediosTramos=medios;
     let html;
     if(tipo==="venta"){ const f=+b.querySelector("#op-factor").value; if(!(f>=1)){ UI.toast("El factor debe ser 1 o mayor", true); return; }
