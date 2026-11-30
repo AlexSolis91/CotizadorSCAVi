@@ -51,6 +51,9 @@ button{font:inherit;color:inherit}
 .col{min-height:0;min-width:0;display:flex;flex-direction:column}
 .col+.col{border-left:1px solid var(--line)}
 .step-h{display:flex;align-items:baseline;gap:7px;font-family:var(--f-display);font-weight:700;font-size:.86rem;margin-bottom:6px}
+.prod-h{align-items:center}
+.prod-h input{margin-left:auto;flex:0 1 150px;min-width:0;font:500 .78rem var(--f-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
+.prod-h input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .step-h .n{font-family:var(--f-mono);font-size:.7rem;color:var(--muted);font-weight:500}
 
 /* Columna 1 */
@@ -388,7 +391,7 @@ fieldset.kv .check input{width:auto}
   <div class="cols">
     <aside class="col side">
       <div><div class="step-h"><span class="n">1</span>Línea</div><div class="lines" id="lines"></div></div>
-      <div class="prod-box"><div class="step-h"><span class="n">2</span>Producto</div><div class="prods" id="prods"></div></div>
+      <div class="prod-box"><div class="step-h prod-h"><span class="n">2</span>Producto<input type="search" id="prod-q" placeholder="Buscar…" aria-label="Buscar producto por nombre" autocomplete="off"></div><div class="prods" id="prods"></div></div>
       <div>
         <div class="step-h"><span class="n">4</span>Medidas y materiales</div>
         <div class="fields">

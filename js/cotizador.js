@@ -608,8 +608,13 @@ function renderLines(){ $("lines").innerHTML = LINEAS.map(l=>`<button class="chi
 function renderProds(){
   const ps=prods(st.linea);
   if(!ps.length){ $("prods").innerHTML=`<p class="empty">No hay recetas de ${esc(st.linea)} en los manuales Cuprum ni en SCAVi. Se pueden capturar cuando tenga la información.</p>`; return; }
-  $("prods").innerHTML = ps.map(p=>`<button class="prod" type="button" aria-pressed="${p.id===st.prod}" data-p="${p.id}">${esc(p.nombre)}<small>${p.configs.length} conf.</small></button>`).join("");
+  const sinAc = t => String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  const pal = sinAc($("prod-q").value).split(/\s+/).filter(Boolean);
+  const vis = pal.length ? ps.filter(p=>{ const n=sinAc(p.nombre); return pal.every(w=>n.includes(w)); }) : ps;
+  if(!vis.length){ $("prods").innerHTML=`<p class="empty">Ningún producto de ${esc(st.linea)} contiene «${esc($("prod-q").value.trim())}».</p>`; return; }
+  $("prods").innerHTML = vis.map(p=>`<button class="prod" type="button" aria-pressed="${p.id===st.prod}" data-p="${p.id}">${esc(p.nombre)}<small>${p.configs.length} conf.</small></button>`).join("");
 }
+$("prod-q").addEventListener("input", ()=>renderProds());
 function renderCfgs(p){
   if(!p){ $("cfgs").innerHTML=""; $("cfg-count").textContent=""; return; }
   if(!p.configs.some(c=>c.c===st.cfg)) st.cfg=p.configs[0].c;
