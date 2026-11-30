@@ -38,7 +38,7 @@ const Local = {
 // En la nube (Firebase) cuando hay sesión; si falla, se avisa y no se pierde nada del editor
 const N = window.NUBE;
 const Nube = N && {
-  nombre: "la nube (" + N.email + ")",
+  nombre: "la base de datos del cotizador (Firebase), no en su Google Drive ni en su correo · sesión " + N.email,
   _cache: null,
   async listar(){ try{ this._cache = await N.listar(); }catch(e){ UI.toast("No se pudieron leer los proyectos de la nube: "+e.message, true); this._cache = this._cache||[]; } return this._cache; },
   async guardar(p){ try{ await N.guardar(p); return true; }catch(e){ UI.toast("No se pudo guardar en la nube: "+e.message, true); return false; } },

@@ -102,5 +102,96 @@ async function aplicar(l, opc={}){
   return {ok:true, aplicados:usar.map(r=>({d:r.d, antes:r.antes, nuevo:r.nuevo, var:r.var})), omitidos:omitir.map(r=>({desc:r.desc, id:r.id, motivo:r.error||r.aviso||"sin precio"}))};
 }
 
-window.FACTURAS = {tokens, parecido, analizar, previsualizar, aplicar};
+/* ---------- Perfiles: se relacionan por clave + acabado; el tramo sale de la descripción (6.10M, 5M…) ---------- */
+const PERF = () => D.cat.perfiles;
+const ACAB = [[/\bNEG|NEGRO|\bNE\b/, "Negro"], [/\bNAT|NATU/, "Natural Mate"], [/\bBCO\b|\bBLA|BLANCO/, "Blanco"], [/CHOC/, "Chocolate"], [/GRIS|\bGE\b/, "Gris Europa"], [/HUES/, "Hueso"], [/S\/?ACAB|SIN ACAB|\bCRUDO/, "Sin Acabado"]];
+const claveP = c => String(c||"").split("-")[0].replace(/\D/g,"").replace(/^0+/,"");
+const mismoAcab = (a,b) => String(a||"").toLowerCase()===String(b||"").toLowerCase();
+function analizarPerfiles(f){
+  return f.renglones.map(r=>{
+    const d = String(r.desc||"").toUpperCase(), cl = r.clave ? claveP(r.clave) : claveP(r.codigo);
+    const acabado = r.acabado || (ACAB.find(([re])=>re.test(d))||[])[1] || "";
+    const m = d.match(/(\d+(?:\.\d+)?)\s*M(?=S\d|\s|$|\b)/), tramo = r.tramo || (m ? parseFloat(m[1]) : 0);
+    const misma = PERF().filter(p=>String(p.clave)===cl);
+    const it = misma.find(p=>mismoAcab(p.acabado, acabado));
+    return {...r, clave:cl, acabado, tramo, existe:!!it, nombre:(it||misma[0]||{}).nombre||"", otrosAcabados:misma.map(p=>p.acabado)};
+  });
+}
+function previsualizarPerfiles(l){
+  return analizarPerfiles(l).map(r=>{
+    const it = PERF().find(p=>String(p.clave)===r.clave && mismoAcab(p.acabado, r.acabado));
+    const tramo = +r.tramo || (it && +it.tramo) || 6.1, nuevo = Math.round(+r.precio*100)/100;
+    if(!it) return {...r, tramo, nuevo, nuevoPml:nuevo/tramo, error: r.crear ? "" : PERF().some(p=>String(p.clave)===r.clave) ? "no existe en acabado "+r.acabado : "la clave no existe en el catálogo"};
+    const pmlA = (+it.precio||0)/(+it.tramo||6.1), pmlN = nuevo/tramo;
+    const masNuevo = it.est!=="pend" && it.f && l.fecha && it.f > l.fecha;
+    return {...r, id:it.id, nombre:it.nombre, tramoAntes:+it.tramo, tramo, antes:+it.precio||0, nuevo, pmlAntes:pmlA, nuevoPml:pmlN,
+      var: pmlA ? Math.round((pmlN/pmlA-1)*1000)/10 : null,
+      aviso: masNuevo ? "el catálogo ya tiene un precio más reciente ("+it.f+")" : !nuevo ? "precio en cero" : pmlA && Math.abs(pmlN/pmlA-1)>0.3 ? "variación mayor a 30%" : ""};
+  });
+}
+async function aplicarPerfiles(l, opc={}){
+  const prov = String(l.prov||"").toUpperCase(), filas = previsualizarPerfiles(l);
+  const omitir = filas.filter(r=>r.error || (r.aviso && r.aviso.startsWith("el catálogo") && !opc.forzar) || !r.nuevo);
+  const usar = filas.filter(r=>!omitir.includes(r)), f = l.fecha || window.COT.hoyISO();
+  const mot = `Factura ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.filter(r=>r.id).map(r=>[String(r.id),r]));
+  const lista = PERF().map(p=>{
+    const r = porId.get(String(p.id)); if(!r) return p;
+    const it = JSON.parse(JSON.stringify(p));
+    it.hist = (it.hist||[]).concat([{precio:+p.precio||0, ...(+p.tramo!==r.tramo?{tramo:+p.tramo}:{}), f:p.f, por:p.por||"", ...(p.mot?{mot:p.mot}:{})}]).slice(-20);
+    Object.assign(it, {precio:r.nuevo, tramo:r.tramo, f, por:N.email, est:"ok", mot}); delete it.nota;
+    return it;
+  });
+  // Altas: misma clave en un acabado nuevo (copia nombre y proveedor de otro acabado de esa clave)
+  let n = Math.max(0, ...PERF().map(p=>parseInt(String(p.id).replace(/\D/g,""))||0).filter(x=>x<1e9));
+  usar.filter(r=>!r.id).forEach(r=>{
+    const base = PERF().find(p=>String(p.clave)===r.clave) || {};
+    lista.push({id:"p"+(++n), clave:r.clave, acabado:r.acabado, nombre:(r.nombre||base.nombre||r.desc||"").toUpperCase(), prov:base.prov||prov, tramo:r.tramo, precio:r.nuevo, est:"ok", f, por:N.email, mot:mot+" (alta)", hist:[]});
+  });
+  if(usar.length && !(await window.CATALOGOS.aplicarMasivo("perfiles", lista, `${mot} (${usar.length} perfiles)`))) return {ok:false};
+  return {ok:true, aplicados:usar.map(r=>({clave:r.clave, acabado:r.acabado, alta:!r.id, antes:r.antes, nuevo:r.nuevo, tramo:r.tramo, var:r.var})), omitidos:omitir.map(r=>({clave:r.clave, acabado:r.acabado, motivo:r.error||r.aviso||"sin precio"}))};
+}
+
+/* ---------- Vidrios: precio de la lámina (con su medida) o precio por m² ---------- */
+const VID = () => D.cat.vidrios;
+function analizarVidrios(f){
+  const A = (D.alias||{})[String(f.prov||"").toUpperCase()] || {};
+  return f.renglones.map(r=>{
+    const al = A[llave(r)]; if(al && VID().some(v=>String(v.id)===String(al.id))) return {...r, alias:al, candidatos:[{id:al.id, d:VID().find(v=>String(v.id)===String(al.id)).d, score:1, por:"equivalencia"}]};
+    return {...r, candidatos:VID().filter(v=>!v.inactivo).map(v=>({id:v.id, d:v.d, score:Math.round(parecido(r.desc,v.d)*100)/100, por:"nombre"})).sort((a,b)=>b.score-a.score).slice(0,3)};
+  });
+}
+function previsualizarVidrios(l){
+  const V = new Map(VID().map(v=>[String(v.id),v]));
+  return l.renglones.map(r=>{
+    const v = V.get(String(r.id)); if(!v) return {...r, error:"no existe en el catálogo"};
+    const ancho = +r.ancho || +v.ancho || 0, alto = +r.alto || +v.alto || 0, porM2 = r.campo==="m2";
+    const nuevo = Math.round(+r.precio*100)/100, m2N = porM2 ? nuevo : (ancho&&alto ? nuevo/(ancho*alto) : nuevo), m2A = +v.m2||0;
+    const masNuevo = v.est!=="pend" && v.f && l.fecha && v.f > l.fecha;
+    return {...r, d:v.d, porM2, ancho, alto, antes:porM2 ? m2A : +v.lamina||0, nuevo, m2Antes:m2A, nuevoM2:m2N, var: m2A ? Math.round((m2N/m2A-1)*1000)/10 : null,
+      aviso: masNuevo ? "el catálogo ya tiene un precio más reciente ("+v.f+")" : !nuevo ? "precio en cero" : m2A && Math.abs(m2N/m2A-1)>0.3 ? "variación mayor a 30%" : ""};
+  });
+}
+async function aplicarVidrios(l, opc={}){
+  const prov = String(l.prov||"").toUpperCase(), filas = previsualizarVidrios(l);
+  const omitir = filas.filter(r=>r.error || (r.aviso && r.aviso.startsWith("el catálogo") && !opc.forzar) || !r.nuevo);
+  const usar = filas.filter(r=>!omitir.includes(r)), mot = `Factura ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.map(r=>[String(r.id),r]));
+  const lista = VID().map(v=>{
+    const r = porId.get(String(v.id)); if(!r) return v;
+    const it = JSON.parse(JSON.stringify(v));
+    it.hist = (it.hist||[]).concat([{lamina:+v.lamina||0, m2:+v.m2||0, f:v.f, por:v.por||"", ...(v.mot?{mot:v.mot}:{})}]).slice(-20);
+    if(r.porM2){ it.m2 = r.nuevo; it.lamina = it.ancho&&it.alto ? Math.round(r.nuevo*it.ancho*it.alto*100)/100 : r.nuevo; }
+    else Object.assign(it, {lamina:r.nuevo, ancho:r.ancho, alto:r.alto, m2:r.nuevoM2});
+    Object.assign(it, {f:l.fecha || window.COT.hoyISO(), por:N.email, est:"ok", mot}); delete it.nota;
+    return it;
+  });
+  if(usar.length && !(await window.CATALOGOS.aplicarMasivo("vidrios", lista, `${mot} (${usar.length} vidrios)`))) return {ok:false};
+  const A = JSON.parse(JSON.stringify(D.alias||{})); A[prov] = A[prov] || {};
+  usar.forEach(r=>{ A[prov][llave(r)] = {id:r.id, tipo:"vidrios", campo:r.porM2?"m2":"lamina", factor:1, txt:r.desc||r.codigo}; });
+  if(usar.length){ try{ await N.guardarCat("alias_facturas", A); D.alias = A; }catch(e){ console.warn("Equivalencias no guardadas:", e.message); } }
+  return {ok:true, aplicados:usar.map(r=>({d:r.d, antes:r.antes, nuevo:r.nuevo, var:r.var})), omitidos:omitir.map(r=>({desc:r.desc, id:r.id, motivo:r.error||r.aviso||"sin precio"}))};
+}
+
+window.FACTURAS = {tokens, parecido, analizar, previsualizar, aplicar,
+  perfiles:{analizar:analizarPerfiles, previsualizar:previsualizarPerfiles, aplicar:aplicarPerfiles},
+  vidrios:{analizar:analizarVidrios, previsualizar:previsualizarVidrios, aplicar:aplicarVidrios}};
 })();

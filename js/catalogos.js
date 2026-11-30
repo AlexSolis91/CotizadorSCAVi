@@ -371,7 +371,7 @@ function verAlias(){
   const b = UI.modal(`<div class="mb-head"><h2>Equivalencias de facturas</h2><button class="btn" type="button" id="al-cerrar">Cerrar</button></div><div class="mb-cuerpo">
     <p class="note">Cómo aparece cada artículo en las facturas de cada proveedor y a qué herraje de su catálogo corresponde. Se aprenden al actualizar precios con facturas.</p>
     <div class="cat-tabla" style="flex:none;max-height:60vh"><table><thead><tr><th>Proveedor</th><th>En la factura</th><th>Herraje del catálogo</th><th class="r">Conversión</th><th></th></tr></thead><tbody>
-    ${filas.map((r,i)=>`<tr><td>${esc(r.prov)}</td><td>${esc(r.txt||r.k)}</td><td>${esc(H.get(String(r.id))?.d||"(ya no existe: "+r.id+")")}</td><td class="r">${conv(r)}</td><td><button class="btn mini danger" type="button" data-al="${i}">Quitar</button></td></tr>`).join("")}</tbody></table></div></div>`, true);
+    ${filas.map((r,i)=>`<tr><td>${esc(r.prov)}</td><td>${esc(r.txt||r.k)}</td><td>${esc((r.tipo==="vidrios" ? CAT.vidrios.find(v=>String(v.id)===String(r.id)) : H.get(String(r.id)))?.d||"(ya no existe: "+r.id+")")}</td><td class="r">${conv(r)}</td><td><button class="btn mini danger" type="button" data-al="${i}">Quitar</button></td></tr>`).join("")}</tbody></table></div></div>`, true);
   b.querySelector("#al-cerrar").onclick = UI.cerrarModal;
   b.querySelectorAll("[data-al]").forEach(x=>x.onclick = async ()=>{
     const r = filas[+x.dataset.al], nuevo = JSON.parse(JSON.stringify(A)); delete nuevo[r.prov][r.k]; if(!Object.keys(nuevo[r.prov]).length) delete nuevo[r.prov];
