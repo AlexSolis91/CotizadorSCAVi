@@ -82,8 +82,23 @@ function textoExtrasHerraje(R){
 
 /* ---------- Encabezado, firma y estilos (formato SCAVi) ---------- */
 const LOGO=`<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="SCAVi"><defs><linearGradient id="lgv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc6e3"/><stop offset="1" stop-color="#2f8fb5"/></linearGradient><linearGradient id="lga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7f9"/><stop offset="1" stop-color="#b9c6d0"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="12" fill="url(#lga)"/><rect x="9" y="9" width="21" height="46" rx="2.5" fill="url(#lgv)"/><rect x="34" y="9" width="21" height="46" rx="2.5" fill="url(#lgv)"/><path d="M12 26 L24 12 L28 12 L12 31 Z" fill="#fff" opacity=".55"/><path d="M37 40 L51 23 L52 28 L40 42 Z" fill="#fff" opacity=".45"/><rect x="30.5" y="6" width="3" height="52" rx="1.5" fill="#0f2a3d"/></svg>`;
-const FIRMA=`<div class="sign"><div><div class="name">Alejandro Solis</div><div class="role">Analista de Costos · SCAVi</div></div>
-  <div class="contact"><div><span class="lbl">Teléfono / WhatsApp</span>81 1178 5641</div><div><span class="lbl">Oficina</span>Calle Privada Rosendo Ocaña No. 6A,<br>Col. San Jerónimo, Nuevo León</div></div></div>`;
+/* Datos del taller de la cuenta: nombre, firma y contacto; logo propio solo si el admin lo activó */
+const TALLER = () => (window.PERFIL && window.PERFIL.datosTaller) || {};
+const esSCAVi = () => !window.PERFIL || window.PERFIL.taller==="scavi";
+const logoTaller = () => { const t=TALLER(); return !esSCAVi() && t.usarLogo && /^data:image\//.test(t.logo||"") ? t.logo : ""; };
+function firma(){
+  const t=TALLER(), nom=t.firmante||t.nombre||"", car=t.cargo||(esSCAVi()?"":t.nombre||"");
+  const c=[t.telefono?`<div><span class="lbl">Teléfono / WhatsApp</span>${E(t.telefono)}</div>`:"", t.direccion?`<div><span class="lbl">Oficina</span>${E(t.direccion)}</div>`:"", t.correo?`<div><span class="lbl">Correo</span>${E(t.correo)}</div>`:""].join("");
+  return `<div class="sign"><div><div class="name">${E(nom)}</div><div class="role">${E(car)}</div></div><div class="contact">${c}</div></div>`;
+}
+function marca(mini){
+  const t=TALLER(), lg=logoTaller();
+  if(lg) return `<div class="logo"><img class="tlogo" src="${lg}" alt=""><div><div class="brand tb">${E(t.nombre||"")}</div>${mini?"":`<div class="tagline">Cotización elaborada con SCAVi · Consultoría en Aluminio y Vidrio</div>`}</div></div>`;
+  const sc=`${LOGO}<div><div class="brand">SCAV<span>i</span></div>`;
+  if(!esSCAVi()) return `<div class="logo">${sc}${mini?"":`<div class="tagline">${E(t.nombre||"")}</div>`}</div></div>`;
+  return `<div class="logo">${sc}${mini?"":`<div class="tagline">Consultoría Especializada en Proyectos de Aluminio y Vidrio</div>`}</div></div>`;
+}
+const pie = () => esSCAVi() ? "<b>SCAVi</b>" : "<b>"+E(TALLER().nombre||"")+"</b>"+(logoTaller()?" · elaborado con SCAVi":"");
 const CSS_BASE=`@page{size:Letter;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-height:1.38;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -93,7 +108,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-
 .hero{background:#0f2a3d;color:#fff;padding:.3in .6in .24in;position:relative;display:flex;justify-content:space-between;align-items:center}
 .hero::after{content:"";position:absolute;right:0;top:0;width:3in;height:100%;pointer-events:none;background:linear-gradient(115deg,transparent 0 35%,rgba(47,143,181,.30) 35% 55%,rgba(255,255,255,.07) 55% 70%,transparent 70%)}
 .hero.mini{padding:.16in .6in}
-.logo{display:flex;align-items:center;gap:12pt}.logo svg{width:50pt;height:50pt;flex-shrink:0}.hero.mini .logo svg{width:30pt;height:30pt}
+.logo{display:flex;align-items:center;gap:12pt}.logo img.tlogo{height:50pt;max-width:130pt;object-fit:contain;background:#fff;border-radius:6pt;padding:3pt;flex-shrink:0}.hero.mini .logo img.tlogo{height:30pt;max-width:80pt}.brand.tb{font-size:20pt;letter-spacing:.04em}.hero.mini .brand.tb{font-size:13pt}.logo svg{width:50pt;height:50pt;flex-shrink:0}.hero.mini .logo svg{width:30pt;height:30pt}
 .brand{font-size:27pt;font-weight:700;letter-spacing:.14em;line-height:1}.hero.mini .brand{font-size:16pt}.brand span{color:#7cc6e3;font-weight:600}
 .tagline{font-size:9.3pt;font-weight:300;margin-top:4pt;color:#d6e6ee}
 .doc{text-align:right;position:relative;z-index:1}
@@ -145,7 +160,7 @@ const CSS_COT=`.thead,.partida{display:grid;grid-template-columns:24pt 1fr 34pt 
 function paginar(){
   const D=window.__DOC, IN=96, PAGE_H=11*IN, LIM=PAGE_H-0.85*IN, LIM_FIRMA=PAGE_H-1.62*IN, root=document.getElementById("root"), pages=[];
   function nueva(primera,sinThead){ const pg=document.createElement("section"); pg.className="page";
-    pg.innerHTML=(primera?D.hero:D.heroMini)+'<div class="content">'+(primera?D.cabecera:"")+(sinThead?"":D.thead)+"</div>"+'<div class="footer"><span><b>SCAVi</b> · '+D.folio+'</span><span class="pnum"></span></div>';
+    pg.innerHTML=(primera?D.hero:D.heroMini)+'<div class="content">'+(primera?D.cabecera:"")+(sinThead?"":D.thead)+"</div>"+'<div class="footer"><span>'+D.pie+' · '+D.folio+'</span><span class="pnum"></span></div>';
     root.appendChild(pg); pages.push(pg); return pg.querySelector(".content"); }
   const fondo=(pg,el)=>el.getBoundingClientRect().bottom-pg.getBoundingClientRect().top;
   const mk=h=>{ const t=document.createElement("div"); t.innerHTML=h; return t.firstElementChild; };
@@ -173,9 +188,9 @@ function documento(titulo, css, doc){
   <script>window.__DOC=${JSON.stringify(doc).replace(/</g,"\\u003c")};(${paginar.toString()})();<\/script></body></html>`;
 }
 function hero(tipo, P, fecha){
-  return {hero:`<div class="hero"><div class="logo">${LOGO}<div><div class="brand">SCAV<span>i</span></div><div class="tagline">Consultoría Especializada en Proyectos de Aluminio y Vidrio</div></div></div>
+  return {pie:pie(), hero:`<div class="hero">${marca(false)}
     <div class="doc"><div class="tipo">${E(tipo)}</div><div class="folio">${E(P.folio)}</div><div class="fecha">Nuevo León, ${fecha}</div></div></div>`,
-    heroMini:`<div class="hero mini"><div class="logo">${LOGO}<div class="brand">SCAV<span>i</span></div></div><div class="doc"><div class="folio">${E(P.folio)}</div><div class="fecha">${E(P.proyecto||P.cliente)}</div></div></div>`};
+    heroMini:`<div class="hero mini">${marca(true)}<div class="doc"><div class="folio">${E(P.folio)}</div><div class="fecha">${E(P.proyecto||P.cliente)}</div></div></div>`};
 }
 
 /* ---------- Cotización (a costo o con utilidad) ---------- */
@@ -216,7 +231,7 @@ function cotizacion(venta, medios){
       <div class="der"><div class="box"><table class="tots"><tr><td>Partidas</td><td class="r">${rows.length}</td></tr><tr><td>Piezas totales</td><td class="r">${piezas}</td></tr><tr><td>Subtotal de material</td><td class="r">${fmt(total)}</td></tr></table></div>
       <div class="total"><div class="lbl"><b>Total de material</b>${E(P.folio)}</div><div class="amt">${fmt(total)}<small>MXN</small></div></div>
       <div class="note">Precios vigentes a la fecha de emisión, sujetos a cambio sin previo aviso por parte de los proveedores.</div></div></div>`;
-  return documento((venta?"Cotización ":"Cotización de materiales ")+P.folio, CSS_COT, {folio:P.folio, ...h, cabecera, thead, bloques, resumen, firma:FIRMA});
+  return documento((venta?"Cotización ":"Cotización de materiales ")+P.folio, CSS_COT, {folio:P.folio, ...h, cabecera, thead, bloques, resumen, firma:firma()});
 }
 
 /* ---------- Lista de material (formato nuevo) ---------- */
@@ -265,6 +280,7 @@ function vistaPrevia(titulo, html){
 }
 function abrir(tipo){
   const P=PROY.actual;
+  if(tipo==="costo" && window.PERFIL && !window.PERFIL.admin){ UI.toast("La cotización de materiales es exclusiva de SCAVi", true); return; }
   if(!P.partidas.length){ UI.toast("Agregue al menos una partida", true); return; }
   const rows=PROY.calcular(P).filter(x=>x.R), mat=recopilar(rows);
   const sobT=m=>sobrantes(mat,m).reduce((a,s)=>a+s.costo,0), sc=sobT(false), sm=sobT(true);

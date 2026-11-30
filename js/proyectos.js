@@ -38,10 +38,10 @@ const Local = {
 // En la nube (Firebase) cuando hay sesión; si falla, se avisa y no se pierde nada del editor
 const N = window.NUBE;
 const Nube = N && {
-  nombre: "la base de datos del cotizador (Firebase), no en su Google Drive ni en su correo · sesión " + N.email,
+  nombre: "la base de datos del cotizador (Firebase), no en su Google Drive ni en su correo · taller " + ((window.PERFIL&&window.PERFIL.datosTaller.nombre)||N.taller) + " · sesión " + N.email,
   _cache: null,
   async listar(){ try{ this._cache = await N.listar(); }catch(e){ UI.toast("No se pudieron leer los proyectos de la nube: "+e.message, true); this._cache = this._cache||[]; } return this._cache; },
-  async guardar(p){ try{ await N.guardar(p); return true; }catch(e){ UI.toast("No se pudo guardar en la nube: "+e.message, true); return false; } },
+  async guardar(p, forzar){ try{ return await N.guardar(p, forzar); }catch(e){ if(e.code==="conflicto") return {conflicto:true, otro:e.otro}; UI.toast("No se pudo guardar en la nube: "+e.message, true); return false; } },
   async borrar(id){ try{ await N.borrar(id); return true; }catch(e){ UI.toast("No se pudo eliminar en la nube: "+e.message, true); return false; } }
 };
 const Almacen = window.Almacen = Nube || Local;
@@ -61,13 +61,24 @@ function capturar(p){
 async function siguienteFolio(){
   const y=new Date().getFullYear(), pre=`CL-${y}-`;
   const n=(await Almacen.listar()).map(p=>String(p.folio||"")).filter(f=>f.startsWith(pre)).map(f=>parseInt(f.slice(pre.length))||0);
-  return pre + String((n.length?Math.max(...n):0)+1).padStart(4,"0");
+  const max=n.length?Math.max(...n):0;
+  // En la nube el consecutivo lo lleva el taller (lo comparten todos sus usuarios)
+  let k=max+1; if(Nube && N.folio){ try{ k=await N.folio(String(y), max); }catch(e){ console.warn("Folio:", e.message); } }
+  return pre + String(k).padStart(4,"0");
 }
 async function guardar(silencio){
   if(!P.id){ P.id = Date.now(); P.folio = await siguienteFolio(); }
   P.actualizado = new Date().toISOString();
   capturar(P);
-  const ok = await Almacen.guardar(JSON.parse(JSON.stringify(P)));
+  let r = await Almacen.guardar(JSON.parse(JSON.stringify(P)));
+  if(r && r.conflicto){ // otro usuario guardó este proyecto mientras estaba abierto aquí
+    const o=r.otro||{}, quien=o.modNombre||o.modPor||"Otro usuario", cuando=o.actualizado?new Date(o.actualizado).toLocaleString("es-MX",{dateStyle:"short",timeStyle:"short"}):"";
+    const cargar = await UI.confirmar(`${quien} modificó el proyecto ${P.folio}${cuando?" ("+cuando+")":""} mientras usted lo tenía abierto. Si guarda sus cambios encima, se pierden los suyos.`, "Cargar su versión", "Guardar mis cambios encima");
+    if(cargar){ ponerP(o); editIdx=null; pintarBarra("Guardado"); UI.toast("Se cargó la versión más reciente de "+P.folio); return false; }
+    r = await Almacen.guardar(JSON.parse(JSON.stringify(P)), true);
+  }
+  if(r && typeof r==="object" && r.rev){ P.rev=r.rev; P.modPor=r.modPor; P.modNombre=r.modNombre; if(r.creadoPor) P.creadoPor=r.creadoPor; }
+  const ok = !!r;
   pintarBarra(ok ? "Guardado" : "Sin guardar");
   if(ok && !silencio) UI.toast("Proyecto "+P.folio+" guardado");
   return ok;
@@ -113,7 +124,7 @@ function panelPartidas(){
   ${rows.length && P.precios ? (()=>{ const n=C.preciosCambiados(P.precios); return `<div class="item${n?" aviso":""}"><div class="meta2"><span>Precios guardados el ${esc(P.precios.f||"")}</span>${n?`<span><b>${n} precio(s) cambiaron en el catálogo</b></span>`:"<span>Al día con el catálogo</span>"}</div>
       ${n?`<div class="acc"><button class="btn mini pri" type="button" data-accion="act-precios">Actualizar precios</button></div>`:""}</div>`; })() : ""}
   <div class="dr-foot"><div class="tot-proy"><span>${rows.length} partidas · ${rows.reduce((a,x)=>a+(+x.pd.cantidad||0),0)} piezas · costo sin IVA</span><b>${mxn(total)}</b></div>
-    <div class="fila-btns"><button class="btn" type="button" data-imp="costo" ${rows.length?"":"disabled"}>Cotización de materiales</button>
+    <div class="fila-btns">${!window.PERFIL||window.PERFIL.admin?`<button class="btn" type="button" data-imp="costo" ${rows.length?"":"disabled"}>Cotización de materiales</button>`:""}
     <button class="btn pri" type="button" data-imp="venta" ${rows.length?"":"disabled"}>Cotización con utilidad</button>
     <button class="btn" type="button" data-imp="lista" ${rows.length?"":"disabled"}>Lista de material</button></div></div>`);
 }
@@ -167,7 +178,7 @@ async function panelProyectos(){
     <input id="pr-busca" type="search" placeholder="Buscar por folio, cliente o proyecto" style="font:500 .86rem var(--f-body);padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">
     <div id="pr-lista">${lista.length?lista.map(p=>`<div class="item${p.id===P.id?" on":""}" data-busca="${esc((p.folio+" "+p.cliente+" "+p.proyecto).toLowerCase())}">
       <h3>${esc(p.folio)} · ${esc(tituloP(p))}</h3>
-      <div class="meta2">${p.cliente?`<span>${esc(p.cliente)}</span>`:""}<span>${p.partidas.length} partidas</span><span>${fecha(p.actualizado||p.fecha)}</span><span class="monto">${mxn(totalP(p))}</span></div>
+      <div class="meta2">${p.cliente?`<span>${esc(p.cliente)}</span>`:""}<span>${p.partidas.length} partidas</span><span>${fecha(p.actualizado||p.fecha)}${p.modNombre&&Nube&&window.PERFIL&&window.PERFIL.rol!=="normal"?" · "+esc(p.modNombre):""}</span><span class="monto">${mxn(totalP(p))}</span></div>
       <div class="acc"><button class="btn mini pri" type="button" data-abrir="${p.id}">Abrir</button><button class="btn mini" type="button" data-dupp="${p.id}">Duplicar</button><button class="btn mini danger" type="button" data-delp="${p.id}">Eliminar</button></div></div>`).join("")
       :`<p class="empty">Aún no hay proyectos guardados. Al agregar la primera partida el proyecto se guarda solo.</p>`}</div></div>
   <div class="dr-foot"><span class="note">Los proyectos se guardan en ${esc(Almacen.nombre)}.</span>
@@ -204,8 +215,8 @@ inp.addEventListener("change", async ()=>{
 function modalExtra(tipo){
   const W=C.toMM($("in-w").value)/1000, H=C.toMM($("in-h").value)/1000, acab=$("in-acab").value;
   const esP = tipo==="perfil";
-  const items = esP ? C.PERF_L.filter(x=>!x.inactivo && (x.acabado===acab || /sin\s*acabado/i.test(x.acabado))).map(x=>({id:x.clave, t:x.nombre, s:x.clave+" · "+mxn(x.pml)+"/ml"}))
-                    : [...C.HERR.values()].filter(h=>!h.inactivo).map(h=>({id:String(h.id), t:h.d, s:[h.ml?mxn(h.ml)+"/ml":"", h.pu?mxn(h.pu)+"/pza":"", h.m2?mxn(h.m2)+"/m²":""].filter(Boolean).join(" · ")}));
+  const items = esP ? C.PERF_L.filter(x=>!x.inactivo && C.visible(x) && (x.acabado===acab || /sin\s*acabado/i.test(x.acabado))).map(x=>({id:x.clave, t:x.nombre, s:x.clave+" · "+mxn(x.pml)+"/ml"}))
+                    : [...C.HERR.values()].filter(h=>!h.inactivo && C.visible(h)).map(h=>({id:String(h.id), t:h.d, s:[h.ml?mxn(h.ml)+"/ml":"", h.pu?mxn(h.pu)+"/pza":"", h.m2?mxn(h.m2)+"/m²":""].filter(Boolean).join(" · ")}));
   let elegido=null;
   const b=UI.modal(`<div class="mb-head"><h2>${esP?"Perfil extra":"Herraje extra"}</h2><button class="btn" type="button" id="ex-cerrar">Cerrar</button></div>
     <p class="note">${esP?`Acabado ${esc(acab)}. `:""}Cortes verticales usan el alto (${H.toFixed(2)} m) y horizontales el ancho (${W.toFixed(2)} m), salvo que indique otro largo.</p>

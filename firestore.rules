@@ -1,19 +1,58 @@
 rules_version = '2';
 // Cotizador por Líneas · proyecto Firebase cotizador-scavi
 // Se publican a mano en la consola: Firestore Database → Reglas → Publicar.
+//
+// Usuarios (colección usuarios/{uid}): rol "admin" | "compartido" | "normal", taller, activo, vigencia.
+//  · admin (UID fijo): todo el catálogo y recetas; proyectos del taller "scavi"; administra usuarios y talleres.
+//  · compartido: proyectos del taller "scavi" (los mismos que el admin).
+//  · normal: proyectos de su propio taller (talleres/t-{uid}).
+// Una cuenta desactivada o vencida no puede leer ni escribir nada.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Catálogo de recetas y precios (SCAVi): lo leen los usuarios con sesión;
-    // solo el administrador puede subirlo o cambiarlo.
+    function conSesion() { return request.auth != null; }
+    function esAdmin() { return conSesion() && request.auth.uid == "Kv5rqr9gczRKPLcq4jMQwekbHZA3"; }
+    function yo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function vigente() {
+      return conSesion()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && yo().activo == true
+        && yo().vigencia > request.time;
+    }
+    function activo() { return esAdmin() || vigente(); }
+    function deMiTaller(t) { return (esAdmin() && t == "scavi") || (vigente() && yo().taller == t); }
+
+    // Catálogo, recetas e historial: lo leen las cuentas activas; solo el admin lo cambia.
     match /catalogo/{docId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == "Kv5rqr9gczRKPLcq4jMQwekbHZA3";
+      allow read: if activo();
+      allow write: if esAdmin();
     }
 
-    // Proyectos: cada usuario solo ve y modifica los suyos.
+    // Cuentas: el admin las administra; cada usuario lee la suya y solo puede anotar su último acceso.
+    match /usuarios/{uid} {
+      allow read: if esAdmin() || (conSesion() && request.auth.uid == uid);
+      allow create, delete: if esAdmin();
+      allow update: if esAdmin()
+        || (conSesion() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["ultimoAcceso"]));
+    }
+
+    // Talleres: datos para las impresiones (nombre, contacto, logo) y contador de folios.
+    match /talleres/{t} {
+      allow read: if esAdmin() || deMiTaller(t);
+      allow create, delete: if esAdmin();
+      allow update: if esAdmin()
+        || (deMiTaller(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["folios"]));
+
+      // Proyectos del taller: los ven y editan solo sus miembros.
+      match /proyectos/{p} {
+        allow read, write: if deMiTaller(t);
+      }
+    }
+
+    // Ubicación anterior de los proyectos (antes de los talleres): solo su dueño, para la migración.
     match /usuarios/{uid}/proyectos/{proyectoId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if conSesion() && request.auth.uid == uid;
     }
 
     // Todo lo demás, cerrado.

@@ -326,6 +326,8 @@ tr.crow.alerta-viejo td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 tr.crow.inactivo td{color:var(--muted)}
 .muted{color:var(--muted)}
 .cat-sub{display:grid;gap:4px;font-size:.84rem}
+.logo-prev{min-height:64px;display:flex;align-items:center;justify-content:center;border:1px dashed var(--line);border-radius:8px;padding:8px;background:#fff}
+.logo-prev img{max-height:90px;max-width:100%;object-fit:contain}
 .mb-cuerpo{display:grid;gap:10px;align-content:start;min-height:0;overflow:auto}
 .hist{margin:0;padding-left:18px;font-size:.8rem;color:var(--muted)}
 .calc-out{font:600 .86rem var(--f-mono);padding:6px 0}
@@ -379,7 +381,7 @@ fieldset.kv .check input{width:auto}
 <div class="app" id="app" hidden>
   <div class="bar">
     <span class="brand">SCAVi · Cotizador</span>
-    <nav class="nav" id="nav" aria-label="Pantallas"><button class="chip" type="button" data-vista="cotizar" aria-pressed="true">Cotizar</button><button class="chip" type="button" data-vista="catalogos" aria-pressed="false">Catálogos<span class="nbadge" id="nav-badge" hidden></span></button><button class="chip" type="button" data-vista="recetas" aria-pressed="false">Recetas</button></nav>
+    <nav class="nav" id="nav" aria-label="Pantallas"><button class="chip" type="button" data-vista="cotizar" aria-pressed="true">Cotizar</button><button class="chip solo-admin" type="button" data-vista="catalogos" aria-pressed="false" hidden>Catálogos<span class="nbadge" id="nav-badge" hidden></span></button><button class="chip solo-admin" type="button" data-vista="recetas" aria-pressed="false" hidden>Recetas</button><button class="chip solo-admin" type="button" data-vista="usuarios" aria-pressed="false" hidden>Usuarios</button></nav>
     <button class="btn proy" id="btn-proy" type="button" title="Proyectos guardados">Proyecto: <b id="proy-nombre">Nuevo</b></button>
     <span class="crumbs solo-cot" id="crumbs"></span>
     <span class="tag-ej solo-cot" id="guardado-estado">Sin guardar</span>
@@ -400,7 +402,7 @@ fieldset.kv .check input{width:auto}
           <label class="field">Cantidad<input id="in-q" type="number" value="1" min="1" max="99"></label>
           <label class="field">Acabado<select id="in-acab"><option>Natural</option><option>Blanco</option><option selected>Negro</option><option>Champagne</option><option>Chocolate</option></select></label>
           <label class="field full">Ubicación (opcional)<input id="in-ubi" type="text" maxlength="60" placeholder="Ej. Recámara principal"></label>
-          <label class="field full">Vidrio<select id="in-vid"><option>Claro 6 mm</option><option selected>Claro templado 6 mm</option><option>Filtrasol 6 mm</option><option>Claro 9 mm</option><option>Duovent 6-12-6</option></select></label>
+          <label class="field full">Vidrio<select id="in-vid"></select></label>
         </div>
         <div class="conds" id="opt-conds" hidden></div>
         <p class="note" style="margin-top:6px">Puede escribir en metros (2.40) o en milímetros (2400).</p>
@@ -433,6 +435,7 @@ fieldset.kv .check input{width:auto}
   </div>
   <section class="vista" id="v-cat" hidden aria-label="Catálogos"></section>
   <section class="vista" id="v-rec" hidden aria-label="Recetas"></section>
+  <section class="vista" id="v-usr" hidden aria-label="Usuarios"></section>
 </div>
 
 <div class="drawer" id="drawer" hidden><div class="drawer-in" id="drawer-in" role="dialog" aria-modal="true"></div></div>

@@ -810,15 +810,17 @@ document.addEventListener("click", e=>{ const d=e.target.closest("[data-del-extr
 
 /* ---------- Arranque ---------- */
 $("in-acab").innerHTML = ACABADOS.map(a=>`<option${a==="Negro"?" selected":""}>${a}</option>`).join("");
+/* Artículos exclusivos de un taller: solo se ofrecen al cotizar en ese taller (el admin ve todos) */
+const visible = x => !x.taller || !window.PERFIL || window.PERFIL.admin || x.taller===window.PERFIL.taller;
 function opcionesVidrio(){ const sel=$("in-vid").value;
-  $("in-vid").innerHTML = VIDRIOS.filter(v=>!v.inactivo || String(v.id)===sel).map(v=>`<option value="${v.id}"${(sel?String(v.id)===sel:v.d==="Cristal Claro 6 mm")?" selected":""}>${esc(v.d)}</option>`).join(""); }
+  $("in-vid").innerHTML = VIDRIOS.filter(v=>(!v.inactivo && visible(v)) || String(v.id)===sel).map(v=>`<option value="${v.id}"${(sel?String(v.id)===sel:v.d==="Cristal Claro 6 mm")?" selected":""}>${esc(v.d)}</option>`).join(""); }
 opcionesVidrio();
 let rt; const re=()=>{ clearTimeout(rt); rt=setTimeout(()=>R&&renderElev(R),60); };
 window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObserver(re).observe($("elev"));
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
-window.__cot = window.COT = {build, buildPartida, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
+window.__cot = window.COT = {visible, build, buildPartida, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
   alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },

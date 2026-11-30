@@ -59,8 +59,11 @@ function pintarBadge(){
 function vista(v){
   document.body.dataset.vista = v;
   document.querySelectorAll("[data-vista]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.vista===v)));
-  $("v-cat").hidden = v!=="catalogos"; $("v-rec").hidden = v!=="recetas"; document.querySelector(".cols").hidden = v!=="cotizar";
-  if(v==="catalogos") pintar();
+  if(!ADMIN && v!=="cotizar") v="cotizar"; // Catálogos, Recetas y Usuarios son solo del admin
+  document.querySelectorAll("[data-vista]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.vista===v)));
+  $("v-cat").hidden = v!=="catalogos"; $("v-rec").hidden = v!=="recetas"; $("v-usr").hidden = v!=="usuarios"; document.querySelector(".cols").hidden = v!=="cotizar";
+  if(v==="usuarios" && window.USUARIOS) window.USUARIOS.pintar();
+  if(v==="catalogos"){ TALLERES = null; cargarTalleres(); pintar(); }
   if(v==="recetas" && window.RECETAS) window.RECETAS.pintar();
   if(v==="cotizar") C.render();
 }
@@ -98,9 +101,9 @@ function chipEstado(x,t){
 function fila(x,t){
   const d = x.inactivo ? " inactivo" : C.alertaPrecio(x,t) ? " alerta-"+C.alertaPrecio(x,t) : "";
   const p = v => v>0 ? mxn(v) : `<span class="muted">—</span>`;
-  if(t==="perfiles") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave)}</td><td>${esc(x.nombre)}</td><td>${esc(x.acabado)}</td><td>${esc(x.prov||"")}</td><td class="r">${(+x.tramo||0).toFixed(2)} m</td><td class="r">${p(+x.precio)}</td><td class="r">${p((+x.precio||0)/(+x.tramo||6.1))}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
-  if(t==="herrajes") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave||"")}</td><td>${esc(x.d)}</td><td>${esc(x.prov||"")}</td><td class="r">${p(x.pu)}</td><td class="r">${p(x.ml)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
-  return `<tr class="crow${d}" data-id="${esc(x.id)}"><td>${esc(x.d)}</td><td>${esc(x.tipo)}</td><td>${esc(x.prov||"")}</td><td class="r">${x.ancho&&x.alto?`${(+x.ancho).toFixed(2)} × ${(+x.alto).toFixed(2)}`:"—"}</td><td class="r">${p(x.lamina)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
+  if(t==="perfiles") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave)}</td><td>${esc(x.nombre)}${chipTaller(x)}</td><td>${esc(x.acabado)}</td><td>${esc(x.prov||"")}</td><td class="r">${(+x.tramo||0).toFixed(2)} m</td><td class="r">${p(+x.precio)}</td><td class="r">${p((+x.precio||0)/(+x.tramo||6.1))}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
+  if(t==="herrajes") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave||"")}</td><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.prov||"")}</td><td class="r">${p(x.pu)}</td><td class="r">${p(x.ml)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
+  return `<tr class="crow${d}" data-id="${esc(x.id)}"><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.tipo)}</td><td>${esc(x.prov||"")}</td><td class="r">${x.ancho&&x.alto?`${(+x.ancho).toFixed(2)} × ${(+x.alto).toFixed(2)}`:"—"}</td><td class="r">${p(x.lamina)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
 }
 function pintar(){
   const t=st.tipo, l=filtrados(), cs={};
@@ -161,7 +164,17 @@ $("v-cat").addEventListener("change", e=>{
 });
 
 /* ---------- Alta / edición ---------- */
-function campos(tipo, x){
+/* Artículos exclusivos: un artículo con «taller» solo aparece al cotizar en ese taller */
+let TALLERES = null;
+const nomTaller = id => ((TALLERES||[]).find(t=>t.id===id)||{}).nombre || id;
+async function cargarTalleres(){ if(TALLERES || !ADMIN) return; try{ TALLERES = await N.talleres(); }catch(e){ TALLERES = []; } if(!$("v-cat").hidden) pintar(); }
+const chipTaller = x => x.taller ? ` <span class="tg est" title="Solo se ve al cotizar en este taller">solo ${esc(nomTaller(x.taller))}</span>` : "";
+function selTaller(x){
+  const ops = (TALLERES||[]).filter(t=>t.id!=="scavi").map(t=>`<option value="${esc(t.id)}"${x&&x.taller===t.id?" selected":""}>Solo ${esc(t.nombre||t.id)}</option>`).join("");
+  return `<label class="full">Visible para<select id="ce-taller"><option value="">Todos los talleres</option>${x&&x.taller&&!(TALLERES||[]).some(t=>t.id===x.taller)?`<option value="${esc(x.taller)}" selected>Solo ${esc(x.taller)}</option>`:""}${ops}</select></label>`;
+}
+function campos(tipo, x){ return campos0(tipo, x) + selTaller(x); }
+function campos0(tipo, x){
   const v = k => esc(x ? (x[k]??"") : "");
   const provs = [...new Set(CAT[tipo].map(y=>y.prov).filter(Boolean))].sort();
   const dl = `<datalist id="dl-prov">${provs.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>`;
@@ -265,6 +278,7 @@ async function guardarItem(tipo, x, q){
     it.m2 = it.ancho&&it.alto ? it.lamina/(it.ancho*it.alto) : it.lamina;
     if(!it.d){ UI.toast("Escriba la descripción", true); return; }
   }
+  const tv = s("ce-taller"); if(tv) it.taller = tv; else delete it.taller;
   const conf = q("ce-conf").checked;
   const antes = x ? precioDe(tipo, x) : null, ahora = precioDe(tipo, it);
   const cambioPrecio = !x || JSON.stringify(antes)!==JSON.stringify(ahora);
@@ -379,7 +393,7 @@ function verAlias(){
   });
 }
 
-pintarBadge();
+if(ADMIN){ pintarBadge(); cargarTalleres(); document.querySelectorAll(".solo-admin").forEach(x=>x.hidden=false); }
 window.CATALOGOS = {vista, pintar, aplicarMasivo, precioDe, fechaTxt};
 
 })();
