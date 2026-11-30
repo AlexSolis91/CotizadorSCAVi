@@ -104,7 +104,7 @@ async function aplicar(l, opc={}){
 
 /* ---------- Perfiles: se relacionan por clave + acabado; el tramo sale de la descripción (6.10M, 5M…) ---------- */
 const PERF = () => D.cat.perfiles;
-const ACAB = [[/\bNEG|NEGRO|\bNE\b/, "Negro"], [/\bNAT|NATU/, "Natural Mate"], [/\bBCO\b|\bBLA|BLANCO/, "Blanco"], [/CHOC/, "Chocolate"], [/GRIS|\bGE\b/, "Gris Europa"], [/HUES/, "Hueso"], [/S\/?ACAB|SIN ACAB|\bCRUDO/, "Sin Acabado"]];
+const ACAB = [[/\bNEG|NEGRO|\bNE\b/, "Negro"], [/\bNAT|NATU|\bN1\b/, "Natural Mate"], [/\bBCO\b|\bBLA|BLANCO/, "Blanco"], [/CHOC/, "Chocolate"], [/GRIS|\bGE\b/, "Gris Europa"], [/HUES/, "Hueso"], [/S\/?ACAB|SIN ACAB|\bCRUDO/, "Sin Acabado"]];
 const claveP = c => String(c||"").split("-")[0].replace(/\D/g,"").replace(/^0+/,"");
 const mismoAcab = (a,b) => String(a||"").toLowerCase()===String(b||"").toLowerCase();
 function analizarPerfiles(f){
