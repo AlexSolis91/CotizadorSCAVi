@@ -275,6 +275,47 @@ tr.row.on td:first-child{box-shadow:inset 3px 0 0 var(--sel)}
   .det-scroll{max-height:none}
   .totals{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* ===== Pantallas: navegación y catálogos ===== */
+.nav{display:flex;gap:4px}
+.nav .chip{font-weight:600;position:relative}
+.nbadge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:99px;background:var(--sel);color:#fff;font:600 .64rem/16px var(--f-mono);text-align:center;vertical-align:1px}
+body[data-vista="catalogos"] .solo-cot,body[data-vista="recetas"] .solo-cot{display:none!important}
+.app{grid-template-columns:minmax(0,1fr)}
+.vista{min-height:0;min-width:0;display:flex;flex-direction:column}
+.cat-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 14px}
+.cat-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.cat-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.cat-tabs .chip{font-size:.84rem;font-weight:600;padding:6px 12px}
+.cat-tabs .chip small{font-family:var(--f-mono);font-weight:500;opacity:.7;margin-left:4px}
+.cat-aviso{font-size:.82rem;background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn);border-radius:7px;padding:7px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cat-resumen{display:flex;gap:6px;flex-wrap:wrap}
+.res{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:5px 10px;font-size:.78rem;cursor:pointer;color:var(--ink)}
+.res b{font-family:var(--f-mono);margin-right:3px}
+.res.bad b{color:var(--sel)} .res.est b{color:var(--warn)} .res.ok b{color:var(--accent)}
+.res.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.cat-filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cat-filtros input,.cat-filtros select{font:500 .84rem var(--f-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.cat-filtros input{flex:1 1 220px;min-width:0}
+.cat-tabla{flex:1 1 auto;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.cat-tabla th.sortable{cursor:pointer;user-select:none}
+.cat-tabla td{white-space:nowrap}
+.cat-tabla td:nth-child(2){white-space:normal;min-width:180px}
+tr.crow{cursor:pointer}
+tr.crow:hover td{background:var(--surface-2)}
+tr.crow.alerta-pend td:first-child,tr.crow.alerta-sin td:first-child{box-shadow:inset 3px 0 0 var(--sel)}
+tr.crow.alerta-viejo td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+tr.crow.inactivo td{color:var(--muted)}
+.muted{color:var(--muted)}
+.cat-sub{display:grid;gap:4px;font-size:.84rem}
+.hist{margin:0;padding-left:18px;font-size:.8rem;color:var(--muted)}
+.calc-out{font:600 .86rem var(--f-mono);padding:6px 0}
+fieldset.kv{border:0;padding:0;margin:0;min-width:0}
+fieldset.kv .check{display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:.82rem}
+fieldset.kv .check input{width:auto}
+.item.aviso{border-color:var(--warn);background:var(--warn-soft)}
+.cat-empty{max-width:560px;display:grid;gap:8px;padding:20px 4px}
+@media (max-width:700px){ .cat-tabla td:nth-child(n+4):not(:nth-last-child(-n+3)){display:none} .cat-tabla th:nth-child(n+4):not(:nth-last-child(-n+3)){display:none} }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -293,12 +334,13 @@ tr.row.on td:first-child{box-shadow:inset 3px 0 0 var(--sel)}
 <div class="app" id="app" hidden>
   <div class="bar">
     <span class="brand">SCAVi · Cotizador</span>
+    <nav class="nav" id="nav" aria-label="Pantallas"><button class="chip" type="button" data-vista="cotizar" aria-pressed="true">Cotizar</button><button class="chip" type="button" data-vista="catalogos" aria-pressed="false">Catálogos<span class="nbadge" id="nav-badge" hidden></span></button><button class="chip" type="button" data-vista="recetas" aria-pressed="false">Recetas</button></nav>
     <button class="btn proy" id="btn-proy" type="button" title="Proyectos guardados">Proyecto: <b id="proy-nombre">Nuevo</b></button>
-    <span class="crumbs" id="crumbs"></span>
-    <span class="tag-ej" id="guardado-estado">Sin guardar</span>
-    <button class="btn" id="btn-partidas" type="button">Partidas <b id="n-partidas">0</b></button>
-    <button class="btn" id="btn-cancel" type="button" hidden>Cancelar edición</button>
-    <button class="btn pri" type="button" id="btn-add">Agregar partida</button>
+    <span class="crumbs solo-cot" id="crumbs"></span>
+    <span class="tag-ej solo-cot" id="guardado-estado">Sin guardar</span>
+    <button class="btn solo-cot" id="btn-partidas" type="button">Partidas <b id="n-partidas">0</b></button>
+    <button class="btn solo-cot" id="btn-cancel" type="button" hidden>Cancelar edición</button>
+    <button class="btn pri solo-cot" type="button" id="btn-add">Agregar partida</button>
   </div>
   <div class="cols">
     <aside class="col side">
@@ -343,6 +385,8 @@ tr.row.on td:first-child{box-shadow:inset 3px 0 0 var(--sel)}
       <div class="totals" id="totals"></div>
     </div>
   </div>
+  <section class="vista" id="v-cat" hidden aria-label="Catálogos"></section>
+  <section class="vista" id="v-rec" hidden aria-label="Recetas"></section>
 </div>
 
 <div class="drawer" id="drawer" hidden><div class="drawer-in" id="drawer-in" role="dialog" aria-modal="true"></div></div>

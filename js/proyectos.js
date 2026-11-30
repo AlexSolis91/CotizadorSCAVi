@@ -50,6 +50,14 @@ const Almacen = window.Almacen = Nube || Local;
 let P = nuevoProyecto();          // proyecto abierto
 let editIdx = null;               // partida en edición (índice) o null
 function nuevoProyecto(){ return {id:null, folio:"", cliente:"", proyecto:"", fecha:new Date().toISOString(), factorUtilidad:1.35, cotVentaIva:false, mediosTramos:false, partidas:[]}; }
+/* Abre un proyecto: sus partidas se calculan con los precios que tenía guardados (P.precios) */
+function ponerP(p){ P = p; C.setSnap(P.precios||null); }
+/* Guarda en el proyecto los precios vigentes de todo lo que usan sus partidas y aún no tenía */
+function capturar(p){
+  const s = p.precios || {p:{}, h:{}, v:{}, f:C.hoyISO()};
+  p.partidas.forEach(pd=>C.capturarPrecios(s, C.buildPartida(pd, p.precios||null)));
+  p.precios = s; if(p===P) C.setSnap(s);
+}
 async function siguienteFolio(){
   const y=new Date().getFullYear(), pre=`CL-${y}-`;
   const n=(await Almacen.listar()).map(p=>String(p.folio||"")).filter(f=>f.startsWith(pre)).map(f=>parseInt(f.slice(pre.length))||0);
@@ -58,6 +66,7 @@ async function siguienteFolio(){
 async function guardar(silencio){
   if(!P.id){ P.id = Date.now(); P.folio = await siguienteFolio(); }
   P.actualizado = new Date().toISOString();
+  capturar(P);
   const ok = await Almacen.guardar(JSON.parse(JSON.stringify(P)));
   pintarBarra(ok ? "Guardado" : "Sin guardar");
   if(ok && !silencio) UI.toast("Proyecto "+P.folio+" guardado");
@@ -73,7 +82,7 @@ function pintarBarra(estado){
   $("btn-cancel").hidden = editIdx==null;
 }
 /* Calcula todas las partidas con precios vigentes del catálogo */
-const calcular = p => p.partidas.map(pd=>({pd, R:C.buildPartida(pd)}));
+const calcular = p => p.partidas.map(pd=>({pd, R:C.buildPartida(pd, p.precios||null)}));
 const nombrePartida = (pd,R) => (R ? R.p.nombre : pd.prodId) + " · " + pd.cfg;
 window.PROY = {get actual(){ return P; }, calcular, guardar, nombrePartida};
 
@@ -101,6 +110,8 @@ function panelPartidas(){
         <button class="btn mini" type="button" data-up="${i}" ${i?"":"disabled"} aria-label="Subir">↑</button><button class="btn mini" type="button" data-down="${i}" ${i<rows.length-1?"":"disabled"} aria-label="Bajar">↓</button>
         <button class="btn mini danger" type="button" data-del="${i}">Eliminar</button></div></div>`).join("")
     : `<p class="empty">Este proyecto no tiene partidas. Configure un cancel y use «Agregar partida».</p>`}</div>
+  ${rows.length && P.precios ? (()=>{ const n=C.preciosCambiados(P.precios); return `<div class="item${n?" aviso":""}"><div class="meta2"><span>Precios guardados el ${esc(P.precios.f||"")}</span>${n?`<span><b>${n} precio(s) cambiaron en el catálogo</b></span>`:"<span>Al día con el catálogo</span>"}</div>
+      ${n?`<div class="acc"><button class="btn mini pri" type="button" data-accion="act-precios">Actualizar precios</button></div>`:""}</div>`; })() : ""}
   <div class="dr-foot"><div class="tot-proy"><span>${rows.length} partidas · ${rows.reduce((a,x)=>a+(+x.pd.cantidad||0),0)} piezas · costo sin IVA</span><b>${mxn(total)}</b></div>
     <div class="fila-btns"><button class="btn" type="button" data-imp="costo" ${rows.length?"":"disabled"}>Cotización de materiales</button>
     <button class="btn pri" type="button" data-imp="venta" ${rows.length?"":"disabled"}>Cotización con utilidad</button>
@@ -117,13 +128,18 @@ $("drawer").addEventListener("click", async e=>{
   if(d.del!=null){ const i=+d.del; if(!(await UI.confirmar(`¿Eliminar la partida ${i+1} (${nombrePartida(P.partidas[i], C.buildPartida(P.partidas[i]))})?`,"Sí, eliminar"))){ panelPartidas(); return; }
     P.partidas.splice(i,1); if(editIdx===i) editIdx=null; else if(editIdx>i) editIdx--; await guardar(true); pintarBarra(); panelPartidas(); return; }
   if(d.imp){ if(window.IMPR) window.IMPR.abrir(d.imp); return; }
-  if(d.abrir!=null){ const a=await Almacen.listar(), p=a.find(x=>String(x.id)===d.abrir); if(p){ P=p; editIdx=null; pintarBarra("Guardado"); UI.cerrarDrawer(); UI.toast("Proyecto "+p.folio+" abierto"); } return; }
-  if(d.dupp!=null){ const a=await Almacen.listar(), p=a.find(x=>String(x.id)===d.dupp); if(p){ P=JSON.parse(JSON.stringify(p)); P.id=null; P.folio=""; P.proyecto=(P.proyecto||"")+" (copia)"; editIdx=null; await guardar(); panelProyectos(); } return; }
+  if(d.abrir!=null){ const a=await Almacen.listar(), p=a.find(x=>String(x.id)===d.abrir); if(p){ ponerP(p); editIdx=null; pintarBarra("Guardado"); UI.cerrarDrawer(); UI.toast("Proyecto "+p.folio+" abierto"); } return; }
+  if(d.dupp!=null){ const a=await Almacen.listar(), p=a.find(x=>String(x.id)===d.dupp); if(p){ ponerP(JSON.parse(JSON.stringify(p))); P.id=null; P.folio=""; P.proyecto=(P.proyecto||"")+" (copia)"; editIdx=null; await guardar(); panelProyectos(); } return; }
   if(d.delp!=null){ const a=await Almacen.listar(), p=a.find(x=>String(x.id)===d.delp); if(!p) return;
     if(!(await UI.confirmar(`¿Eliminar el proyecto ${p.folio} (${tituloP(p)}) y sus ${p.partidas.length} partidas? No se puede deshacer.`,"Sí, eliminar"))){ panelProyectos(); return; }
-    await Almacen.borrar(p.id); if(P.id===p.id){ P=nuevoProyecto(); editIdx=null; pintarBarra("Sin guardar"); } panelProyectos(); return; }
+    await Almacen.borrar(p.id); if(P.id===p.id){ ponerP(nuevoProyecto()); editIdx=null; pintarBarra("Sin guardar"); } panelProyectos(); return; }
   if(d.accion==="guardar"){ leerDatos(); await guardar(); panelProyectos(); return; }
-  if(d.accion==="nuevo"){ P=nuevoProyecto(); editIdx=null; pintarBarra("Sin guardar"); panelProyectos(); UI.toast("Proyecto nuevo: agregue partidas"); return; }
+  if(d.accion==="act-precios"){
+    const antes=calcular(P).reduce((a,{pd,R})=>a+(R?R.unit*pd.cantidad:0),0);
+    const desp=P.partidas.reduce((a,pd)=>{ const R=C.buildPartida(pd,null); return a+(R?R.unit*pd.cantidad:0); },0);
+    if(!(await UI.confirmar(`Se cambiarán los precios guardados por los del catálogo vigente. Total del proyecto: ${mxn(antes)} → ${mxn(desp)} (sin IVA).`,"Sí, actualizar precios"))){ panelPartidas(); return; }
+    P.precios=null; capturar(P); await guardar(true); UI.toast("Precios del proyecto actualizados"); panelPartidas(); return; }
+  if(d.accion==="nuevo"){ ponerP(nuevoProyecto()); editIdx=null; pintarBarra("Sin guardar"); panelProyectos(); UI.toast("Proyecto nuevo: agregue partidas"); return; }
   if(d.accion==="subir-catalogo"){ t.disabled=true; t.textContent="Subiendo…";
     try{ await N.subirCatalogo(); UI.toast("Catálogo subido a la nube"); }catch(e){ UI.toast("No se pudo subir el catálogo: "+e.message, true); }
     panelProyectos(); return; }
@@ -188,8 +204,8 @@ inp.addEventListener("change", async ()=>{
 function modalExtra(tipo){
   const W=C.toMM($("in-w").value)/1000, H=C.toMM($("in-h").value)/1000, acab=$("in-acab").value;
   const esP = tipo==="perfil";
-  const items = esP ? C.PERF_L.filter(x=>x.acabado===acab || /sin\s*acabado/i.test(x.acabado)).map(x=>({id:x.clave, t:x.nombre, s:x.clave+" · "+mxn(x.pml)+"/ml"}))
-                    : [...C.HERR.values()].map(h=>({id:String(h.id), t:h.d, s:[h.ml?mxn(h.ml)+"/ml":"", h.pu?mxn(h.pu)+"/pza":"", h.m2?mxn(h.m2)+"/m²":""].filter(Boolean).join(" · ")}));
+  const items = esP ? C.PERF_L.filter(x=>!x.inactivo && (x.acabado===acab || /sin\s*acabado/i.test(x.acabado))).map(x=>({id:x.clave, t:x.nombre, s:x.clave+" · "+mxn(x.pml)+"/ml"}))
+                    : [...C.HERR.values()].filter(h=>!h.inactivo).map(h=>({id:String(h.id), t:h.d, s:[h.ml?mxn(h.ml)+"/ml":"", h.pu?mxn(h.pu)+"/pza":"", h.m2?mxn(h.m2)+"/m²":""].filter(Boolean).join(" · ")}));
   let elegido=null;
   const b=UI.modal(`<div class="mb-head"><h2>${esP?"Perfil extra":"Herraje extra"}</h2><button class="btn" type="button" id="ex-cerrar">Cerrar</button></div>
     <p class="note">${esP?`Acabado ${esc(acab)}. `:""}Cortes verticales usan el alto (${H.toFixed(2)} m) y horizontales el ancho (${W.toFixed(2)} m), salvo que indique otro largo.</p>

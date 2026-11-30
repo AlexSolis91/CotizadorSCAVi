@@ -9,7 +9,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp }
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -59,16 +59,47 @@ async function catalogoSCAVi(){
   try{ return {sc: await json("data/scavi_cotizador.json"), origen:"local"}; }catch(e){ return null; }
 }
 
+/* Catálogo editable (perfiles, herrajes, vidrios): un documento por categoría en catalogo/{tipo},
+   campo json (lista) + rev (contador para no pisar cambios hechos en otro equipo). */
+const TIPOS_CAT = ["perfiles","herrajes","vidrios"];
+const ADMIN_UID = "Kv5rqr9gczRKPLcq4jMQwekbHZA3";
+async function catalogoEditable(sc){
+  const cat = {rev:{}, origen:"nube"};
+  try{
+    const ds = await Promise.all(TIPOS_CAT.map(t=>getDoc(doc(db,"catalogo",t))));
+    if(ds.every(d=>d.exists() && d.data().json)){ TIPOS_CAT.forEach((t,i)=>{ cat[t]=JSON.parse(ds[i].data().json); cat.rev[t]=ds[i].data().rev||0; }); return cat; }
+  }catch(e){ console.warn("Catálogo editable no disponible:", e.message); }
+  // Aún no está en la nube: archivo inicial de este equipo o, si no existe, el catálogo SCAVi exportado
+  try{ const d = await json("data/catalogo_inicial.local.json"); TIPOS_CAT.forEach(t=>{ cat[t]=d[t]; cat.rev[t]=0; }); cat.origen="local"; return cat; }catch(e){}
+  cat.origen="scavi"; TIPOS_CAT.forEach(t=>cat.rev[t]=0);
+  cat.perfiles = sc.perfiles.map(([clave,acabado,nombre,pml,prov,tramo],i)=>({id:"p"+(i+1), clave, acabado, nombre, prov, tramo:tramo||6.1, precio:Math.round(pml*(tramo||6.1)*100)/100, est:"ok", f:sc.exportado||"", hist:[]}));
+  cat.herrajes = sc.herrajes.map(h=>({id:h.id, clave:h.clave, d:h.d, prov:"", pu:h.pu, ml:h.ml, m2:h.m2, est:"ok", f:sc.exportado||"", hist:[]}));
+  cat.vidrios = sc.vidrios.map(v=>({id:v.id, d:v.d, tipo:v.tipo, prov:"", ancho:0, alto:0, lamina:0, m2:v.m2, est:"ok", f:sc.exportado||"", hist:[]}));
+  return cat;
+}
+
 async function iniciar(user){
   vista("cargando");
   const [rec, eq, cat, dv, mq] = await Promise.all([json("data/recetas_cuprum.json"), json("data/equivalencias_herrajes.json"), catalogoSCAVi(), json("data/descuentos_vidrio.json").catch(()=>({recetas:{}})), json("data/mosquiteros.json").catch(()=>({hojasPorConfig:{}, kits:{}}))]);
   if(!cat){ $("cargando").innerHTML = `<div class="login-box"><h1>Falta el catálogo</h1><p>No se encontró el catálogo de recetas y precios en la nube. Abra la app una vez desde el equipo donde está el archivo del catálogo y súbalo desde el panel de Proyectos.</p><button class="btn" type="button" id="salir-x">Cerrar sesión</button></div>`;
     $("salir-x").onclick=()=>signOut(auth); return; }
   rec.equivHerrajes = eq.eq; rec.descVidrio = dv.recetas || {}; rec.mosquiteros = mq;
-  window.__DATOS = {rec, sc:cat.sc, origenCatalogo:cat.origen};
+  const ce = await catalogoEditable(cat.sc);
+  window.__DATOS = {rec, sc:cat.sc, origenCatalogo:cat.origen, cat:ce};
   // API de la nube para proyectos.js
   window.NUBE = {
-    email: user.email, uid: user.uid,
+    email: user.email, uid: user.uid, admin: user.uid===ADMIN_UID,
+    // Guarda una categoría completa del catálogo; falla si alguien la cambió desde que se cargó
+    guardarCat: async (tipo, lista)=>{
+      const ref = doc(db,"catalogo",tipo), esperada = window.__DATOS.cat.rev[tipo]||0;
+      const rev = await runTransaction(db, async tx=>{
+        const d = await tx.get(ref), actual = d.exists() ? (d.data().rev||0) : 0;
+        if(d.exists() && actual!==esperada) throw new Error("el catálogo de "+tipo+" cambió en otro equipo; recargue la página");
+        tx.set(ref, {json:JSON.stringify(lista), rev:actual+1, actualizado:serverTimestamp(), por:user.email});
+        return actual+1;
+      });
+      window.__DATOS.cat.rev[tipo] = rev; return rev;
+    },
     salir: ()=>signOut(auth),
     listar: async ()=> (await getDocs(collection(db,"usuarios",user.uid,"proyectos"))).docs.map(d=>d.data()),
     guardar: async p=>{ await setDoc(doc(db,"usuarios",user.uid,"proyectos",String(p.id)), JSON.parse(JSON.stringify(p))); return true; },
@@ -76,7 +107,7 @@ async function iniciar(user){
     subirCatalogo: async ()=>{ const sc=window.__DATOS.sc; await setDoc(doc(db,"catalogo","scavi"), {json:JSON.stringify(sc), exportado:sc.exportado||"", subido:serverTimestamp(), por:user.email}); window.__DATOS.origenCatalogo="nube"; }
   };
   vista("app");
-  await cargarScript("js/cotizador.js"); await cargarScript("js/proyectos.js"); await cargarScript("js/imprimir.js");
+  await cargarScript("js/cotizador.js"); await cargarScript("js/proyectos.js"); await cargarScript("js/imprimir.js"); await cargarScript("js/catalogos.js");
 }
 
 onAuthStateChanged(auth, async user=>{

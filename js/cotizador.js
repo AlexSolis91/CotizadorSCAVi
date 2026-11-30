@@ -24,13 +24,66 @@ const m3 = m => (+m).toFixed(3);
 const toMM = v => { const n = parseFloat(String(v).replace(",", ".")); if(!isFinite(n)||n<=0) return 0; return Math.round(n < 20 ? n*1000 : n); };
 const norm = s => String(s||"").replace(/\s+/g,"").toLowerCase();
 
-/* ---------- Catálogo SCAVi ---------- */
+/* ---------- Catálogo editable (perfiles, herrajes, vidrios) ----------
+   window.__DATOS.cat: listas que se editan en la pantalla Catálogos. Los mapas de abajo se
+   reconstruyen en el mismo objeto con cargarCatalogo() cada vez que se guarda un cambio.
+   Perfil: precio = por tramo sin IVA → pml = precio / tramo. Vidrio: m2 = lámina / (ancho×alto). */
 const PERF = new Map(); const PERF_L = [];
-SC.perfiles.forEach(([clave,acabado,nombre,pml,prov,tramo])=>{ const o={clave,acabado,nombre,pml,prov,tramo:tramo||6.1}; PERF.set(norm(acabado)+"|"+clave,o); PERF_L.push(o); });
 const perfilCat = (clave, acabado) => PERF.get("sinacabado|"+clave) || PERF.get(norm(acabado)+"|"+clave) || null;
-const HERR = new Map(SC.herrajes.map(h=>[String(h.id),h]));
-const VIDRIOS = SC.vidrios.slice().sort((a,b)=>a.d.localeCompare(b.d,"es"));
+const HERR = new Map(); const HERR_CLAVE = new Map();
+const VIDRIOS = [];
 const ACABADOS = ["Negro","Blanco","Gris Europa","Chocolate","Hueso","Natural Mate"];
+const DIAS_VIGENCIA = 90;
+const hoyISO = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+/* Alerta de precio: "pend" por confirmar · "sin" sin precio · "viejo" más de 90 días sin revisar · null confirmado */
+function alertaPrecio(x, tipo){
+  if(!x) return "sin";
+  const tiene = tipo==="perfiles" ? x.precio>0 : tipo==="vidrios" ? (x.m2>0||x.lamina>0) : (x.pu>0||x.ml>0||x.m2>0);
+  if(!tiene) return "sin";
+  if(x.est==="pend") return "pend";
+  const f = Date.parse(x.f||""); if(!isFinite(f) || (Date.now()-f)/864e5 > DIAS_VIGENCIA) return "viejo";
+  return null;
+}
+function cargarCatalogo(){
+  const cat = window.__DATOS.cat;
+  PERF.clear(); PERF_L.length=0;
+  cat.perfiles.forEach(it=>{ const o={...it, tramo:+it.tramo||6.1, item:it}; o.pml=(+it.precio||0)/o.tramo; o._k=norm(it.acabado)+"|"+it.clave;
+    if(!PERF.has(o._k) || PERF.get(o._k).inactivo) PERF.set(o._k,o); PERF_L.push(o); });
+  HERR.clear(); HERR_CLAVE.clear();
+  cat.herrajes.forEach(it=>{ HERR.set(String(it.id), it); if(it.clave && !HERR_CLAVE.has(it.clave)) HERR_CLAVE.set(it.clave, it); });
+  cat.vidrios.forEach(v=>{ if(v.lamina>0 && v.ancho>0 && v.alto>0) v.m2 = v.lamina/(v.ancho*v.alto); });
+  VIDRIOS.length=0; VIDRIOS.push(...cat.vidrios.slice().sort((a,b)=>a.d.localeCompare(b.d,"es")));
+}
+cargarCatalogo();
+
+/* ---------- Precios guardados por proyecto ----------
+   snap = {p:{"acabado|clave": $/ml}, h:{id:{pu,ml,m2}}, v:{id:$/m²}, f:fecha}. Mientras se calcula una
+   partida, los objetos del catálogo toman esos precios y al terminar recuperan los vigentes. */
+let SNAP = null;
+function conPrecios(snap, fn){
+  if(!snap) return fn();
+  const back=[]; const pon=(o,k,v)=>{ if(v==null) return; back.push([o,k,o[k]]); o[k]=v; };
+  for(const k in snap.p||{}){ const o=PERF.get(k); if(o) pon(o,"pml",snap.p[k]); }
+  for(const id in snap.h||{}){ const o=HERR.get(id), s=snap.h[id]; if(o&&s){ pon(o,"pu",s.pu); pon(o,"ml",s.ml); pon(o,"m2",s.m2); } }
+  for(const id in snap.v||{}){ const o=VIDRIOS.find(v=>String(v.id)===id); if(o) pon(o,"m2",snap.v[id]); }
+  try{ return fn(); } finally { for(let i=back.length-1;i>=0;i--){ const [o,k,v]=back[i]; o[k]=v; } }
+}
+/* Agrega al snap los precios vigentes de lo que usa la partida y que aún no estaba guardado */
+function capturarPrecios(snap, R){
+  if(!R || !R.usados) return snap;
+  R.usados.p.forEach(k=>{ if(!(k in snap.p)){ const o=PERF.get(k); if(o) snap.p[k]=o.pml; } });
+  R.usados.h.forEach(id=>{ if(!(id in snap.h)){ const o=HERR.get(id); if(o) snap.h[id]={pu:o.pu||0, ml:o.ml||0, m2:o.m2||0}; } });
+  R.usados.v.forEach(id=>{ if(!(id in snap.v)){ const o=VIDRIOS.find(v=>String(v.id)===id); if(o) snap.v[id]=o.m2||0; } });
+  return snap;
+}
+/* Cuántos precios guardados ya no coinciden con el catálogo vigente */
+function preciosCambiados(snap){
+  if(!snap) return 0; let n=0; const dif=(a,b)=>Math.abs((+a||0)-(+b||0))>0.005;
+  for(const k in snap.p||{}){ const o=PERF.get(k); if(o && dif(o.pml,snap.p[k])) n++; }
+  for(const id in snap.h||{}){ const o=HERR.get(id), s=snap.h[id]; if(o && (dif(o.pu,s.pu)||dif(o.ml,s.ml)||dif(o.m2,s.m2))) n++; }
+  for(const id in snap.v||{}){ const o=VIDRIOS.find(v=>String(v.id)===id); if(o && dif(o.m2,snap.v[id])) n++; }
+  return n;
+}
 
 /* ---------- Productos ---------- */
 const SCP = SC.recetas.map(r=>({id:r.id, nombre:r.nombre, tipo:"scavi", fuente:"scavi", src:r, configs:r.configs.map(c=>({c:c.tipo, estado:"scavi"}))}));
@@ -303,12 +356,13 @@ function herrajeCuprum(h, L, H, f, fH, calc){
   if(h.u==="m"){ const q=lineal(h.cant); cant=(q.a*L + q.b*H*fH + q.c*fH)/1000; }
   else if(h.u==="cartucho"){ cant=Math.max(1,Math.ceil(evalF(h.cant,L,H))); }
   else { cant=Math.round(evalF(h.cant,L,H)*f); }
-  const eq = (DB.equivHerrajes||{})[h.clave], sh = eq && HERR.get(String(eq.id));
+  let eq = (DB.equivHerrajes||{})[h.clave], sh = eq && HERR.get(String(eq.id));
+  if(!sh && HERR_CLAVE.has(h.clave)){ sh = HERR_CLAVE.get(h.clave); eq = {id:sh.id, factor:1}; } // herraje Cuprum dado de alta en el catálogo
   let pu, precioTag, desc=h.desc;
   if(sh){
     pu = (h.u==="m" ? sh.ml : sh.pu) * (eq.factor ?? 1);
     precioTag = eq.conf==="media" ? "equivalencia por validar" : null;
-    desc = h.desc + " → " + sh.d + (eq.factor===0 ? " (incluido)" : "");
+    desc = sh.clave===h.clave ? h.desc : h.desc + " → " + sh.d + (eq.factor===0 ? " (incluido)" : "");
   } else { pu = precioHerrajeEj(h); precioTag = "precio ejemplo"; }
   return {clave:h.clave, desc, hid: sh ? String(eq.id) : "cu:"+h.clave, qty: h.u==="m"?{ml:cant}:h.u==="cartucho"?{cart:cant}:{pz:cant},
           cantTxt:(h.u==="m"?cant.toFixed(2):cant)+" "+h.u, formula:h.cant, puTxt:mxn(pu)+"/"+h.u, imp:cant*pu,
@@ -430,11 +484,13 @@ function cargarEnEditor(pd){
   st.conds = {...(pd.conds||{})}; st.lados = {...LADOS_STD, ...(pd.lados||{})}; st.subs = JSON.parse(JSON.stringify(pd.subs||{})); st.extras = JSON.parse(JSON.stringify(pd.extras||[]));
   $("in-w").value = (+pd.ancho).toFixed(2); $("in-h").value = (+pd.alto).toFixed(2); $("in-q").value = pd.cantidad||1;
   if(ACABADOS.includes(pd.acabado)) $("in-acab").value = pd.acabado;
-  if(VIDRIOS.some(v=>String(v.id)===String(pd.vidrioId))) $("in-vid").value = String(pd.vidrioId);
+  if(VIDRIOS.some(v=>String(v.id)===String(pd.vidrioId))){ $("in-vid").value = String(pd.vidrioId); if($("in-vid").value!==String(pd.vidrioId)){ $("in-vid").insertAdjacentHTML("beforeend", `<option value="${esc(pd.vidrioId)}">${esc(VIDRIOS.find(v=>String(v.id)===String(pd.vidrioId)).d)}</option>`); $("in-vid").value=String(pd.vidrioId); } }
   if($("in-ubi")) $("in-ubi").value = pd.ubicacion||"";
   render();
 }
-function buildPartida(pd){
+/* snap: precios guardados del proyecto (undefined = los del proyecto abierto, null = vigentes) */
+function buildPartida(pd, snap){ return conPrecios(snap===undefined ? SNAP : snap, ()=>buildPartida0(pd)); }
+function buildPartida0(pd){
   const p = prodById(pd.prodId); if(!p) return null;
   const L = Math.round((+pd.ancho||0)*1000)||1800, H = Math.round((+pd.alto||0)*1000)||1200, q = Math.max(1, parseInt(pd.cantidad)||1);
   const acab = pd.acabado, vid = VIDRIOS.find(v=>String(v.id)===String(pd.vidrioId)) || VIDRIOS[0];
@@ -468,10 +524,12 @@ function buildPartida(pd){
     x.cat = cat;
     x.ml = x.cortes.reduce((a,c)=>a+c.n*c.len,0);
     x.pu = cat ? cat.pml : (p.tipo==="scavi" || x.extra!=null ? 0 : 58+(hash(x.clave)%90));
-    x.precioFuente = cat ? "scavi" : (p.tipo==="scavi" || x.extra!=null ? "sin" : "ejemplo");
+    x.precioFuente = cat ? (cat.est==="pend" ? "pend" : "scavi") : (p.tipo==="scavi" || x.extra!=null ? "sin" : "ejemplo");
     x.imp = x.ml*x.pu;
   });
-  const v=r.vidrio; v.id=vid.id; v.d=vid.d; v.tipo=vid.tipo; v.pu=vid.m2;
+  r.herrajes.forEach(x=>{ const h=x.hid && HERR.get(x.hid); if(h && h.est==="pend" && !x.tags.includes("precio por confirmar")) x.tags.push("precio por confirmar"); });
+  const v=r.vidrio; v.id=vid.id; v.d=vid.d; v.tipo=vid.tipo; v.pu=vid.m2; v.pend = vid.est==="pend";
+  r.usados = {p:[...new Set(r.perfiles.filter(x=>x.cat).map(x=>x.cat._k))], h:[...new Set(r.herrajes.map(x=>x.hid).filter(Boolean))], v:[String(vid.id)]};
   if(!v.piezas) v.piezas=[{n:v.pzs, w:v.w, h:v.h}];
   v.m2=v.piezas.reduce((a,x)=>a+x.n*x.w*x.h,0); v.imp=v.m2*v.pu;
   if(v.sep){ v.sepImp=v.sep.ml*v.sep.pu; v.imp+=v.sepImp; }
@@ -533,16 +591,16 @@ function renderDetail(R){
     const lab = r.sufijo ? ` <span class="lado">· ${esc(r.sufijo)}</span>` : "";
     const acompTag = (r.acomp ? ` <span class="tg calc">va con ${esc(r.acomp)}</span>` : "") + (r.extra!=null ? ` <span class="tg ext">extra</span><button class="del-ex" type="button" data-del-extra="${r.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>` : "");
     const tags=[r.dv?'<span class="tg calc">duovent</span>':"", r.estimado?'<span class="tg est">estimado</span>':r.calc?'<span class="tg calc">calculado</span>':"",
-      r.precioFuente==="ejemplo"?'<span class="tg est">precio ejemplo</span>':r.precioFuente==="sin"?'<span class="tg bad">sin precio en este acabado</span>':""].join(" ");
+      r.precioFuente==="ejemplo"?'<span class="tg est">precio ejemplo</span>':r.precioFuente==="pend"?'<span class="tg bad">precio por confirmar</span>':r.precioFuente==="sin"?'<span class="tg bad">sin precio en este acabado</span>':""].join(" ");
     h+=`<tr class="row${on?" on":""}${abierto?" open":""}" data-r="${esc(r.m)}" data-k="${esc(r.key)}" title="Corte: ${esc(r.formula)}"><td class="cl">${esc(r.clave)}</td><td><span class="pname">${esc(r.desc)}</span>${lab}${acompTag} ${tags}${r.clave!==r.claveOrig?' <span class="changed">· cambiado</span>':""}${r.lado&&!r.acomp&&R.fijo.lados[r.lado]!==LADOS_STD[r.lado]?' <span class="changed">· cambiado</span>':""}<span class="pos">Corte ${esc(r.formula)}</span>${selLado}${abierto&&alts.length>1?`<div class="swap"><select data-swap="${esc(r.key)}" aria-label="Cambiar perfil">${alts.map((a,k)=>`<option value="${k}"${a.clave===r.clave?" selected":""}>${esc(a.clave)} · ${esc(a.desc)}</option>`).join("")}</select></div>`:""}</td>`+
        `<td class="r cort">${r.cortes.map(c=>`${c.n} × ${m3(c.len)}`).join(" + ")}<span class="u">m</span></td><td class="r">${r.ml.toFixed(2)}<span class="u">ml</span></td><td class="r">${mxn(r.pu)}<span class="u">/ml</span></td><td class="r">${mxn(r.imp)}</td></tr>`;
   });
   h+=`<tr class="grp"><td colspan="5">Herrajes y accesorios</td><td class="r">${mxn(R.sH)}</td></tr>`;
-  R.herrajes.forEach(x=>{ const tags=x.tags.map(t=>`<span class="tg ${t==="calculado"||t==="duovent"?"calc":t==="sin precio"?"bad":t==="extra"?"ext":"est"}">${t}</span>`).join(" ")+(x.extra!=null?`<button class="del-ex" type="button" data-del-extra="${x.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>`:"");
+  R.herrajes.forEach(x=>{ const tags=x.tags.map(t=>`<span class="tg ${t==="calculado"||t==="duovent"?"calc":t==="sin precio"||t==="precio por confirmar"?"bad":t==="extra"?"ext":"est"}">${t}</span>`).join(" ")+(x.extra!=null?`<button class="del-ex" type="button" data-del-extra="${x.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>`:"");
     h+=`<tr${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}</td><td class="r">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${esc(x.puTxt)}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
   const v=R.vidrio;
   h+=`<tr class="grp"><td colspan="5">Vidrio</td><td class="r">${mxn(R.sV)}</td></tr>`;
-  h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.calcVidrio?' <span class="tg est">calculado · por validar</span>':""}${v.calcVidrio?`<span class="pos" style="display:block">${esc(v.fL)}</span>`:""}${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r cort">${v.piezas.map(x=>`${x.n} × ${m3(x.w)} × ${m3(x.h)}`).join(" + ")}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${mxn(v.pu)}<span class="u">/m²</span></td><td class="r">${mxn(v.imp)}</td></tr>`;
+  h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.calcVidrio?' <span class="tg est">calculado · por validar</span>':""}${v.pend?' <span class="tg bad">precio por confirmar</span>':""}${v.calcVidrio?`<span class="pos" style="display:block">${esc(v.fL)}</span>`:""}${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r cort">${v.piezas.map(x=>`${x.n} × ${m3(x.w)} × ${m3(x.h)}`).join(" + ")}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${mxn(v.pu)}<span class="u">/m²</span></td><td class="r">${mxn(v.imp)}</td></tr>`;
   $("rec").innerHTML=h;
   $("det-note").textContent=`Por pieza · ${R.perfiles.length} perfiles, ${R.herrajes.length} herrajes`;
   $("totals").innerHTML=`<div><span class="k">Perfiles</span><span class="v">${mxn(R.sP)}</span></div><div><span class="k">Herrajes</span><span class="v">${mxn(R.sH)}</span></div><div><span class="k">Vidrio</span><span class="v">${mxn(R.sV)}</span></div><div><span class="k">Precio unitario</span><span class="v">${mxn(R.unit)}</span></div>`+
@@ -697,12 +755,17 @@ document.addEventListener("click", e=>{ const d=e.target.closest("[data-del-extr
 
 /* ---------- Arranque ---------- */
 $("in-acab").innerHTML = ACABADOS.map(a=>`<option${a==="Negro"?" selected":""}>${a}</option>`).join("");
-$("in-vid").innerHTML = VIDRIOS.map(v=>`<option value="${v.id}"${v.d==="Cristal Claro 6 mm"?" selected":""}>${esc(v.d)}</option>`).join("");
+function opcionesVidrio(){ const sel=$("in-vid").value;
+  $("in-vid").innerHTML = VIDRIOS.filter(v=>!v.inactivo || String(v.id)===sel).map(v=>`<option value="${v.id}"${(sel?String(v.id)===sel:v.d==="Cristal Claro 6 mm")?" selected":""}>${esc(v.d)}</option>`).join(""); }
+opcionesVidrio();
 let rt; const re=()=>{ clearTimeout(rt); rt=setTimeout(()=>R&&renderElev(R),60); };
 window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObserver(re).observe($("elev"));
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
 window.__cot = window.COT = {build, buildPartida, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
-  perfilCat, PERF_L, HERR, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto};
+  perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
+  alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados,
+  setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },
+  recargarCatalogo(){ cargarCatalogo(); opcionesVidrio(); render(); }};
 })();
