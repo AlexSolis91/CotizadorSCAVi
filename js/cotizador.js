@@ -542,17 +542,67 @@ function build(){
   return buildPartida(leerEditor());
 }
 
+/* ---------- Aspecto del vidrio (elevación e iconos) ----------
+   El tono se adivina por el nombre del vidrio. Los colores claros van como respaldo dentro del SVG
+   (así la impresión siempre sale clara); el modo oscuro los cambia con variables CSS (.vt-*). */
+const TONOS = { // [inicio, medio, fin, borde]
+  claro:["#e6f4f6","#c3e2e7","#9dccd5","#6fa3ad"], bronce:["#ecd9bf","#c9a57d","#9c774f","#86643f"],
+  verde:["#d6efdd","#a2d3b0","#73ad86","#5a9670"], gris:["#dfe3e5","#b3babe","#879095","#6b7378"],
+  reflecta:["#8db4c1","#4b7c8e","#2b4f5c","#24424d"], esmerilado:["#f3f6f7","#e6ebed","#d5dde0","#aab6ba"],
+  lechoso:["#fbfbf9","#efefea","#deded7","#b7b7ae"], azul:["#e0eef8","#b1d0e8","#83aed2","#5b89ae"],
+  espejo:["#f1f3f4","#cfd5d8","#a3acb0","#7d878b"], panel:["#d9dcde","#c5c9cc","#b0b5b8","#8a9094"]};
+function tonoVidrio(nombre){
+  const s = String(nombre||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  if(/^panel|\spanel/.test(s)) return "panel";
+  if(/lechos/.test(s) || (/acril|policarb/.test(s) && /blanc|opal/.test(s))) return "lechoso";
+  if(/espejo/.test(s)) return "espejo";
+  if(/reflect|reflej|solar ?cool|eclipse/.test(s)) return "reflecta";
+  if(/esmeril|satin|opal|acidad|sandbl|grabad|privacidad/.test(s)) return "esmerilado";
+  if(/filtrasol|bronce|bronze|ambar/.test(s)) return "bronce";
+  if(/tintex|verde|green/.test(s)) return "verde";
+  if(/cristazul|azul|blue/.test(s)) return "azul";
+  if(/gris|humo|smoke|grey/.test(s)) return "gris";
+  return "claro";
+}
+let GV = 0;
+function defsVidrio(id, tono){
+  const t = TONOS[tono]||TONOS.claro;
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--vg1,${t[0]})"/><stop offset=".55" style="stop-color:var(--vg2,${t[1]})"/><stop offset="1" style="stop-color:var(--vg3,${t[2]})"/></linearGradient>`
+    + (tono==="esmerilado" ? `<pattern id="${id}p" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" style="fill:var(--vgh,#fff);opacity:calc(var(--vgr,.42) * 1.8)"/><circle cx="3" cy="3" r=".5" fill="#9aa7ab" opacity=".5"/></pattern>` : "") + `</defs>`;
+}
+// Una hoja de vidrio: degradado, canto con brillo, reflejos diagonales (o grano si es esmerilado)
+function hojaVidrio(x, y, w, h, id, tono, dv){
+  if(!(w>0&&h>0)) return "";
+  const t = TONOS[tono]||TONOS.claro, f = v => +v.toFixed(1);
+  let o = `<g class="vd" pointer-events="none"><rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="url(#${id})" style="stroke:var(--vge,${t[3]})" stroke-width=".8"/>`;
+  if(tono==="esmerilado") o += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="url(#${id}p)"/>`;
+  else {
+    const s = Math.min(w, h)*0.32, op = "var(--vgr,.42)";
+    const banda = (a, b, k) => `<polygon points="${f(x+s*a)},${f(y)} ${f(x+s*b)},${f(y)} ${f(x)},${f(y+s*b)} ${f(x)},${f(y+s*a)}" style="fill:var(--vgh,#fff);opacity:calc(${op} * ${k})"/>`;
+    o += banda(.18, .78, 1) + banda(1.0, 1.14, .8);
+    if(w>30 && h>30){ const r = Math.min(w,h)*0.22; o += `<line x1="${f(x+w-r*.25)}" y1="${f(y+h-r*1.25)}" x2="${f(x+w-r*1.25)}" y2="${f(y+h-r*.25)}" style="stroke:var(--vgh,#fff);opacity:calc(${op} * .7)" stroke-width="${f(Math.max(1.2,r*.09))}" stroke-linecap="round"/>`; }
+  }
+  o += `<path d="M${f(x+.7)} ${f(y+h-.7)}V${f(y+.7)}H${f(x+w-.7)}" fill="none" style="stroke:var(--vgh,#fff);opacity:calc(var(--vgr,.42) * 1.6)" stroke-width=".9"/>`;
+  if(dv && w>12 && h>12) o += `<rect x="${f(x+2.5)}" y="${f(y+2.5)}" width="${f(w-5)}" height="${f(h-5)}" fill="none" style="stroke:var(--vge,${t[3]})" stroke-width=".6" opacity=".7"/>`;
+  return o + `</g>`;
+}
+// Cambia los <rect class="glass"> de un SVG ya armado por hojas de vidrio con su tono
+function vidriar(svg, nombre, dv){
+  const tono = tonoVidrio(nombre), id = "gv"+(++GV);
+  return svg.replace(/^<svg /, `<svg class="vt vt-${tono}" `).replace(/(<svg[^>]*>)/, `$1${defsVidrio(id, tono)}`)
+    .replace(/<rect class="glass" x="([-\d.e]+)" y="([-\d.e]+)" width="([-\d.e]+)" height="([-\d.e]+)"\/>/g, (m,x,y,w,h)=>hojaVidrio(+x,+y,+w,+h,id,tono,dv));
+}
 /* ---------- Pantalla ---------- */
 function dirOf(i,n){ return n===1?1:(i===0?1:i===n-1?-1:(i%2?1:-1)); }
 function thumb(code){
   const W=88,H=56,n=code.length,pw=(W-8)/n; let s=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="2" y="2" width="${W-4}" height="${H-4}" fill="none" stroke="currentColor" stroke-width="2"/>`;
   for(let i=0;i<n;i++){const x=4+i*pw, cx=x+pw/2, cy=H/2, L=code[i];
-    s+=`<rect x="${x+.5}" y="5" width="${Math.max(1,pw-1)}" height="${H-10}" fill="var(--glass)" stroke="currentColor" stroke-width=".8"/>`;
+    s+=`<rect class="glass" x="${x+.5}" y="5" width="${Math.max(1,pw-1)}" height="${H-10}"/>`+`<rect x="${x+.5}" y="5" width="${Math.max(1,pw-1)}" height="${H-10}" fill="none" stroke="currentColor" stroke-width=".8"/>`;
     if(L==="X"){const d=dirOf(i,n); s+=`<path d="M${cx-8} ${cy}h16 M${cx+8*d} ${cy} l${-4*d} -4 M${cx+8*d} ${cy} l${-4*d} 4" fill="none" stroke="currentColor" stroke-width="1.4"/>`;}
     else if(L==="A"){const r=(n>1&&i===0); s+=`<path d="M${r?x+3:x+pw-2} 6L${r?x+pw-2:x+3} ${cy}L${r?x+3:x+pw-2} ${H-6}" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2"/>`;}
     else if(L==="P"){s+=`<path d="M${x+3} 6L${cx} ${H-6}L${x+pw-2} 6" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2"/>`;}
     else if(n<=6){s+=`<text x="${cx}" y="${cy+3}" text-anchor="middle" font-size="9" font-family="IBM Plex Mono,monospace" fill="currentColor" opacity=".6">F</text>`;}}
-  return s+"</svg>";
+  return vidriar(s+"</svg>", "claro", false);
 }
 function renderLines(){ $("lines").innerHTML = LINEAS.map(l=>`<button class="chip${prods(l).length?"":" off"}" type="button" aria-pressed="${l===st.linea}" data-l="${esc(l)}">${esc(l)}</button>`).join(""); }
 function renderProds(){
@@ -697,7 +747,7 @@ function elevSVG(R, VW, VH, SEL){
   }
   const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
   const xd=x0+fw+12; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`;
-  return s+"</svg>";
+  return vidriar(s+"</svg>", R.vidrio&&R.vidrio.d, R.vidrio&&/duovent/i.test((R.vidrio.tipo||"")+" "+(R.vidrio.d||"")));
 }
 
 /* ---------- Ciclo ---------- */
