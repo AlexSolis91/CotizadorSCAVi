@@ -80,7 +80,7 @@ async function catalogoEditable(sc){
 
 /* Recetas en la nube (fuente única): catalogo/recetas_cuprum, recetas_scavi, descuentos_vidrio, mosquiteros,
    equivalencias e historial de cambios. Si un documento aún no existe se usa el archivo del repositorio. */
-const DOCS_REC = ["recetas_cuprum","recetas_scavi","descuentos_vidrio","mosquiteros","equivalencias","recetas_historial"];
+const DOCS_REC = ["recetas_cuprum","recetas_scavi","descuentos_vidrio","mosquiteros","equivalencias","recetas_historial","alias_facturas"];
 async function recetasNube(){
   const out = {rev:{}};
   try{
@@ -104,7 +104,7 @@ async function iniciar(user){
   Object.assign(ce.rev, rn.rev);
   window.__DATOS = {rec:recFinal, sc:cat.sc, origenCatalogo:cat.origen, cat:ce,
     recetasOrigen: DOCS_REC.slice(0,5).every(t=>rn[t]) ? "nube" : "archivos",
-    fuentes:{recetas_cuprum:recBase, equivalencias:eqB, descuentos_vidrio:dvB, mosquiteros:mqB}, historial: rn.recetas_historial || []};
+    fuentes:{recetas_cuprum:recBase, equivalencias:eqB, descuentos_vidrio:dvB, mosquiteros:mqB}, historial: rn.recetas_historial || [], alias: rn.alias_facturas || {}};
   // API de la nube para proyectos.js
   window.NUBE = {
     email: user.email, uid: user.uid, admin: user.uid===ADMIN_UID,
@@ -119,6 +119,9 @@ async function iniciar(user){
       });
       window.__DATOS.cat.rev[tipo] = rev; return rev;
     },
+    // Documentos sueltos sin control de versión (respaldos de actualizaciones masivas)
+    leerDoc: async nombre=>{ const d = await getDoc(doc(db,"catalogo",nombre)); return d.exists() ? d.data() : null; },
+    escribirDoc: async (nombre, datos)=>{ await setDoc(doc(db,"catalogo",nombre), {...datos, actualizado:serverTimestamp(), por:user.email}); },
     salir: ()=>signOut(auth),
     listar: async ()=> (await getDocs(collection(db,"usuarios",user.uid,"proyectos"))).docs.map(d=>d.data()),
     guardar: async p=>{ await setDoc(doc(db,"usuarios",user.uid,"proyectos",String(p.id)), JSON.parse(JSON.stringify(p))); return true; },
@@ -126,7 +129,7 @@ async function iniciar(user){
     subirCatalogo: async ()=>{ const sc=window.__DATOS.sc; await setDoc(doc(db,"catalogo","scavi"), {json:JSON.stringify(sc), exportado:sc.exportado||"", subido:serverTimestamp(), por:user.email}); window.__DATOS.origenCatalogo="nube"; }
   };
   vista("app");
-  await cargarScript("js/cotizador.js"); await cargarScript("js/proyectos.js"); await cargarScript("js/imprimir.js"); await cargarScript("js/catalogos.js"); await cargarScript("js/recetas.js");
+  await cargarScript("js/cotizador.js"); await cargarScript("js/proyectos.js"); await cargarScript("js/imprimir.js"); await cargarScript("js/catalogos.js"); await cargarScript("js/recetas.js"); await cargarScript("js/facturas.js");
 }
 
 onAuthStateChanged(auth, async user=>{

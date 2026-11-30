@@ -114,9 +114,9 @@ function pintar(){
   $("v-cat").innerHTML = `<div class="cat-wrap">
     <div class="cat-head">
       <div class="cat-tabs" role="tablist">${Object.entries(TIPOS).map(([k,n])=>`<button class="chip" role="tab" type="button" data-tab="${k}" aria-pressed="${k===t}">${n} <small>${cs[k].total}</small>${cs[k].pend+cs[k].sin?`<span class="nbadge">${cs[k].pend+cs[k].sin}</span>`:""}</button>`).join("")}</div>
-      ${ADMIN && window.__DATOS.cat.origen==="nube" ? `<button class="btn pri" type="button" data-cat="nuevo">+ ${t==="perfiles"?"Nuevo perfil":t==="herrajes"?"Nuevo herraje":"Nuevo vidrio"}</button>` : ""}
+      ${ADMIN && window.__DATOS.cat.origen==="nube" ? `<span class="fila-btns">${t!=="herrajes"?`<button class="btn" type="button" data-cat="pct">% Actualizar por porcentaje</button>`:""}${t==="herrajes"&&Object.keys(window.__DATOS.alias||{}).length?`<button class="btn" type="button" data-cat="alias">Equivalencias de facturas</button>`:""}<button class="btn pri" type="button" data-cat="nuevo">+ ${t==="perfiles"?"Nuevo perfil":t==="herrajes"?"Nuevo herraje":"Nuevo vidrio"}</button></span>` : ""}
     </div>
-    ${banner}
+    ${banner}${bannerRespaldo(t)}
     <div class="cat-resumen">
       <button type="button" class="res bad${st.estado==="pend"?" on":""}" data-est="pend"><b>${c.pend}</b> por confirmar</button>
       <button type="button" class="res bad${st.estado==="sin"?" on":""}" data-est="sin"><b>${c.sin}</b> sin precio</button>
@@ -145,6 +145,9 @@ $("v-cat").addEventListener("click", async e=>{
   const tr=e.target.closest("tr[data-id]"); if(tr){ const it=CAT[st.tipo].find(x=>String(x.id)===tr.dataset.id); if(it) editar(st.tipo, it); return; }
   const b=e.target.closest("[data-cat]"); if(!b) return;
   if(b.dataset.cat==="nuevo") editar(st.tipo, null);
+  if(b.dataset.cat==="pct") porcentaje();
+  if(b.dataset.cat==="alias") verAlias();
+  if(b.dataset.cat==="deshacer") deshacer(st.tipo);
   if(b.dataset.cat==="subir"){ b.disabled=true; b.textContent="Subiendo…";
     try{ for(const t of Object.keys(TIPOS)) await N.guardarCat(t, CAT[t]); window.__DATOS.cat.origen="nube"; UI.toast("Catálogo subido a la nube"); }
     catch(err){ UI.toast("No se pudo subir: "+err.message, true); }
@@ -206,7 +209,7 @@ function editar(tipo, x){
       <label class="full check"><input type="checkbox" id="ce-conf" ${!x||x.est!=="pend"?"checked":""}> Precio confirmado (se marca con la fecha de hoy)</label></fieldset>
     ${otros.length ? `<div class="cat-sub"><b>Otros acabados de esta clave</b><div class="fila-btns">${otros.map(y=>`<button class="btn mini" type="button" data-otro="${esc(y.id)}">${esc(y.acabado)} · ${mxn(y.precio)}</button>`).join("")}</div></div>` : ""}
     ${x ? `<div class="cat-sub"><b>Se usa en</b> ${us.length ? `${us.length} receta(s): <span class="note">${esc(us.slice(0,12).join(", "))}${us.length>12?"…":""}</span>` : tipo==="vidrios" ? "<span class='note'>se elige en cada partida</span>" : "<span class='note'>ninguna receta</span>"}</div>` : ""}
-    ${x && (x.hist||[]).length ? `<div class="cat-sub"><b>Historial de precios</b><ul class="hist">${x.hist.slice().reverse().map(h=>`<li>${fechaTxt(h.f)} · ${esc(precioTxt(tipo,h))}${h.por?` <span class="note">(${esc(h.por)})</span>`:""}</li>`).join("")}</ul></div>` : ""}
+    ${x && ((x.hist||[]).length || x.mot) ? `<div class="cat-sub"><b>Historial de precios</b><ul class="hist">${x.mot?`<li><b>Actual:</b> ${fechaTxt(x.f)} · ${esc(precioTxt(tipo,precioDe(tipo,x)))} · ${esc(x.mot)}</li>`:""}${(x.hist||[]).slice().reverse().map(h=>`<li>${fechaTxt(h.f)} · ${esc(precioTxt(tipo,h))}${h.mot?` · ${esc(h.mot)}`:""}${h.por?` <span class="note">(${esc(h.por)})</span>`:""}</li>`).join("")}</ul></div>` : ""}
     ${lectura ? "" : `<div class="fila-btns">
       <button class="btn pri" type="button" id="ce-guardar">${nuevo?"Dar de alta":"Guardar cambios"}</button>
       ${x && al && al!=="sin" ? `<button class="btn" type="button" id="ce-confirmar">Confirmar precio actual</button>` : ""}
@@ -265,7 +268,7 @@ async function guardarItem(tipo, x, q){
   const conf = q("ce-conf").checked;
   const antes = x ? precioDe(tipo, x) : null, ahora = precioDe(tipo, it);
   const cambioPrecio = !x || JSON.stringify(antes)!==JSON.stringify(ahora);
-  if(x && cambioPrecio){ it.hist = (it.hist||[]).concat([{...antes, f:x.f, por:x.por||""}]).slice(-20); }
+  if(x && cambioPrecio){ it.hist = (it.hist||[]).concat([{...antes, f:x.f, por:x.por||"", ...(x.mot?{mot:x.mot}:{})}]).slice(-20); delete it.mot; }
   if(cambioPrecio || (conf && x && x.est==="pend")){ it.f = C.hoyISO(); it.por = N.email; }
   it.est = conf ? "ok" : "pend";
   if(conf) delete it.nota;
@@ -279,6 +282,104 @@ async function guardarItem(tipo, x, q){
   await guardarLista(tipo, lista, x ? "Cambios guardados" : "Dado de alta en el catálogo", it);
 }
 
+/* ---------- Actualización masiva: respaldo + deshacer ---------- */
+const RESP = {}; let respCargado = false;
+async function cargarRespaldos(){
+  if(respCargado || !ADMIN) return; respCargado = true;
+  try{ for(const t of Object.keys(TIPOS)){ const r = await N.leerDoc("respaldo_"+t); if(r && r.json) RESP[t] = r; } }catch(e){ console.warn("Respaldos:", e.message); }
+  if(Object.keys(RESP).length && !$("v-cat").hidden) pintar();
+}
+function bannerRespaldo(t){
+  cargarRespaldos();
+  const r = RESP[t]; if(!r || !ADMIN) return "";
+  const vig = r.rev === (window.__DATOS.cat.rev[t]||0);
+  return `<div class="cat-aviso">Última actualización masiva: <b>${esc(r.txt)}</b> · ${new Date(r.f).toLocaleString("es-MX",{dateStyle:"medium",timeStyle:"short"})}
+    ${vig ? `<button class="btn mini" type="button" data-cat="deshacer">Deshacer</button>` : `<span class="note">(hubo otros cambios después; ya no se puede deshacer automáticamente)</span>`}</div>`;
+}
+/* Guarda una lista nueva del catálogo y deja respaldo de la anterior para poder deshacer */
+async function aplicarMasivo(tipo, lista, txt){
+  const previa = CAT[tipo];
+  const ok = await guardarLista(tipo, lista, txt);
+  if(!ok) return false;
+  const r = {json:JSON.stringify(previa), txt, f:new Date().toISOString(), rev:window.__DATOS.cat.rev[tipo]};
+  try{ await N.escribirDoc("respaldo_"+tipo, r); RESP[tipo] = r; }catch(e){ UI.toast("Se aplicó, pero no se pudo guardar el respaldo para deshacer: "+e.message, true); }
+  pintar(); return true;
+}
+async function deshacer(tipo){
+  const r = RESP[tipo]; if(!r) return;
+  if(r.rev !== (window.__DATOS.cat.rev[tipo]||0)){ UI.toast("Hubo cambios después de esa actualización; ya no se puede deshacer automáticamente", true); return; }
+  if(!(await UI.confirmar(`¿Deshacer «${r.txt}»? Los precios de ${TIPOS[tipo].toLowerCase()} regresan a como estaban antes.`, "Sí, deshacer"))) return;
+  const ok = await guardarLista(tipo, JSON.parse(r.json), "Actualización deshecha");
+  if(ok){ try{ await N.escribirDoc("respaldo_"+tipo, {json:"", txt:"", f:"", rev:-1}); }catch(e){} delete RESP[tipo]; pintar(); }
+}
+
+/* ---------- Actualización por porcentaje (perfiles y vidrios) ---------- */
+const redondear = (v, modo) => modo==="peso" ? Math.round(v) : Math.round(v*100)/100;
+const precioBase = (t,x) => t==="perfiles" ? +x.precio||0 : (+x.lamina>0 ? +x.lamina : +x.m2||0);
+function conPct(t, x, pct, modo, mot){
+  const it = JSON.parse(JSON.stringify(x)), antes = precioDe(t, x), f = 1+pct/100;
+  if(t==="perfiles") it.precio = redondear(x.precio*f, modo);
+  else if(+x.lamina>0){ it.lamina = redondear(x.lamina*f, modo); it.m2 = it.ancho&&it.alto ? it.lamina/(it.ancho*it.alto) : it.lamina; }
+  else it.m2 = redondear(x.m2*f, modo);
+  it.hist = (it.hist||[]).concat([{...antes, f:x.f, por:x.por||"", ...(x.mot?{mot:x.mot}:{})}]).slice(-20);
+  it.f = C.hoyISO(); it.por = N.email; it.mot = mot; // el estado (confirmado / por confirmar) no cambia
+  return it;
+}
+function porcentaje(){
+  const t = st.tipo, todos = filtrados().filter(x=>!x.inactivo), base = todos.filter(x=>precioBase(t,x)>0);
+  const sinPrecio = todos.length - base.length;
+  const filtro = [st.prov&&("proveedor "+st.prov), st.acab&&("acabado "+st.acab), st.q&&("búsqueda «"+st.q+"»"), st.estado&&st.estado!=="todos"&&("estado: "+st.estado)].filter(Boolean).join(", ");
+  const nombre = x => t==="perfiles" ? `${x.clave} · ${x.nombre} · ${x.acabado}` : x.d;
+  const b = UI.modal(`<div class="mb-head"><h2>Actualizar ${TIPOS[t].toLowerCase()} por porcentaje</h2><button class="btn" type="button" id="pc-cerrar">Cerrar</button></div><div class="mb-cuerpo">
+    <p class="note">Se aplica a los <b>${base.length}</b> ${TIPOS[t].toLowerCase()} que se ven con los filtros actuales${filtro?` (${esc(filtro)})`:" (todos los activos)"}.${sinPrecio?` ${sinPrecio} sin precio no se tocan.`:""} Para limitarlo, cierre esta ventana y use los filtros de proveedor${t==="perfiles"?", acabado":""} o el buscador.</p>
+    <div class="kv">
+      <label>Porcentaje (use − para bajar)<input id="pc-pct" type="number" step="0.1" inputmode="decimal" placeholder="8"></label>
+      <label>Redondeo<select id="pc-red"><option value="cent">A centavos</option><option value="peso">A peso cerrado</option></select></label>
+      <label class="full">Motivo (queda en el historial)<input id="pc-mot" type="text" placeholder="Aumento Cuprum enero"></label>
+    </div>
+    <p class="note">${t==="perfiles"?"Cambia el precio por tramo sin IVA.":"Cambia el precio de la lámina (y con él el m²); los vidrios sin lámina cambian su precio por m²."} Los precios «por confirmar» siguen por confirmar. Los proyectos guardados no cambian hasta que usted les dé «Actualizar precios».</p>
+    <div id="pc-prev"></div>
+    <div class="fila-btns"><button class="btn pri" type="button" id="pc-ok" disabled>Aplicar</button></div></div>`, true);
+  const q = id => b.querySelector("#"+id);
+  const leer = ()=>({pct:parseFloat(q("pc-pct").value), modo:q("pc-red").value, mot:q("pc-mot").value.trim()});
+  const prev = ()=>{
+    const {pct, modo} = leer();
+    if(!isFinite(pct) || !pct || pct<=-100){ q("pc-prev").innerHTML = `<p class="note">Escriba un porcentaje para ver cómo quedan los precios.</p>`; q("pc-ok").disabled = true; return; }
+    const nuevos = base.map(x=>[x, conPct(t, x, pct, modo, "")]);
+    const sa = nuevos.reduce((a,[x])=>a+precioBase(t,x),0), sd = nuevos.reduce((a,[,y])=>a+precioBase(t,y),0);
+    q("pc-prev").innerHTML = `${Math.abs(pct)>30?`<p class="cat-aviso">Es un cambio de <b>${pct>0?"+":""}${pct}%</b>. Revise que sea correcto antes de aplicar.</p>`:""}
+      <p class="note">${nuevos.length} artículos · suma de precios ${mxn(sa)} → <b>${mxn(sd)}</b></p>
+      <div class="cat-tabla" style="flex:none;max-height:42vh"><table><thead><tr><th>${t==="perfiles"?"Perfil":"Vidrio"}</th><th class="r">Antes</th><th class="r">Después</th><th>Estado</th></tr></thead><tbody>
+      ${nuevos.slice(0,300).map(([x,y])=>`<tr><td>${esc(nombre(x))}</td><td class="r">${mxn(precioBase(t,x))}</td><td class="r"><b>${mxn(precioBase(t,y))}</b></td><td>${chipEstado(x,t)}</td></tr>`).join("")}</tbody></table>
+      ${nuevos.length>300?`<p class="note" style="padding:6px">…y ${nuevos.length-300} más.</p>`:""}</div>`;
+    q("pc-ok").disabled = !nuevos.length; q("pc-ok").textContent = `Aplicar ${pct>0?"+":""}${pct}% a ${nuevos.length} artículos`;
+  };
+  prev(); b.addEventListener("input", prev); b.addEventListener("change", prev);
+  q("pc-cerrar").onclick = UI.cerrarModal;
+  q("pc-ok").onclick = async ()=>{
+    const {pct, modo, mot} = leer(), s = `${pct>0?"+":""}${pct}%`;
+    const m = new Map(base.map(x=>[x, conPct(t, x, pct, modo, "Masivo "+s+(mot?" · "+mot:""))]));
+    await aplicarMasivo(t, CAT[t].map(x=>m.get(x)||x), `${s} a ${base.length} ${TIPOS[t].toLowerCase()}${mot?" · "+mot:""}`);
+  };
+}
+
+/* ---------- Equivalencias aprendidas de facturas (se llenan desde el chat) ---------- */
+function verAlias(){
+  const A = window.__DATOS.alias||{}, H = new Map(CAT.herrajes.map(h=>[String(h.id),h]));
+  const filas = Object.entries(A).flatMap(([prov,m])=>Object.entries(m).map(([k,v])=>({prov,k,...v})));
+  const conv = r => r.factor && r.factor!==1 ? `1 ${esc(r.uf||"unidad")} = ${r.factor} ${r.campo==="ml"?"m":r.campo==="m2"?"m²":"pzas"}` : "—";
+  const b = UI.modal(`<div class="mb-head"><h2>Equivalencias de facturas</h2><button class="btn" type="button" id="al-cerrar">Cerrar</button></div><div class="mb-cuerpo">
+    <p class="note">Cómo aparece cada artículo en las facturas de cada proveedor y a qué herraje de su catálogo corresponde. Se aprenden al actualizar precios con facturas.</p>
+    <div class="cat-tabla" style="flex:none;max-height:60vh"><table><thead><tr><th>Proveedor</th><th>En la factura</th><th>Herraje del catálogo</th><th class="r">Conversión</th><th></th></tr></thead><tbody>
+    ${filas.map((r,i)=>`<tr><td>${esc(r.prov)}</td><td>${esc(r.txt||r.k)}</td><td>${esc(H.get(String(r.id))?.d||"(ya no existe: "+r.id+")")}</td><td class="r">${conv(r)}</td><td><button class="btn mini danger" type="button" data-al="${i}">Quitar</button></td></tr>`).join("")}</tbody></table></div></div>`, true);
+  b.querySelector("#al-cerrar").onclick = UI.cerrarModal;
+  b.querySelectorAll("[data-al]").forEach(x=>x.onclick = async ()=>{
+    const r = filas[+x.dataset.al], nuevo = JSON.parse(JSON.stringify(A)); delete nuevo[r.prov][r.k]; if(!Object.keys(nuevo[r.prov]).length) delete nuevo[r.prov];
+    try{ await N.guardarCat("alias_facturas", nuevo); window.__DATOS.alias = nuevo; UI.toast("Equivalencia quitada"); verAlias(); }catch(e){ UI.toast("No se guardó: "+e.message, true); }
+  });
+}
+
 pintarBadge();
-window.CATALOGOS = {vista, pintar};
+window.CATALOGOS = {vista, pintar, aplicarMasivo, precioDe, fechaTxt};
+
 })();
