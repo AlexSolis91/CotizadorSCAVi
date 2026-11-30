@@ -197,7 +197,7 @@ function hero(tipo, P, fecha){
 /* ---------- Cotización (a costo o con utilidad) ---------- */
 function cotizacion(venta, medios){
   const P=PROY.actual, rows=PROY.calcular(P).filter(x=>x.R), fecha=new Date().toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
-  const sob=sobrantes(recopilar(rows), medios), sobTot=sob.reduce((a,s)=>a+s.costo,0), sobM=sob.reduce((a,s)=>a+s.r.sobrante,0);
+  const sob=sobrantes(recopilar(rows), medios), sobV=sobranteVidrio(rows, P), sobVTot=sobV.reduce((a,g)=>a+g.costo,0), sobPTot=sob.reduce((a,s)=>a+s.costo,0), sobTot=sobPTot+sobVTot, sobM=sob.reduce((a,s)=>a+s.r.sobrante,0);
   const costos=rows.map(({pd,R})=>R.unit*pd.cantidad), base=costos.reduce((a,c)=>a+c,0);
   let total=0, piezas=0;
   const bloques=rows.map(({pd,R},i)=>{
@@ -223,11 +223,12 @@ function cotizacion(venta, medios){
   const filasSob=sob.filter(s=>s.r.sobrante>0.01).sort((a,b)=>b.costo-a.costo);
   const tablaSob=(filasSob.length?filasSob.slice(0,6).map(s=>`<tr><td>${E(s.nombre)} <span class="cl">${E(s.clave)}</span></td><td class="r mu">${n2(s.r.sobrante)} m</td><td class="r">${fmt(s.costo)}</td></tr>`).join("")
       +(filasSob.length>6?`<tr><td colspan="3" class="mu" style="font-size:8pt">y ${filasSob.length-6} perfiles más</td></tr>`:""):`<tr><td colspan="3" class="mu">Sin sobrante significativo de perfil.</td></tr>`)
-      +`<tr class="tot"><td>Costo total del sobrante</td><td class="r">${n2(sobM)} m</td><td class="r">${fmt(sobTot)}</td></tr>`;
+      +sobV.map(g=>`<tr><td>Vidrio · ${E(g.vid.d)} <span class="cl">${txtLaminas(g)}</span></td><td class="r mu">${n2(g.sobM2)} m²</td><td class="r">${fmt(g.costo)}</td></tr>`).join("")
+      +`<tr class="tot"><td>Costo total del sobrante</td><td class="r">${sobV.length?"":n2(sobM)+" m"}</td><td class="r">${fmt(sobTot)}</td></tr>`;
   const resumen = venta ? `<div class="resumen"><div class="izq"><div class="note">Precios en pesos mexicanos (MXN)${venta.iva?", con IVA desglosado":""}, calculados con las medidas y especificaciones proporcionadas. Vigentes a la fecha de emisión y sujetos a cambio sin previo aviso.</div></div>
       <div class="der"><div class="box"><table class="tots"><tr><td>Partidas</td><td class="r">${rows.length}</td></tr><tr><td>Piezas totales</td><td class="r">${piezas}</td></tr><tr><td>Subtotal</td><td class="r">${fmt(total)}</td></tr>${venta.iva?`<tr><td>IVA 16%</td><td class="r">${fmt(iva)}</td></tr>`:""}</table></div>
       <div class="total"><div class="lbl"><b>Total</b>${E(P.folio)}</div><div class="amt">${fmt(total+iva)}<small>MXN</small></div></div></div></div>`
-    : `<div class="resumen"><div class="izq"><div class="box sobr"><h3>Sobrante de perfil del proyecto <span>optimización de cortes · ${medios?"medios tramos":"tramos completos"}</span></h3><table>${tablaSob}</table></div>
+    : `<div class="resumen"><div class="izq"><div class="box sobr"><h3>Sobrante de ${sobV.length?"perfil y vidrio":"perfil"} del proyecto <span>optimización de cortes · ${medios?"medios tramos":"tramos completos"}${sobV.length?" · láminas de vidrio":""}</span></h3><table>${tablaSob}</table></div>
       <div class="legend"><b>Importante:</b> los importes de esta cotización corresponden exclusivamente al <b>costo de material</b> (perfiles de aluminio, vidrio y herrajes) calculado con las medidas y especificaciones proporcionadas.</div></div>
       <div class="der"><div class="box"><table class="tots"><tr><td>Partidas</td><td class="r">${rows.length}</td></tr><tr><td>Piezas totales</td><td class="r">${piezas}</td></tr><tr><td>Subtotal de material</td><td class="r">${fmt(total)}</td></tr></table></div>
       <div class="total"><div class="lbl"><b>Total de material</b>${E(P.folio)}</div><div class="amt">${fmt(total)}<small>MXN</small></div></div>
@@ -272,6 +273,197 @@ function listaMaterial(medios){
   return documento("Lista de material "+P.folio, CSS_LISTA, {folio:P.folio, ...h, cabecera, thead:"", bloques, resumen, firma:""});
 }
 
+/* =====================================================================
+   VIDRIO: pedido a fabricación (templado, Duovent, laminado, espejo a medida)
+   y láminas para cortar en el taller (optimización con cortes de lado a lado).
+   Medidas en milímetros enteros. Láminas sin orilla y sin separación de corte.
+   ===================================================================== */
+const MM = m => Math.round((+m||0)*1000);
+const esEspejo = v => /espejo/i.test(v.d||"");
+// ¿Se manda a fabricar a la medida o se corta de lámina en el taller?
+function destino(v, espejoFab){
+  const t = String(v.tipo||"").toUpperCase(), d = String(v.d||"");
+  if(t==="DUOVENT" || t==="TEMPLADO" || /templad|laminad|duovent/i.test(d)) return "fab";
+  if(esEspejo(v)) return espejoFab ? "fab" : "lam";
+  return "lam";
+}
+const sepDe = R => (R.vidrio.sep && R.vidrio.sep.nom) || ((R.herrajes.find(h=>String(h.hid||"").startsWith("sep:"))||{}).desc||"").replace(/^Separador Duovent\s*/i,"");
+/* Todas las piezas de vidrio del proyecto con su referencia P1-A, P1-B… */
+function piezasProyecto(rows){
+  const out = [];
+  rows.forEach(({pd,R},i)=>{ const v=R.vidrio, q=+pd.cantidad||1;
+    (v.piezas||[{n:v.pzs,w:v.w,h:v.h}]).forEach((x,j)=>out.push({part:i, letra:C.LETRA(j), ref:"P"+(i+1)+"-"+C.LETRA(j), n:x.n*q, porCancel:x.n, w:MM(x.w), h:MM(x.h),
+      vid:C.VIDRIOS.find(z=>String(z.id)===String(v.id)) || {id:v.id, d:v.d, tipo:v.tipo, m2:v.pu}, d:v.d, tipo:v.tipo, pu:v.pu, sep:sepDe(R), medida:v.medida||"verificar", motivo:v.motivo||"", R, pd}));
+  });
+  return out;
+}
+
+/* ---------- Optimizador de láminas: guillotina (cortes de lado a lado), giro permitido ---------- */
+function empacar(piezas, W, H, orden){
+  const ps = piezas.slice().sort(orden), hojas = [], fuera = [];
+  const cabe = (f,w,h) => w<=f.w && h<=f.h;
+  function colocar(hj, p){
+    let mejor = null;
+    hj.libres.forEach((f,fi)=>[[p.w,p.h,false],[p.h,p.w,true]].forEach(([w,h,rot])=>{ if(!cabe(f,w,h)) return;
+      const sc = Math.min(f.w-w, f.h-h); if(!mejor || sc<mejor.sc || (sc===mejor.sc && f.w*f.h<mejor.a)) mejor = {fi, w, h, rot, sc, a:f.w*f.h}; }));
+    if(!mejor) return false;
+    const f = hj.libres.splice(mejor.fi,1)[0], {w,h} = mejor;
+    hj.puestas.push({x:f.x, y:f.y, w, h, rot:mejor.rot, p});
+    const dw = f.w-w, dh = f.h-h; // corte por el eje del sobrante más corto (deja retazos más grandes)
+    if(dw<dh){ if(dw>0) hj.libres.push({x:f.x+w, y:f.y, w:dw, h}); if(dh>0) hj.libres.push({x:f.x, y:f.y+h, w:f.w, h:dh}); }
+    else     { if(dw>0) hj.libres.push({x:f.x+w, y:f.y, w:dw, h:f.h}); if(dh>0) hj.libres.push({x:f.x, y:f.y+h, w, h:dh}); }
+    return true;
+  }
+  ps.forEach(p=>{
+    if(!((p.w<=W&&p.h<=H)||(p.h<=W&&p.w<=H))){ fuera.push(p); return; }
+    if(hojas.some(hj=>colocar(hj,p))) return;
+    const hj = {W, H, puestas:[], libres:[{x:0,y:0,w:W,h:H}]}; hojas.push(hj); colocar(hj,p);
+  });
+  return {hojas, fuera};
+}
+const ORDENES = [(a,b)=>b.w*b.h-a.w*a.h, (a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h), (a,b)=>b.h-a.h||b.w-a.w, (a,b)=>b.w-a.w||b.h-a.h, (a,b)=>(b.w+b.h)-(a.w+a.h)];
+function mejorEmpaque(piezas, W, H){
+  let best = null;
+  ORDENES.forEach(o=>{ const r = empacar(piezas, W, H, o); if(!best || r.hojas.length<best.hojas.length || (r.hojas.length===best.hojas.length && r.fuera.length<best.fuera.length)) best = r; });
+  return best;
+}
+/* Láminas para un vidrio: llena láminas completas y cada una se cambia por media o cuarto si sus piezas caben (precio proporcional) */
+function optimizar(piezas, W, H, conFracciones){
+  const indiv = []; piezas.forEach(p=>{ for(let k=0;k<p.n;k++) indiv.push({...p, n:1}); });
+  const base = mejorEmpaque(indiv, W, H);
+  const tams = conFracciones ? [{w:W/2,h:H/2,f:.25,t:"cuarto"},{w:W/2,h:H,f:.5,t:"media"},{w:W,h:H/2,f:.5,t:"media"}].map(t=>({...t, w:Math.floor(t.w), h:Math.floor(t.h)})) : [];
+  // Cada lámina completa se cambia por la combinación más barata de medias o cuartos que acomode sus mismas piezas
+  const laminas = base.hojas.flatMap(hj=>{
+    const ps = hj.puestas.map(x=>x.p); let mejor = {costo:1, hojas:[{...hj, frac:1, tipo:"completa"}]};
+    for(const t of tams){ const r = mejorEmpaque(ps, t.w, t.h), costo = r.hojas.length*t.f;
+      if(!r.fuera.length && costo < mejor.costo-1e-9) mejor = {costo, hojas:r.hojas.map(x=>({...x, frac:t.f, tipo:t.t}))}; }
+    return mejor.hojas;
+  });
+  laminas.forEach(l=>{ l.usado = l.puestas.reduce((a,x)=>a+x.w*x.h,0); l.area = l.W*l.H;
+    l.retazos = l.libres.filter(f=>Math.min(f.w,f.h)>=300).sort((a,b)=>b.w*b.h-a.w*a.h); });
+  return {laminas, fuera:base.fuera};
+}
+/* Agrupa por vidrio las piezas que se cortan de lámina y calcula compra y sobrante */
+function calcLaminas(rows, espejoFab, conFracciones){
+  const grupos = new Map();
+  piezasProyecto(rows).filter(p=>destino(p.vid, espejoFab)==="lam").forEach(p=>{ const k=String(p.vid.id); if(!grupos.has(k)) grupos.set(k,{vid:p.vid, piezas:[]}); grupos.get(k).piezas.push(p); });
+  return [...grupos.values()].map(g=>{
+    const W = MM(g.vid.ancho), H = MM(g.vid.alto), m2p = +g.vid.m2||0, usadoM2 = g.piezas.reduce((a,p)=>a+p.n*p.w*p.h,0)/1e6;
+    if(!(W>0 && H>0) || (W===1000 && H===1000)) return {...g, sinMedida:true, usadoM2, m2p, sobM2:0, costo:0};
+    const r = optimizar(g.piezas, W, H, conFracciones);
+    const compraM2 = r.laminas.reduce((a,l)=>a+l.area,0)/1e6, enLam = r.laminas.reduce((a,l)=>a+l.usado,0)/1e6;
+    const cuenta = {completa:0, media:0, cuarto:0}; r.laminas.forEach(l=>cuenta[l.tipo]++);
+    return {...g, W, H, m2p, usadoM2, compraM2, sobM2:compraM2-enLam, costo:(compraM2-enLam)*m2p, ...r, cuenta};
+  });
+}
+const txtLaminas = (g) => { const c=g.cuenta, mW=(g.W/1000).toFixed(2), mH=(g.H/1000).toFixed(2), h=(n,t)=>n?`${n} ${t}`:"";
+  return [h(c.completa, `de ${mW} × ${mH}`), h(c.media, "media"+(c.media>1?"s":"")), h(c.cuarto, "cuarto"+(c.cuarto>1?"s":""))].filter(Boolean).join(" + ") || "—"; };
+/* Sobrante de vidrio para las cotizaciones (mismo trato que el sobrante de perfil) */
+function sobranteVidrio(rows, P){ return calcLaminas(rows, !!(P&&P.espejoFab), true).filter(g=>!g.sinMedida && g.costo>0.005); }
+
+/* ---------- Dibujo de una lámina ---------- */
+function svgLamina(l, ancho){
+  const k = ancho/l.W, alto = l.H*k, t = v => (v*k).toFixed(1);
+  let s = `<svg viewBox="0 0 ${ancho} ${alto.toFixed(1)}" width="${ancho}" height="${alto.toFixed(1)}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${ancho}" height="${alto.toFixed(1)}" fill="#fbe9d0" stroke="#7a5a2a" stroke-width="1"/>`;
+  s += `<defs><pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#e2b77a" stroke-width="1.2"/></pattern></defs><rect x="0" y="0" width="${ancho}" height="${alto.toFixed(1)}" fill="url(#hx)"/>`;
+  l.retazos.forEach(f=>{ s += `<rect x="${t(f.x)}" y="${t(f.y)}" width="${t(f.w)}" height="${t(f.h)}" fill="none" stroke="#2f855a" stroke-width="1" stroke-dasharray="4 3"/>`; });
+  l.puestas.forEach(x=>{ const w=x.w*k, h=x.h*k, fs=Math.max(6, Math.min(11, w/7, h/3.2));
+    s += `<rect x="${t(x.x)}" y="${t(x.y)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="#d7ebf3" stroke="#2f6f8f" stroke-width="1"/>`;
+    if(w>18 && h>14) s += `<text x="${(x.x*k+w/2).toFixed(1)}" y="${(x.y*k+h/2-fs*.15).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="700" fill="#0f2a3d">${E(x.p.ref)}${x.rot?" ↻":""}</text><text x="${(x.x*k+w/2).toFixed(1)}" y="${(x.y*k+h/2+fs*1.05).toFixed(1)}" text-anchor="middle" font-size="${(fs*.85).toFixed(1)}" fill="#33434f">${x.w} × ${x.h}</text>`; });
+  return s + "</svg>";
+}
+
+/* ---------- Documento: Pedido de vidrio a fabricación ---------- */
+const CSS_VID = CSS_LISTA + `.pv{display:grid;grid-template-columns:2.9in 1fr;gap:10pt;border-bottom:1px solid #d9e1e7;padding:8pt 0;break-inside:avoid}
+.pv .elev{border:1px solid #d9e1e7;border-radius:6pt;background:#fbfcfd;height:2.05in;display:flex;align-items:center;justify-content:center}.pv .elev svg{width:100%;height:100%}
+.pv h3{font-size:10.2pt;color:#0f2a3d}.pv .ubi{font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;color:#2f8fb5;font-weight:700}
+.ver{display:inline-block;background:#fff1e0;color:#b45309;border:1px solid #f0c98a;border-radius:4pt;padding:0 5pt;font-size:7.6pt;font-weight:700;white-space:nowrap}
+.okm{display:inline-block;color:#2f855a;font-size:7.6pt;font-weight:700}
+.alerta{background:#fff1e0;border-left:4pt solid #d97706;border-radius:6pt;padding:8pt 12pt;font-size:8.7pt;color:#7c3e06;margin-top:8pt}.alerta b{color:#7c2d12}
+.lam{border:1px solid #d9e1e7;border-radius:6pt;padding:6pt;break-inside:avoid}.lam .cap{font-size:8.4pt;color:#33434f;margin-top:3pt}.lam .cap b{color:#0f2a3d}
+.lams{display:grid;grid-template-columns:1fr 1fr;gap:8pt;margin-top:6pt;break-inside:avoid}.lams.una{grid-template-columns:1fr}
+.ley{display:flex;gap:12pt;font-size:7.8pt;color:#5b6a76;margin-top:4pt}.ley i{display:inline-block;width:10pt;height:8pt;border:1px solid #2f6f8f;background:#d7ebf3;vertical-align:-1pt;margin-right:3pt}.ley i.s{background:#fbe9d0;border-color:#7a5a2a}.ley i.r{background:none;border:1px dashed #2f855a}`;
+function pedidoVidrio(espejoFab, conElev){
+  const P=PROY.actual, rows=PROY.calcular(P).filter(x=>x.R), fecha=new Date().toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
+  const fab = piezasProyecto(rows).filter(p=>destino(p.vid, espejoFab)==="fab");
+  const h = hero("Pedido de vidrio", P, fecha), nVer = fab.filter(p=>p.medida!=="ok").length;
+  const grupos = new Map(); fab.forEach(p=>{ const k=p.d+"|"+(p.sep||""); if(!grupos.has(k)) grupos.set(k,{d:p.d, tipo:p.tipo, sep:p.sep, piezas:[]}); grupos.get(k).piezas.push(p); });
+  const m2 = ps => ps.reduce((a,p)=>a+p.n*p.w*p.h,0)/1e6, sepMl = ps => ps.reduce((a,p)=>a+p.n*2*(p.w+p.h),0)/1000;
+  const cabecera = `<div class="titulo">Pedido de Vidrio a Fabricación</div><div class="subtitulo">Medidas de fabricación en milímetros · ancho × alto · ya con descuentos</div>
+    <div class="datos">${P.cliente?`<div><span class="lbl">Cliente</span><b>${E(P.cliente)}</b></div>`:""}${P.proyecto?`<div><span class="lbl">Proyecto</span><b>${E(P.proyecto)}</b></div>`:""}
+      <div style="flex:.55"><span class="lbl">Piezas</span><b>${fab.reduce((a,p)=>a+p.n,0)}</b></div><div style="flex:.55"><span class="lbl">Total m²</span><b>${n2(m2(fab))}</b></div></div>
+    ${nVer?`<div class="alerta"><b>Atención: ${nVer} medida(s) marcadas «verificar».</b> Sus descuentos de vidrio aún no están validados con un cancel real. Revíselas antes de enviar: un vidrio templado no se puede recortar.</div>`:""}`;
+  const bloques = [];
+  [...grupos.values()].forEach(g=>{
+    const dv = /duovent/i.test(g.tipo+" "+g.d);
+    bloques.push(`<div><h2 class="sec">${E(g.d)}${dv&&g.sep?` <span>separador ${E(g.sep)}</span>`:""}<span>${g.piezas.reduce((a,p)=>a+p.n,0)} piezas · ${n2(m2(g.piezas))} m²${dv?` · separador ${n2(sepMl(g.piezas))} ml`:""}</span></h2>
+      <table class="t"><thead><tr><th>Ref.</th><th>Partida</th><th class="r">Cant.</th><th class="r">Ancho</th><th class="r">Alto</th><th class="r">m²</th><th></th></tr></thead><tbody>${
+      g.piezas.map(p=>`<tr><td class="mono"><b>${E(p.ref)}</b></td><td>${E(p.R.p.nombre)} ${E(p.pd.cfg)}${p.pd.ubicacion?` · <span class="mu">${E(p.pd.ubicacion)}</span>`:""}</td><td class="r"><b>${p.n}</b></td><td class="r mono"><b>${p.w}</b></td><td class="r mono"><b>${p.h}</b></td><td class="r mono">${n2(p.n*p.w*p.h/1e6)}</td><td>${p.medida==="ok"?`<span class="okm">✓ validada</span>`:`<span class="ver" title="${E(p.motivo)}">verificar</span>`}</td></tr>`).join("")}</tbody></table></div>`);
+  });
+  if(conElev){
+    bloques.push(`<div><h2 class="sec">Elevaciones <span>vista exterior · cada vidrio con su letra y medida de fabricación (mm)</span></h2></div>`);
+    rows.forEach(({pd,R},i)=>{ const ps = fab.filter(p=>p.part===i); if(!ps.length) return;
+      bloques.push(`<div class="pv"><div class="elev">${C.elevSVG(R, 330, 236, null, {etiquetas:true})}</div><div>${pd.ubicacion?`<div class="ubi">${E(pd.ubicacion)}</div>`:""}<h3>P${i+1} · ${E(R.p.nombre)} ${E(pd.cfg)}</h3>
+        <div class="mu" style="font-size:8.6pt">Cancel ${MM(pd.ancho)} × ${MM(pd.alto)} mm · ${pd.cantidad} pieza(s) · ${E(R.vidrio.d)}${ps[0].sep?` · separador ${E(ps[0].sep)}`:""}</div>
+        <table class="t" style="margin-top:5pt"><thead><tr><th>Vidrio</th><th class="r">Por cancel</th><th class="r">Total</th><th class="r">Ancho × alto (mm)</th></tr></thead><tbody>${ps.map(p=>`<tr><td class="mono"><b>${E(p.ref)}</b></td><td class="r">${p.porCancel}</td><td class="r"><b>${p.n}</b></td><td class="r mono"><b>${p.w} × ${p.h}</b> ${p.medida==="ok"?"":'<span class="ver">verificar</span>'}</td></tr>`).join("")}</tbody></table></div></div>`); });
+  }
+  const resumen = `<div class="res"><div class="box"><span class="cl">Piezas</span><br><b class="big">${fab.reduce((a,p)=>a+p.n,0)}</b></div>${[...grupos.values()].map(g=>`<div class="box"><span class="cl">${E(g.d)}</span><br><b class="big">${n2(m2(g.piezas))} m²</b></div>`).join("")}</div>`;
+  return documento("Pedido de vidrio "+P.folio, CSS_VID, {folio:P.folio, ...h, cabecera, thead:"", bloques, resumen, firma:""});
+}
+
+/* ---------- Documento: Láminas de vidrio y acomodo de cortes ---------- */
+function laminasVidrio(espejoFab, conFracciones){
+  const P=PROY.actual, rows=PROY.calcular(P).filter(x=>x.R), fecha=new Date().toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
+  const gs = calcLaminas(rows, espejoFab, conFracciones), h = hero("Láminas de vidrio", P, fecha);
+  const ok = gs.filter(g=>!g.sinMedida), costoSob = ok.reduce((a,g)=>a+g.costo,0);
+  const cabecera = `<div class="titulo">Láminas de Vidrio y Acomodo de Cortes</div><div class="subtitulo">${conFracciones?"Láminas completas, medias y cuartos (precio proporcional)":"Solo láminas completas"} · cortes de lado a lado · medidas en mm</div>
+    <div class="datos">${P.cliente?`<div><span class="lbl">Cliente</span><b>${E(P.cliente)}</b></div>`:""}${P.proyecto?`<div><span class="lbl">Proyecto</span><b>${E(P.proyecto)}</b></div>`:""}
+      <div style="flex:.7"><span class="lbl">Láminas</span><b>${ok.reduce((a,g)=>a+g.laminas.length,0)}</b></div><div style="flex:.8"><span class="lbl">Sobrante</span><b>${n2(ok.reduce((a,g)=>a+g.sobM2,0))} m² · ${fmt(costoSob)}</b></div></div>`;
+  const bloques = [];
+  bloques.push(`<div><h2 class="sec">Láminas a comprar</h2><table class="t"><thead><tr><th>Vidrio</th><th>Comprar</th><th class="r">Vidrio usado</th><th class="r">Comprado</th><th class="r">Sobrante</th><th class="r">Costo sobrante</th></tr></thead><tbody>${
+    gs.map(g=>g.sinMedida ? `<tr><td>${E(g.vid.d)}</td><td colspan="5" style="color:#b45309">Sin medida de lámina en el catálogo: ${n2(g.usadoM2)} m² de piezas. Capture ancho y alto de la lámina en Catálogos → Vidrios.</td></tr>`
+      : `<tr><td>${E(g.vid.d)}</td><td><b>${txtLaminas(g)}</b></td><td class="r mono">${n2(g.usadoM2)} m²</td><td class="r mono">${n2(g.compraM2)} m²</td><td class="r mono">${n2(g.sobM2)} m²</td><td class="r"><b>${fmt(g.costo)}</b></td></tr>${g.fuera.length?`<tr><td colspan="6" style="color:#b42318;font-size:8pt">⚠ ${g.fuera.length} pieza(s) no caben en la lámina de ${(g.W/1000).toFixed(2)} × ${(g.H/1000).toFixed(2)} m: ${g.fuera.map(p=>E(p.ref)+" "+p.w+"×"+p.h).join(", ")}</td></tr>`:""}`).join("") || `<tr><td colspan="6" class="mu">No hay vidrios que se corten de lámina en este proyecto (todos van a fabricación).</td></tr>`}</tbody></table></div>`);
+  ok.forEach(g=>{
+    bloques.push(`<div><h2 class="sec">${E(g.vid.d)} <span>lámina ${(g.W/1000).toFixed(2)} × ${(g.H/1000).toFixed(2)} m · ${txtLaminas(g)} · sobrante ${n2(g.sobM2)} m²</span></h2>
+      <div class="ley"><span><i></i>pieza (↻ = girada)</span><span><i class="s"></i>desperdicio</span><span><i class="r"></i>retazo aprovechable (30 × 30 cm o más)</span></div></div>`);
+    for(let k=0;k<g.laminas.length;k+=2){ const par = g.laminas.slice(k,k+2);
+      bloques.push(`<div class="lams${par.length===1?" una":""}">${par.map((l,j)=>`<div class="lam">${svgLamina(l, par.length===1?520:250)}
+        <div class="cap"><b>Lámina ${k+j+1}${l.tipo!=="completa"?" ("+l.tipo+")":""}</b> · ${(l.W/1000).toFixed(2)} × ${(l.H/1000).toFixed(2)} m · ${l.puestas.length} pieza(s) · aprovecha ${Math.round(l.usado/l.area*100)}%
+        ${l.retazos.length?`<br>Retazos: ${l.retazos.map(f=>Math.round(f.w)+" × "+Math.round(f.h)).join(", ")} mm`:""}</div></div>`).join("")}</div>`); }
+  });
+  const resumen = `<div class="res"><div class="box"><span class="cl">Láminas a comprar</span><br><b class="big">${ok.reduce((a,g)=>a+g.laminas.length,0)}</b></div><div class="box"><span class="cl">Vidrio usado</span><br><b class="big">${n2(ok.reduce((a,g)=>a+g.usadoM2,0))} m²</b></div><div class="box"><span class="cl">Costo del sobrante</span><br><b class="big">${fmt(costoSob)}</b></div></div>`;
+  return documento("Láminas de vidrio "+P.folio, CSS_VID, {folio:P.folio, ...h, cabecera, thead:"", bloques, resumen, firma:""});
+}
+function abrirVidrio(tipo){
+  const P=PROY.actual; if(!P.partidas.length){ UI.toast("Agregue al menos una partida", true); return; }
+  const rows=PROY.calcular(P).filter(x=>x.R), todas=piezasProyecto(rows), hayEsp=todas.some(p=>esEspejo(p.vid));
+  let espejoFab=!!P.espejoFab, frac=P.laminasFrac!==false, elev=P.pedidoElev!==false;
+  const nFab=()=>todas.filter(p=>destino(p.vid,espejoFab)==="fab").reduce((a,p)=>a+p.n,0), nLam=()=>todas.filter(p=>destino(p.vid,espejoFab)==="lam").reduce((a,p)=>a+p.n,0);
+  const titulo = tipo==="pedido" ? "Pedido de vidrio a fabricación" : "Láminas de vidrio";
+  const b=UI.modal(`<div class="mb-head"><h2>${titulo}</h2><button class="btn" type="button" id="ov-cerrar">Cerrar</button></div>
+    <p class="note">${tipo==="pedido"?"Templados, Duovent y laminados se mandan a fabricar con la medida exacta. El cristal sencillo, acrílico y espejo (si así lo elige) se cortan de lámina en el taller.":"Acomodo de las piezas que se cortan en el taller para comprar las menos láminas posibles. El desperdicio se suma al sobrante del proyecto."}</p>
+    ${hayEsp?`<div class="tramos-op" id="ov-esp"><button type="button" data-e="0"><b>Espejo por lámina</b><span>Se corta en el taller</span></button><button type="button" data-e="1"><b>Espejo a fabricación</b><span>Se pide a la medida</span></button></div>`:""}
+    ${tipo==="laminas"?`<div class="tramos-op" id="ov-frac"><button type="button" data-f="1"><b>Completas, medias y cuartos</b><span>Precio proporcional · menos sobrante</span></button><button type="button" data-f="0"><b>Solo láminas completas</b></button></div>`
+      :`<label class="check"><input type="checkbox" id="ov-elev"${elev?" checked":""}> Incluir elevaciones con la letra y medida de cada vidrio</label>`}
+    <p class="prev" id="ov-prev"></p>
+    <div class="fila-btns"><button class="btn pri" type="button" id="ov-ok">Generar</button></div>`);
+  const q=id=>b.querySelector("#"+id);
+  const pintar=()=>{ b.querySelectorAll("#ov-esp button").forEach(x=>x.classList.toggle("on",(x.dataset.e==="1")===espejoFab)); b.querySelectorAll("#ov-frac button").forEach(x=>x.classList.toggle("on",(x.dataset.f==="1")===frac));
+    q("ov-prev").innerHTML = tipo==="pedido" ? `${nFab()} pieza(s) a fabricación${nLam()?` · ${nLam()} se cortan de lámina (vea «Láminas de vidrio»)`:""}.` : `${nLam()} pieza(s) se cortan de lámina${nFab()?` · ${nFab()} van a fabricación (vea «Pedido de vidrio»)`:""}.`; };
+  b.addEventListener("click", e=>{ const t=e.target.closest("[data-e],[data-f]"); if(!t) return; if(t.dataset.e!=null) espejoFab=t.dataset.e==="1"; if(t.dataset.f!=null) frac=t.dataset.f==="1"; pintar(); });
+  pintar();
+  q("ov-cerrar").onclick=UI.cerrarModal;
+  q("ov-ok").onclick=async ()=>{
+    if(tipo==="pedido" && !nFab()){ UI.toast("Este proyecto no tiene vidrios para mandar a fabricar", true); return; }
+    if(tipo==="laminas" && !nLam()){ UI.toast("Este proyecto no tiene vidrios que se corten de lámina", true); return; }
+    if(tipo==="pedido") elev=q("ov-elev").checked;
+    P.espejoFab=espejoFab; P.laminasFrac=frac; P.pedidoElev=elev;
+    const html = tipo==="pedido" ? pedidoVidrio(espejoFab, elev) : laminasVidrio(espejoFab, frac);
+    if(P.id) await PROY.guardar(true);
+    vistaPrevia(titulo+" · "+(P.folio||""), html);
+  };
+}
+
 /* ---------- Vista previa e impresión ---------- */
 function vistaPrevia(titulo, html){
   const b=UI.modal(`<div class="mb-head"><h2>${E(titulo)}</h2><button class="btn pri" type="button" id="vp-print">Imprimir / Guardar PDF</button><button class="btn" type="button" id="vp-cerrar">Cerrar</button></div><iframe id="vp-frame" title="${E(titulo)}"></iframe>`, true);
@@ -284,7 +476,8 @@ function abrir(tipo){
   if(tipo==="costo" && window.PERFIL && !window.PERFIL.admin){ UI.toast("La cotización de materiales es exclusiva de SCAVi", true); return; }
   if(!P.partidas.length){ UI.toast("Agregue al menos una partida", true); return; }
   const rows=PROY.calcular(P).filter(x=>x.R), mat=recopilar(rows);
-  const sobT=m=>sobrantes(mat,m).reduce((a,s)=>a+s.costo,0), sc=sobT(false), sm=sobT(true);
+  if(tipo==="pedido"||tipo==="laminas"){ abrirVidrio(tipo); return; }
+  const sv=sobranteVidrio(rows, P).reduce((a,g)=>a+g.costo,0), sobT=m=>sobrantes(mat,m).reduce((a,s)=>a+s.costo,0)+sv, sc=sobT(false), sm=sobT(true);
   let medios=!!P.mediosTramos;
   const titulo={costo:"Cotización de materiales", venta:"Cotización con utilidad", lista:"Lista de material"}[tipo];
   const b=UI.modal(`<div class="mb-head"><h2>${titulo}</h2><button class="btn" type="button" id="op-cerrar">Cerrar</button></div>
@@ -313,5 +506,5 @@ function abrir(tipo){
     vistaPrevia(titulo+" · "+(P.folio||""), html);
   };
 }
-window.IMPR={abrir, cotizacion, listaMaterial, ffd, recopilar};
+window.IMPR={abrir, cotizacion, listaMaterial, ffd, recopilar, pedidoVidrio, laminasVidrio, calcLaminas, optimizar, piezasProyecto, destino};
 })();

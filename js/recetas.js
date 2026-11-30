@@ -140,8 +140,9 @@ function hojas(o, pre){ const out=[]; for(const k in o){ const v=o[k], path=pre?
 function descVidrio(p){
   const d=(C.DB.descVidrio||{})[p.id]; if(!d) return "";
   const tipos=Object.keys(d).filter(k=>d[k]&&typeof d[k]==="object");
-  return `<section class="rec-sec"><div class="rec-sh"><h3>Descuentos de vidrio (mm)</h3>${editable()?`<button class="btn mini" type="button" data-ed="dv" data-i="0">Editar</button>`:""}</div>
-    <p class="note">${esc(d.fuente||"")} · calculados, por validar con un cancel real.</p>
+  const fv = d.validadoF ? new Date(d.validadoF).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}) : "";
+  return `<section class="rec-sec"><div class="rec-sh"><h3>Descuentos de vidrio (mm)</h3>${editable()?`<button class="btn mini" type="button" data-ed="dv" data-i="0">Editar</button><button class="btn mini${d.validadoF?"":" pri"}" type="button" data-dvval="1">${d.validadoF?"Quitar validación":"Marcar como validados"}</button>`:""}</div>
+    <p class="note">${esc(d.fuente||"")} · ${d.validadoF?`<b>validados con un cancel real</b> el ${esc(fv)} (${esc(d.validadoPor||"")}). Las medidas salen sin «verificar» en el pedido de vidrio.`:"calculados, <b>por validar</b> con un cancel real: en el pedido de vidrio sus piezas salen con «verificar»."}</p>
     <div class="rec-dv">${tipos.map(t=>`<div><b>${esc(t.toLowerCase())}</b><ul>${hojas(d[t]).map(([k,v])=>`<li>${esc(k.replace(/\./g," · "))}: <span class="mono">${v}</span></li>`).join("")}</ul></div>`).join("")}</div></section>`;
 }
 function kitMosq(p){
@@ -313,6 +314,11 @@ $("v-rec").addEventListener("click", async e=>{
   const p=e.target.closest("[data-rp]"); if(p){ st.prod=p.dataset.rp; st.cfg=null; st.ancho=null; pintar(); return; }
   const c=e.target.closest("[data-rc]"); if(c){ st.cfg=c.dataset.rc; pintar(); return; }
   const ed=e.target.closest("[data-ed]"); if(ed){ editar(ed.dataset.ed, +ed.dataset.i); return; }
+  if(e.target.closest("[data-dvval]")){ const p=C.prodById(st.prod), d=C.DB.descVidrio[p.id], ya=!!d.validadoF;
+    if(!(await UI.confirmar(ya ? `¿Quitar la validación de los descuentos de vidrio de ${p.nombre}? Sus piezas volverán a salir con «verificar» en el pedido de vidrio.` : `¿Confirma que midió un cancel real de ${p.nombre} y los descuentos de vidrio son correctos? Sus piezas saldrán sin «verificar» en el pedido de vidrio.`, ya?"Sí, quitar":"Sí, están validados"))) return;
+    const f=new Date().toISOString();
+    guardar("dv", p, x=>{ if(ya){ delete x.validadoF; delete x.validadoPor; } else { x.validadoF=f; x.validadoPor=N.email; } }, ya?"Descuentos de vidrio: se quitó la validación":"Descuentos de vidrio validados con un cancel real");
+    return; }
   const r=e.target.closest("[data-r]"); if(!r) return;
   if(r.dataset.r==="cotizar"){ C.st.linea=st.linea; C.elegirProducto(st.prod); C.st.cfg=st.cfg; $("in-w").value=(+st.ancho).toFixed(2); $("in-h").value=(+st.alto).toFixed(2); if(C.ACABADOS.includes(st.acab)) $("in-acab").value=st.acab; window.CATALOGOS.vista("cotizar"); return; }
   if(r.dataset.r==="subir"){ r.disabled=true; r.textContent="Subiendo…";

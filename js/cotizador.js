@@ -385,20 +385,21 @@ function piezasVidrio(p, cfgName, W, H, tv, lados){
     const l = {...LADOS_STD, ...(lados||{})};
     const ded = k => l[k]==="zoclo" ? T.zoclo : l[k]==="escalonado" ? T.escalonado : T.bolsa[k==="izq"||k==="der" ? "lat" : k];
     const w = (L - ded("izq") - ded("der") - (n-1)*T.intermedio)/n, h = A - ded("sup") - ded("inf");
-    return {piezas:[{n, w:r(w), h:r(h)}], aviso,
+    return {piezas:[{n, w:r(w), h:r(h)}], orden:Array(n).fill(0), validado:!!D.validadoF, aviso,
       formula:`(L − ${ded("izq")} − ${ded("der")}${n>1?` − ${n-1}×${T.intermedio}`:""})${n>1?` ÷ ${n}`:""} × (H − ${ded("sup")} − ${ded("inf")}) mm`};
   }
   // Corrediza: ancho de hoja con jambas y encimes; alto según el riel (fijos al exterior, corredizas alternando)
   const c = d.code, jL = c[0]==="O" ? T.jambaFijo : T.jamba, jR = c[n-1]==="O" ? T.jambaFijo : T.jamba;
-  const w = (L - jL - jR + (n-1)*T.encime)/n, mapa = new Map(); let prev = null;
+  const w = (L - jL - jR + (n-1)*T.encime)/n, mapa = new Map(), orden = []; let prev = null;
   for(let i=0;i<n;i++){
     const izq = i===0 ? (c[i]==="O" ? T.fijo : T.cerco) : T.traslape, der = i===n-1 ? (c[i]==="O" ? T.fijo : T.cerco) : T.traslape;
     const riel = c[i]==="O" ? "ext" : (prev && prev.l==="X" && prev.t==="int" ? "ext" : "int");
     prev = {l:c[i], t:riel};
     const k = r(w-izq-der)+"x"+r(A-T.alto[riel]);
     const x = mapa.get(k) || {n:0, w:r(w-izq-der), h:r(A-T.alto[riel])}; x.n++; mapa.set(k, x);
+    orden.push([...mapa.keys()].indexOf(k));
   }
-  return {piezas:[...mapa.values()], aviso:[aviso, /XX/.test(c)&&n>2 ? "encuentro central calculado como traslape" : ""].filter(Boolean).join(" · "),
+  return {piezas:[...mapa.values()], orden, validado:!!D.validadoF, aviso:[aviso, /XX/.test(c)&&n>2 ? "encuentro central calculado como traslape" : ""].filter(Boolean).join(" · "),
     formula:`hoja = (L − ${jL} − ${jR} + ${n-1}×${T.encime}) ÷ ${n}; vidrio = hoja − cerco/traslape (${T.cerco}/${T.traslape}) × (H − ${T.alto.int} riel interior / ${T.alto.ext} exterior) mm`};
 }
 function evalGrupos(gs, W, H, act){
@@ -461,7 +462,7 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados){
   });
   const pv = piezasVidrio(p, cfgName, W, H, tvSel, lados);
   if(pv) out.notas.push("Vidrio con descuentos calculados de las fichas Cuprum (por validar)"+(pv.aviso?" · "+pv.aviso:"")+".");
-  out.vidrio = pv ? {pzs:pv.piezas.reduce((a,x)=>a+x.n,0), w:pv.piezas[0].w, h:pv.piezas[0].h, piezas:pv.piezas, fL:pv.formula, fH:"", calcVidrio:true, scavi:true,
+  out.vidrio = pv ? {pzs:pv.piezas.reduce((a,x)=>a+x.n,0), w:pv.piezas[0].w, h:pv.piezas[0].h, piezas:pv.piezas, orden:pv.orden, validado:pv.validado, fL:pv.formula, fH:"", calcVidrio:true, scavi:true,
     sep: vid && vid.tipo==="DUOVENT" && p.src.sepPrecio>0 ? {ml:pv.piezas.reduce((a,x)=>a+x.n*2*(x.w+x.h),0), pu:p.src.sepPrecio, nom:p.src.sep} : null} :
     {pzs:1, w:W, h:H, fL:"ancho", fH:"alto", scavi:true, sep: vid && vid.tipo==="DUOVENT" && p.src.sepPrecio>0 ? {ml:(cfg.sepV||0)*H+(cfg.sepH||0)*W, pu:p.src.sepPrecio, nom:p.src.sep} : null};
   return out;
@@ -532,6 +533,10 @@ function buildPartida0(pd){
   r.usados = {p:[...new Set(r.perfiles.filter(x=>x.cat).map(x=>x.cat._k))], h:[...new Set(r.herrajes.map(x=>x.hid).filter(Boolean))], v:[String(vid.id)]};
   if(!v.piezas) v.piezas=[{n:v.pzs, w:v.w, h:v.h}];
   v.m2=v.piezas.reduce((a,x)=>a+x.n*x.w*x.h,0); v.imp=v.m2*v.pu;
+  // ¿La medida sirve para mandar a fabricar? (templados no se pueden recortar)
+  if(v.calcVidrio){ v.medida = v.validado ? "ok" : "verificar"; v.motivo = v.validado ? "" : "descuentos calculados, por validar"; }
+  else if(p.tipo!=="scavi"){ v.medida = r.estado==="oficial" ? "ok" : "verificar"; v.motivo = r.estado==="oficial" ? "" : "fórmula de vidrio derivada (por validar)"; }
+  else { v.medida = "verificar"; v.motivo = "sin descuentos de vidrio: es la medida del cancel"; }
   if(v.sep){ v.sepImp=v.sep.ml*v.sep.pu; v.imp+=v.sepImp; }
   r.sP = r.perfiles.reduce((a,x)=>a+x.imp,0); r.sH = r.herrajes.reduce((a,x)=>a+x.imp,0); r.sV=v.imp;
   Object.assign(r,{p, pd, L, H, q, acabado:acab, cfg, draw:dib(p,cfg), unit:r.sP+r.sH+r.sV});
@@ -587,10 +592,20 @@ function hojaVidrio(x, y, w, h, id, tono, dv){
   return o + `</g>`;
 }
 // Cambia los <rect class="glass"> de un SVG ya armado por hojas de vidrio con su tono
-function vidriar(svg, nombre, dv){
-  const tono = tonoVidrio(nombre), id = "gv"+(++GV);
+function vidriar(svg, nombre, dv, etiq){
+  const tono = tonoVidrio(nombre), id = "gv"+(++GV); let k = 0;
   return svg.replace(/^<svg /, `<svg class="vt vt-${tono}" `).replace(/(<svg[^>]*>)/, `$1${defsVidrio(id, tono)}`)
-    .replace(/<rect class="glass" x="([-\d.e]+)" y="([-\d.e]+)" width="([-\d.e]+)" height="([-\d.e]+)"\/>/g, (m,x,y,w,h)=>hojaVidrio(+x,+y,+w,+h,id,tono,dv));
+    .replace(/<rect class="glass" x="([-\d.e]+)" y="([-\d.e]+)" width="([-\d.e]+)" height="([-\d.e]+)"\/>/g, (m,x,y,w,h)=>hojaVidrio(+x,+y,+w,+h,id,tono,dv) + (etiq ? etiq(k++, +x,+y,+w,+h) : ""));
+}
+/* Letra y medida de fabricación (mm) sobre cada vidrio de la elevación */
+const LETRA = i => String.fromCharCode(65+i);
+function etiquetasVidrio(R, svg){
+  const v = R.vidrio, pz = v.piezas||[], nRect = (svg.match(/<rect class="glass"/g)||[]).length;
+  const idx = k => v.orden && v.orden.length===nRect ? v.orden[k] : pz.length===1 ? 0 : -1;
+  return (k, x, y, w, h)=>{ const i = idx(k); if(i<0 || !pz[i]) return "";
+    const t = `${Math.round(pz[i].w*1000)} × ${Math.round(pz[i].h*1000)}`, fs = Math.max(7, Math.min(13, w/7.5)), cx = x+w/2, cy = y+h/2;
+    return `<g class="etq"><circle cx="${cx}" cy="${cy-fs*.9}" r="${fs*.95}" fill="#0f2a3d"/><text x="${cx}" y="${cy-fs*.55}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff">${LETRA(i)}</text>`
+      + `<rect x="${cx-t.length*fs*.31}" y="${cy+fs*.45}" width="${t.length*fs*.62}" height="${fs*1.45}" rx="2" fill="#fff" opacity=".92"/><text x="${cx}" y="${cy+fs*1.5}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="#0f2a3d">${t}</text></g>`; };
 }
 /* ---------- Pantalla ---------- */
 function dirOf(i,n){ return n===1?1:(i===0?1:i===n-1?-1:(i%2?1:-1)); }
@@ -693,7 +708,7 @@ function renderElev(R){
   $("elev").innerHTML = elevSVG(R, VW, VH, st.sel);
 }
 // Elevación como texto SVG: la pantalla la usa con selección; el PDF sin selección
-function elevSVG(R, VW, VH, SEL){
+function elevSVG(R, VW, VH, SEL, OPC){
   const padL=14,padR=34,padT=8,padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
   let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
   const x0=padL+(aw-fw)/2, y0=padT+(ah-fh)/2, sc=fw/R.L;
@@ -752,7 +767,7 @@ function elevSVG(R, VW, VH, SEL){
   }
   const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
   const xd=x0+fw+12; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`;
-  return vidriar(s+"</svg>", R.vidrio&&R.vidrio.d, R.vidrio&&/duovent/i.test((R.vidrio.tipo||"")+" "+(R.vidrio.d||"")));
+  return vidriar(s+"</svg>", R.vidrio&&R.vidrio.d, R.vidrio&&/duovent/i.test((R.vidrio.tipo||"")+" "+(R.vidrio.d||"")), OPC&&OPC.etiquetas ? etiquetasVidrio(R, s) : null);
 }
 
 /* ---------- Ciclo ---------- */
@@ -820,7 +835,7 @@ window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObser
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
-window.__cot = window.COT = {visible, build, buildPartida, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
+window.__cot = window.COT = {visible, LETRA, build, buildPartida, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
   alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },

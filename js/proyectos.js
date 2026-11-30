@@ -131,7 +131,9 @@ function panelPartidas(){
   <div class="dr-foot"><div class="tot-proy"><span>${rows.length} partidas · ${rows.reduce((a,x)=>a+(+x.pd.cantidad||0),0)} piezas · costo sin IVA</span><b>${mxn(total)}</b></div>
     <div class="fila-btns">${!window.PERFIL||window.PERFIL.admin?`<button class="btn" type="button" data-imp="costo" ${rows.length?"":"disabled"}>Cotización de materiales</button>`:""}
     <button class="btn pri" type="button" data-imp="venta" ${rows.length?"":"disabled"}>Cotización con utilidad</button>
-    <button class="btn" type="button" data-imp="lista" ${rows.length?"":"disabled"}>Lista de material</button></div></div>`);
+    <button class="btn" type="button" data-imp="lista" ${rows.length?"":"disabled"}>Lista de material</button>
+    <button class="btn" type="button" data-imp="pedido" ${rows.length?"":"disabled"}>Pedido de vidrio</button>
+    <button class="btn" type="button" data-imp="laminas" ${rows.length?"":"disabled"}>Láminas de vidrio</button></div></div>`);
 }
 $("btn-partidas").addEventListener("click", panelPartidas);
 $("drawer").addEventListener("click", async e=>{
