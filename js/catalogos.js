@@ -101,8 +101,8 @@ function chipEstado(x,t){
 function fila(x,t){
   const d = x.inactivo ? " inactivo" : C.alertaPrecio(x,t) ? " alerta-"+C.alertaPrecio(x,t) : "";
   const p = v => v>0 ? mxn(v) : `<span class="muted">—</span>`;
-  if(t==="perfiles") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave)}</td><td>${esc(x.nombre)}${chipTaller(x)}</td><td>${esc(x.acabado)}</td><td>${esc(x.prov||"")}</td><td class="r">${(+x.tramo||0).toFixed(2)} m</td><td class="r">${p(+x.precio)}</td><td class="r">${p((+x.precio||0)/(+x.tramo||6.1))}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
-  if(t==="herrajes") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave||"")}</td><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.prov||"")}</td><td class="r">${p(x.pu)}</td><td class="r">${p(x.ml)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
+  if(t==="perfiles") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave)}${window.IMG?window.IMG.marca(x.clave, x.nombre):""}</td><td>${esc(x.nombre)}${chipTaller(x)}</td><td>${esc(x.acabado)}</td><td>${esc(x.prov||"")}</td><td class="r">${(+x.tramo||0).toFixed(2)} m</td><td class="r">${p(+x.precio)}</td><td class="r">${p((+x.precio||0)/(+x.tramo||6.1))}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
+  if(t==="herrajes") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave||"")}${window.IMG?window.IMG.marca(x.clave, x.d):""}</td><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.prov||"")}</td><td class="r">${p(x.pu)}</td><td class="r">${p(x.ml)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
   return `<tr class="crow${d}" data-id="${esc(x.id)}"><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.tipo)}</td><td>${esc(x.prov||"")}</td><td class="r">${x.ancho&&x.alto?`${(+x.ancho).toFixed(2)} × ${(+x.alto).toFixed(2)}`:"—"}</td><td class="r">${p(x.lamina)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
 }
 function pintar(){
@@ -117,7 +117,7 @@ function pintar(){
   $("v-cat").innerHTML = `<div class="cat-wrap">
     <div class="cat-head">
       <div class="cat-tabs" role="tablist">${Object.entries(TIPOS).map(([k,n])=>`<button class="chip" role="tab" type="button" data-tab="${k}" aria-pressed="${k===t}">${n} <small>${cs[k].total}</small>${cs[k].pend+cs[k].sin?`<span class="nbadge">${cs[k].pend+cs[k].sin}</span>`:""}</button>`).join("")}</div>
-      ${ADMIN && window.__DATOS.cat.origen==="nube" ? `<span class="fila-btns">${t!=="herrajes"?`<button class="btn" type="button" data-cat="pct">% Actualizar por porcentaje</button>`:""}${t==="herrajes"&&Object.keys(window.__DATOS.alias||{}).length?`<button class="btn" type="button" data-cat="alias">Equivalencias de facturas</button>`:""}<button class="btn pri" type="button" data-cat="nuevo">+ ${t==="perfiles"?"Nuevo perfil":t==="herrajes"?"Nuevo herraje":"Nuevo vidrio"}</button></span>` : ""}
+      ${ADMIN && window.__DATOS.cat.origen==="nube" ? `<span class="fila-btns"><button class="btn" type="button" data-cat="imgs">Imágenes Cuprum</button>${t!=="herrajes"?`<button class="btn" type="button" data-cat="pct">% Actualizar por porcentaje</button>`:""}${t==="herrajes"&&Object.keys(window.__DATOS.alias||{}).length?`<button class="btn" type="button" data-cat="alias">Equivalencias de facturas</button>`:""}<button class="btn pri" type="button" data-cat="nuevo">+ ${t==="perfiles"?"Nuevo perfil":t==="herrajes"?"Nuevo herraje":"Nuevo vidrio"}</button></span>` : ""}
     </div>
     ${banner}${bannerRespaldo(t)}
     <div class="cat-resumen">
@@ -149,6 +149,7 @@ $("v-cat").addEventListener("click", async e=>{
   const b=e.target.closest("[data-cat]"); if(!b) return;
   if(b.dataset.cat==="nuevo") editar(st.tipo, null);
   if(b.dataset.cat==="pct") porcentaje();
+  if(b.dataset.cat==="imgs" && window.IMG) window.IMG.galeria();
   if(b.dataset.cat==="alias") verAlias();
   if(b.dataset.cat==="deshacer") deshacer(st.tipo);
   if(b.dataset.cat==="subir"){ b.disabled=true; b.textContent="Subiendo…";

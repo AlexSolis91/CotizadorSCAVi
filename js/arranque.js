@@ -220,7 +220,7 @@ async function iniciar(user){
     subirCatalogo: async ()=>{ const sc=window.__DATOS.sc; await setDoc(doc(db,"catalogo","scavi"), {json:JSON.stringify(sc), exportado:sc.exportado||"", subido:serverTimestamp(), por:user.email}); window.__DATOS.origenCatalogo="nube"; }
   };
   vista("app");
-  await cargarScript("js/cotizador.js"); await cargarScript("js/proyectos.js"); await cargarScript("js/imprimir.js"); await cargarScript("js/catalogos.js"); await cargarScript("js/recetas.js"); await cargarScript("js/facturas.js");
+  await cargarScript("js/imagenes.js"); await cargarScript("js/cotizador.js"); await cargarScript("js/proyectos.js"); await cargarScript("js/imprimir.js"); await cargarScript("js/catalogos.js"); await cargarScript("js/recetas.js"); await cargarScript("js/facturas.js");
   if(perfil.rol==="admin") await cargarScript("js/usuarios.js");
 }
 

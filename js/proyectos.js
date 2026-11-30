@@ -241,7 +241,7 @@ function modalExtra(tipo){
   const W=C.toMM($("in-w").value)/1000, H=C.toMM($("in-h").value)/1000, acab=$("in-acab").value;
   const esP = tipo==="perfil";
   const items = esP ? C.PERF_L.filter(x=>!x.inactivo && C.visible(x) && (x.acabado===acab || /sin\s*acabado/i.test(x.acabado))).map(x=>({id:x.clave, t:x.nombre, s:x.clave+" · "+mxn(x.pml)+"/ml"}))
-                    : [...C.HERR.values()].filter(h=>!h.inactivo && C.visible(h)).map(h=>({id:String(h.id), t:h.d, s:[h.ml?mxn(h.ml)+"/ml":"", h.pu?mxn(h.pu)+"/pza":"", h.m2?mxn(h.m2)+"/m²":""].filter(Boolean).join(" · ")}));
+                    : [...C.HERR.values()].filter(h=>!h.inactivo && C.visible(h)).map(h=>({id:String(h.id), clave:h.clave, t:h.d, s:[h.ml?mxn(h.ml)+"/ml":"", h.pu?mxn(h.pu)+"/pza":"", h.m2?mxn(h.m2)+"/m²":""].filter(Boolean).join(" · ")}));
   let elegido=null;
   const b=UI.modal(`<div class="mb-head"><h2>${esP?"Perfil extra":"Herraje extra"}</h2><button class="btn" type="button" id="ex-cerrar">Cerrar</button></div>
     <p class="note">${esP?`Acabado ${esc(acab)}. `:""}Cortes verticales usan el alto (${H.toFixed(2)} m) y horizontales el ancho (${W.toFixed(2)} m), salvo que indique otro largo.</p>
@@ -255,7 +255,7 @@ function modalExtra(tipo){
     <p class="prev" id="ex-prev">Elija ${esP?"un perfil":"un herraje"} de la lista.</p>
     <div class="fila-btns"><button class="btn pri" type="button" id="ex-ok">Agregar a la partida</button></div>`);
   const pintar=q=>{ q=(q||"").toLowerCase().trim(); const f=items.filter(x=>!q||(x.t+" "+x.id).toLowerCase().includes(q)).slice(0,80);
-    b.querySelector("#ex-lista").innerHTML=f.map(x=>`<button type="button" data-id="${esc(x.id)}" class="${elegido===x.id?"on":""}"><span>${esc(x.t)}</span><small>${esc(x.s)}</small></button>`).join("")||`<p class="empty" style="padding:8px">Sin resultados.</p>`; };
+    b.querySelector("#ex-lista").innerHTML=f.map(x=>`<button type="button" data-id="${esc(x.id)}" class="${elegido===x.id?"on":""}"><span>${esc(x.t)}${window.IMG?window.IMG.marca(esP?x.id:x.clave, x.t, true):""}</span><small>${esc(x.s)}</small></button>`).join("")||`<p class="empty" style="padding:8px">Sin resultados.</p>`; };
   const num=id=>+(b.querySelector("#"+id)||{}).value||0;
   const prev=()=>{ if(!elegido){ return; }
     const v=num("ex-v"), h=num("ex-h"), lv=num("ex-lv")||H, lh=num("ex-lh")||W, ml=v*lv+h*lh;
