@@ -177,7 +177,7 @@ function reducirLogo(file){
 }
 function editarTaller(id, volver){
   const nuevo = !id; if(nuevo) id = "tl-"+Date.now().toString(36);
-  const t = nuevo ? {id, nombre:"", marcaSCAVi:false} : taller(id), esS = id==="scavi"; let logo = t.logo || "";
+  const t = nuevo ? {id, nombre:"", marcaSCAVi:false} : taller(id), esS = id==="scavi"; let logo = t.logo || "", logoRatio = t.logoRatio || 0;
   const b = UI.modal(`<div class="mb-head"><h2>${nuevo?"Nuevo taller":"Taller · "+esc(nomT(id))}</h2><button class="btn" type="button" id="ut-cerrar">Cerrar</button></div>
     <p class="note">${esS?"Datos de su consultoría SCAVi: aparecen en la firma de las cotizaciones que usted imprime desde SCAVi.":"Estos datos aparecen en las cotizaciones e impresiones de este taller."}</p>
     <div class="kv">
@@ -187,6 +187,7 @@ function editarTaller(id, volver){
       <label>Teléfono / WhatsApp<input id="ut-tel" value="${esc(t.telefono||"")}" maxlength="40"></label>
       <label>Correo<input id="ut-correo" value="${esc(t.correo||"")}" maxlength="80"></label>
       <label class="full">Dirección<input id="ut-dir" value="${esc(t.direccion||"")}" maxlength="140"></label>
+      <label class="full">Términos y condiciones (cotización con utilidad)<textarea id="ut-cond" rows="7" maxlength="4000" placeholder="Si lo deja vacío, se usa la leyenda estándar de precios.">${esc(t.condiciones||"")}</textarea></label>
     </div>
     ${esS?"":`<div class="cat-sub"><b>Logo del taller</b>
       <div class="logo-prev" id="ut-prev">${logo?`<img src="${logo}" alt="Logo">`:`<span class="note">Sin logo cargado</span>`}</div>
@@ -205,11 +206,12 @@ function editarTaller(id, volver){
     q("ut-subir").onclick = ()=>q("ut-file").click();
     q("ut-quitar").onclick = ()=>{ logo = ""; q("ut-usar").checked = false; pintarLogo(); };
     q("ut-file").onchange = async ()=>{ const f = q("ut-file").files[0]; if(!f) return;
-      try{ logo = await reducirLogo(f); pintarLogo(); q("ut-usar").checked = true; }catch(err){ UI.toast("No se pudo leer el logo: "+err.message, true); } };
+      try{ logo = await reducirLogo(f); pintarLogo(); q("ut-usar").checked = true; const im = new Image(); im.onload = ()=>{ logoRatio = im.width/im.height; }; im.src = logo; }catch(err){ UI.toast("No se pudo leer el logo: "+err.message, true); } };
   }
   q("ut-ok").onclick = async ()=>{
     const datos = {nombre:q("ut-nombre").value.trim(), firmante:q("ut-firm").value.trim(), cargo:q("ut-cargo").value.trim(), telefono:q("ut-tel").value.trim(), correo:q("ut-correo").value.trim(), direccion:q("ut-dir").value.trim()};
-    if(!esS){ datos.logo = logo; datos.usarLogo = !!(logo && q("ut-usar").checked); datos.logoFondo = q("ut-fondo").value; datos.marcaSCAVi = q("ut-marca").checked; }
+    datos.condiciones = q("ut-cond").value.trim();
+    if(!esS){ datos.logo = logo; datos.logoRatio = logo ? (logoRatio||1) : 0; datos.usarLogo = !!(logo && q("ut-usar").checked); datos.logoFondo = q("ut-fondo").value; datos.marcaSCAVi = q("ut-marca").checked; }
     if(nuevo){ datos.folios = {}; datos.creado = new Date().toISOString(); }
     if(!datos.nombre){ UI.toast("Escriba el nombre del taller", true); return; }
     try{

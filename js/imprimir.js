@@ -102,6 +102,8 @@ function firma(){
 }
 function marca(mini){
   const t=TALLER(), lg=logoTaller();
+  const ancho = (t.logoRatio||1) > 2;  // logo horizontal que ya incluye el nombre del taller
+  if(lg && ancho) return `<div class="logo"><img class="tlogo ancho${logoSinFondo()?" sinfondo":""}" src="${lg}" alt="${E(t.nombre||"")}">${mini||!conSCAVi()?"":`<div class="tagline">Cotización elaborada con SCAVi</div>`}</div>`;
   if(lg) return `<div class="logo"><img class="tlogo${logoSinFondo()?" sinfondo":""}" src="${lg}" alt=""><div><div class="brand tb">${E(t.nombre||"")}</div>${mini||!conSCAVi()?"":`<div class="tagline">Cotización elaborada con SCAVi · Consultoría en Aluminio y Vidrio</div>`}</div></div>`;
   if(!esSCAVi() && !conSCAVi()) return `<div class="logo"><div><div class="brand tb">${E(t.nombre||"")}</div>${mini?"":`<div class="tagline">Cancelería de aluminio y vidrio</div>`}</div></div>`;
   const sc=`${LOGO}<div><div class="brand">SCAV<span>i</span></div>`;
@@ -118,7 +120,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-
 .hero{background:#0f2a3d;color:#fff;padding:.3in .6in .24in;position:relative;display:flex;justify-content:space-between;align-items:center}
 .hero::after{content:"";position:absolute;right:0;top:0;width:3in;height:100%;pointer-events:none;background:linear-gradient(115deg,transparent 0 35%,rgba(47,143,181,.30) 35% 55%,rgba(255,255,255,.07) 55% 70%,transparent 70%)}
 .hero.mini{padding:.16in .6in}
-.logo{display:flex;align-items:center;gap:12pt}.logo img.tlogo{height:50pt;max-width:130pt;object-fit:contain;background:#fff;border-radius:6pt;padding:3pt;flex-shrink:0}.hero.mini .logo img.tlogo{height:30pt;max-width:80pt}.logo img.tlogo.sinfondo{background:none;padding:0;height:62pt}.hero.mini .logo img.tlogo.sinfondo{height:34pt}.brand.tb{font-size:20pt;letter-spacing:.04em}.hero.mini .brand.tb{font-size:13pt}.logo svg{width:50pt;height:50pt;flex-shrink:0}.hero.mini .logo svg{width:30pt;height:30pt}
+.logo{display:flex;align-items:center;gap:12pt}.logo img.tlogo{height:50pt;max-width:130pt;object-fit:contain;background:#fff;border-radius:6pt;padding:3pt;flex-shrink:0}.hero.mini .logo img.tlogo{height:30pt;max-width:80pt}.logo img.tlogo.sinfondo{background:none;padding:0;height:62pt}.logo img.tlogo.ancho{height:auto;max-height:62pt;max-width:230pt}.hero.mini .logo img.tlogo.ancho{max-height:30pt;max-width:120pt}.hero.mini .logo img.tlogo.sinfondo{height:34pt}.brand.tb{font-size:20pt;letter-spacing:.04em}.hero.mini .brand.tb{font-size:13pt}.logo svg{width:50pt;height:50pt;flex-shrink:0}.hero.mini .logo svg{width:30pt;height:30pt}
 .brand{font-size:27pt;font-weight:700;letter-spacing:.14em;line-height:1}.hero.mini .brand{font-size:16pt}.brand span{color:#7cc6e3;font-weight:600}
 .tagline{font-size:9.3pt;font-weight:300;margin-top:4pt;color:#d6e6ee}
 .doc{text-align:right;position:relative;z-index:1}
@@ -164,7 +166,8 @@ const CSS_COT=`.thead,.partida{display:grid;grid-template-columns:24pt 1fr 34pt 
 .resumen .izq{flex:1;display:flex;flex-direction:column;gap:9pt}.resumen .der{width:3.25in;display:flex;flex-direction:column;gap:9pt}
 .sobr{border-left:4pt solid #b7791f}.sobr h3 span{font-size:8pt;font-weight:400;color:#5b6a76;margin-left:4pt}
 .sobr .tot td{font-weight:700;color:#b7791f;font-size:10pt;padding-top:5pt}
-.tots td{padding:4pt 0;font-size:9.6pt}`;
+.tots td{padding:4pt 0;font-size:9.6pt}
+.note.cond{white-space:pre-line;font-size:7.3pt;line-height:1.32;padding:8pt 11pt}`;
 
 /* Paginación por hoja carta (misma lógica que SCAVi): bloques que no caben pasan a la siguiente hoja */
 function paginar(){
@@ -234,7 +237,8 @@ function cotizacion(venta, medios){
       +(filasSob.length>6?`<tr><td colspan="3" class="mu" style="font-size:8pt">y ${filasSob.length-6} perfiles más</td></tr>`:""):`<tr><td colspan="3" class="mu">Sin sobrante significativo de perfil.</td></tr>`)
       +sobV.map(g=>`<tr><td>Vidrio · ${E(g.vid.d)} <span class="cl">${txtLaminas(g)}</span></td><td class="r mu">${n2(g.sobM2)} m²</td><td class="r">${fmt(g.costo)}</td></tr>`).join("")
       +`<tr class="tot"><td>Costo total del sobrante</td><td class="r">${sobV.length?"":n2(sobM)+" m"}</td><td class="r">${fmt(sobTot)}</td></tr>`;
-  const resumen = venta ? `<div class="resumen"><div class="izq"><div class="note">Precios en pesos mexicanos (MXN)${venta.iva?", con IVA desglosado":""}, calculados con las medidas y especificaciones proporcionadas. Vigentes a la fecha de emisión y sujetos a cambio sin previo aviso.</div></div>
+  const cond = (TALLER().condiciones||"").trim();  // términos propios del taller (p. ej. IDACSA) en lugar de la leyenda estándar
+  const resumen = venta ? `<div class="resumen"><div class="izq">${cond?`<div class="note cond">${E(cond)}</div>`:`<div class="note">Precios en pesos mexicanos (MXN)${venta.iva?", con IVA desglosado":""}, calculados con las medidas y especificaciones proporcionadas. Vigentes a la fecha de emisión y sujetos a cambio sin previo aviso.</div>`}</div>
       <div class="der"><div class="box"><table class="tots"><tr><td>Partidas</td><td class="r">${rows.length}</td></tr><tr><td>Piezas totales</td><td class="r">${piezas}</td></tr><tr><td>Subtotal</td><td class="r">${fmt(total)}</td></tr>${venta.iva?`<tr><td>IVA 16%</td><td class="r">${fmt(iva)}</td></tr>`:""}</table></div>
       <div class="total"><div class="lbl"><b>Total</b>${E(P.folio)}</div><div class="amt">${fmt(total+iva)}<small>MXN</small></div></div></div></div>`
     : `<div class="resumen"><div class="izq"><div class="box sobr"><h3>Sobrante de ${sobV.length?"perfil y vidrio":"perfil"} del proyecto <span>optimización de cortes · ${medios?"medios tramos":"tramos completos"}${sobV.length?" · láminas de vidrio":""}</span></h3><table>${tablaSob}</table></div>
