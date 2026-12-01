@@ -857,6 +857,7 @@ function thumb(code){
     if(L==="X"){const d=dirOf(i,n); s+=`<path d="M${cx-8} ${cy}h16 M${cx+8*d} ${cy} l${-4*d} -4 M${cx+8*d} ${cy} l${-4*d} 4" fill="none" stroke="currentColor" stroke-width="1.4"/>`;}
     else if(L==="A"){const r=(n>1&&i===0); s+=`<path d="M${r?x+3:x+pw-2} 6L${r?x+pw-2:x+3} ${cy}L${r?x+3:x+pw-2} ${H-6}" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2"/>`;}
     else if(L==="P"){s+=`<path d="M${x+3} 6L${cx} ${H-6}L${x+pw-2} 6" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2"/>`;}
+    else if(L==="B"){s+=`<path d="M${x+pw-2} 6L${x+3} ${cy}L${x+pw-2} ${H-6} M${x+3} ${H-6}L${cx} 6L${x+pw-2} ${H-6}" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2"/>`;}
     else if(n<=6){s+=`<text x="${cx}" y="${cy+3}" text-anchor="middle" font-size="9" font-family="IBM Plex Mono,monospace" fill="currentColor" opacity=".6">F</text>`;}}
   return vidriar(s+"</svg>", "claro", false);
 }
@@ -1130,6 +1131,7 @@ function elevSVG(R, VW, VH, SEL, OPC){
       else { // el vértice de la línea punteada señala el lado de las bisagras; en puerta doble cada hoja abisagra en su lado exterior
         const izq = !(n>1 && i===n-1);
         s+=`<path class="glyph" stroke-dasharray="5 4" d="M${izq?x+w-hf:x+hf} ${iy+hf}L${izq?x+hf+4:x+w-hf-4} ${iy+ih/2}L${izq?x+w-hf:x+hf} ${iy+ih-hf}"/>`;
+        if(L==="B") s+=`<path class="glyph" stroke-dasharray="5 4" d="M${x+hf} ${iy+ih-hf}L${x+w/2} ${iy+hf+4}L${x+w-hf} ${iy+ih-hf}"/>`; // oscilobatiente: también abate hacia adentro
         if(conHerr.length){ // piezas por hoja: si alcanza para todas, en cada hoja; si no (p. ej. una chapa), en las primeras
           const lista = conHerr.filter(e=> e.k==="libro" ? true : e.pz>=n || i < e.pz).map(e=> e.k==="libro" ? {...e, pz:e.pz/n} : e);
           s+=herrHojaSVG(lista, x, iy, w, ih, k, izq); }
