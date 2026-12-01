@@ -33,7 +33,7 @@ function recopilar(rows){
   const perf=new Map(), herr=new Map(), vid=new Map();
   rows.forEach(({pd,R},i)=>{ if(!R) return; const q=+pd.cantidad||1, ubi="P"+(i+1);
     R.perfiles.forEach(x=>{
-      const k=x.clave+"|"+R.acabado;
+      const k=x.clave+"|"+(x.cat?x.cat.acabado:R.acabado);   // el bastidor del espejo va en Natural Mate aunque la partida sea de otro acabado
       if(!perf.has(k)) perf.set(k,{clave:x.clave, nombre:x.cat?x.cat.nombre:x.desc, acabado:x.cat?x.cat.acabado:R.acabado, tramo:x.cat?x.cat.tramo:6.1, pml:x.pu, cortes:[]});
       const P=perf.get(k); x.cortes.forEach(c=>{ for(let k2=0;k2<c.n*q;k2++) P.cortes.push({longitud:c.len, ubicacion:ubi}); });
     });
@@ -152,7 +152,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-
 .contact{display:flex;gap:20pt;font-size:9pt}.contact .lbl{display:block;font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;color:#5b6a76}
 .footer{position:absolute;bottom:0;left:0;right:0;padding:9pt .6in;border-top:1px solid #d9e1e7;display:flex;justify-content:space-between;font-size:8pt;color:#5b6a76}.footer b{color:#0f2a3d}
 /* elevación */
-.mem{fill:#b9c3c8;stroke:#0f2a3d;stroke-width:.6}.glass{fill:#d7ebf3;stroke:#8fb7c9;stroke-width:.6}.glyph{stroke:#0f2a3d;stroke-width:1.2;fill:none;opacity:.6}.hw{fill:#7b8a96;stroke:#0f2a3d;stroke-width:.5}.rlin{stroke:#0f2a3d;stroke-width:.5;fill:none;opacity:.45}.rlin.lv{stroke-width:.8;opacity:.6}.hwk{fill:#0f2a3d}.hwl{stroke:#0f2a3d;stroke-width:1;fill:none}
+.mem{fill:#b9c3c8;stroke:#0f2a3d;stroke-width:.6}.glass{fill:#d7ebf3;stroke:#8fb7c9;stroke-width:.6}.glyph{stroke:#0f2a3d;stroke-width:1.2;fill:none;opacity:.6}.hw{fill:#7b8a96;stroke:#0f2a3d;stroke-width:.5}.led{fill:none;stroke:#f6c945;stroke-width:5;opacity:.55}.canto{fill:none;stroke:#6d7a7e;stroke-width:1}.canto.cpb{stroke:#2f8fb5;stroke-width:1.8}.cenefa{fill:#fff;opacity:.6;stroke:#9aa7ab;stroke-width:.4}.bast{fill:none!important;stroke:#0f2a3d;stroke-width:.7;stroke-dasharray:3 2}.rlin{stroke:#0f2a3d;stroke-width:.5;fill:none;opacity:.45}.rlin.lv{stroke-width:.8;opacity:.6}.hwk{fill:#0f2a3d}.hwl{stroke:#0f2a3d;stroke-width:1;fill:none}
 .dim{font:500 9px "Segoe UI",Arial,sans-serif;fill:#5b6a76}.dimline{stroke:#5b6a76;stroke-width:.6}.jq{fill:#2f8fb5}.lado-zoclo .mem{fill:#d3dae0}`;
 const CSS_COT=`.thead,.partida{display:grid;grid-template-columns:24pt 1fr 34pt 74pt 80pt 1.55in;gap:0 8pt}
 .thead{margin-top:12pt;border-bottom:1.5pt solid #0f2a3d;padding:0 0 3pt;font-size:7.6pt;letter-spacing:.08em;text-transform:uppercase;color:#5b6a76}

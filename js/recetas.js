@@ -55,7 +55,7 @@ function pintar(){
 }
 function detalle(p){
   const S = p.tipo==="scavi";
-  const fuente = S ? `Receta SCAVi · ${esc(p.src.linea)}` : `Manual ${p.fuente==="classic"?"Eurovent Classic":"Eurovent Premium"} · pág. PDF ${esc(p.pdf)}`;
+  const fuente = S ? `Receta SCAVi · ${esc(p.src.linea)}` : p.fuente==="propia" ? "Receta con las reglas del taller" : `Manual ${p.fuente==="classic"?"Eurovent Classic":"Eurovent Premium"} · pág. PDF ${esc(p.pdf)}`;
   const conf = p.configs.find(c=>c.c===st.cfg);
   return `<div class="rec-head"><div><h2>${esc(p.nombre)}</h2><p class="note">${fuente} · ${esc(C.ESTADO[conf.estado]||"")}</p></div>
       <button class="btn" type="button" data-r="cotizar">Abrir en Cotizar</button></div>
@@ -127,8 +127,22 @@ function defPuertaOpc(p){
       <li><b>Jaladera:</b> ${M.opciones.jaladera.map(hn).map(esc).join(", ")}</li></ul></section>`;
 }
 /* ---------- Definición Cuprum (por producto; las cantidades por hoja se escalan solas) ---------- */
+function defEspejo(p){
+  const M = p.modelo, nom = id => { const h = C.HERR.get(String(id)); return h ? h.d : "#"+id; };
+  return `<section class="rec-sec"><div class="rec-sh"><h3>Receta</h3></div><ul class="hist">
+    <li><b>Espejo</b> a la medida L × H (vidrio que se elija; solo espejos).</li>
+    <li><b>Bastidor</b> ${esc(M.tubo.clave)} ${esc(M.tubo.desc)} · ${esc(M.tubo.acabado)} siempre · a ${M.margen/10} cm de cada orilla: 2 × (L − ${2*M.margen/10} cm) y 2 × (H − ${2*M.margen/10} cm − 2 × 1"). ${chipPerfil(M.tubo.clave)}</li>
+    <li><b>Travesaño</b> al centro cuando un lado pasa de ${(M.travesano.umbral/1000).toFixed(2)} m (se puede forzar o quitar).</li>
+    <li><b>${esc(nom(M.pegamento.id))}</b> bajo todo el bastidor · rinde ${M.pegamento.rinde} m por cartucho.</li>
+    <li><b>Canto</b> por metro de perímetro: ${esc(nom(M.canto.filos))} (por defecto) o ${esc(nom(M.canto.cpb))}.</li>
+    <li><b>Fijación</b> por ranura: ${esc(nom(M.fijacion.taquete))} + ${esc(nom(M.fijacion.pija))} (4 ranuras por defecto).</li>
+    <li><b>Opción cenefa</b>: ${esc(nom(M.cenefa.id))} a ${M.cenefa.margen/10} cm de la orilla, ${M.cenefa.ancho/10} cm de ancho.</li>
+    <li><b>Opción luz LED</b>: ${esc(nom(M.led.tira))} en el perímetro del bastidor + ${esc(nom(M.led.eliminador))} + ${esc(nom(M.led.touch))} (opcional).</li>
+  </ul><p class="note">Esta receta se ajusta desde el chat.</p></section>`;
+}
 function defCuprum(p){
   if(p.tipo==="puertaOpc") return defPuertaOpc(p);
+  if(p.tipo==="espejoOpc") return defEspejo(p);
   const cor = p.tipo==="corrediza";
   return `<section class="rec-sec"><div class="rec-sh"><h3>Perfiles</h3>${btnAdd("cp","perfil")}</div>
     ${cor?`<p class="note">Fórmulas de la tabla XX del manual. Para ${esc(st.cfg)} las piezas de hoja, traslape y mosquitero se calculan según el número de hojas (traslape t = ${p.corrediza.t} mm ${editable()?`<button class="btn mini" type="button" data-ed="ct" data-i="0">Editar t</button>`:""}).</p>`:""}

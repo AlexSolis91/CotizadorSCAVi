@@ -15,7 +15,7 @@ Object.values(DB.lineas).flat().forEach(p=>{ if(p.configs) p.configs = p.configs
 const MQ = DB.mosquiteros || {hojasPorConfig:{}, kits:{}};
 const mosqHojas = code => (MQ.hojasPorConfig||{})[code] || 0;
 const MOSQ_TXT = {sin:"Sin mosquitero", corredizo:"Mosquitero corredizo", fijo:"Mosquitero fijo"};
-const LINEAS = ["Panorama","Eurovent Classic","Eurovent Premium","Canceles de Baño","Fachadas","Domos","Barandales","Canceles Templados"];
+const LINEAS = ["Panorama","Eurovent Classic","Eurovent Premium","Canceles de Baño","Fachadas","Domos","Barandales","Canceles Templados","Espejos"];
 const ESTADO = {oficial:"Tabla oficial Cuprum", solucion:"Solución típica Cuprum · cortes calculados", derivada:"Configuración derivada · por validar", scavi:"Receta SCAVi"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -88,7 +88,7 @@ function preciosCambiados(snap){
 /* ---------- Productos ---------- */
 const SCP = SC.recetas.map(r=>({id:r.id, nombre:r.nombre, tipo:"scavi", fuente:"scavi", src:r, configs:r.configs.map(c=>({c:c.tipo, estado:"scavi"}))}));
 const REEMPLAZADOS = new Set(["cl-f35","cl-f70","cl-f140"]); // ahora vienen de SCAVi (módulos, Duovent, zoclos)
-const prods = l => l.startsWith("Eurovent") ? SCP.filter(p=>p.src.linea===l).concat((DB.lineas[l]||[]).filter(p=>!REEMPLAZADOS.has(p.id) && !p.oculto)) : SCP.filter(p=>p.src.linea===l);
+const prods = l => SCP.filter(p=>p.src.linea===l).concat((DB.lineas[l]||[]).filter(p=>!REEMPLAZADOS.has(p.id) && !p.oculto));
 const prodById = id => Object.values(DB.lineas).flat().concat(SCP).find(p=>p.id===id);
 const st = {linea:"Panorama", prod:null, cfg:null, sel:null, selRow:null, subs:{}, conds:{}, lados:{}, extras:[], opc:{}};
 
@@ -124,7 +124,7 @@ function condsSCAVi(c){
 }
 const esPuerta = p => /puerta/i.test(p.tipo==="scavi" ? p.src.nombre : p.nombre);
 function mosqTipos(p, cfg){
-  if(p.tipo==="puertaOpc") return [];
+  if(p.tipo==="puertaOpc" || p.tipo==="espejoOpc") return [];
   const d = dib(p, cfg), corr = p.tipo==="scavi" ? d.tipo==="corrediza" : p.tipo==="corrediza";
   let t = [];
   if(p.tipo==="scavi"){
@@ -518,6 +518,88 @@ function opcPuerta(p, opc){ const M = p.modelo, o = {...OPC_DEF, ...(opc||{})};
   const jh = o.jal && HERR.get(String(o.jalId)); o.jalH = !!(jh && /TIPO\s*H\b/i.test(jh.d||""));
   if(o.jalH){ const lujo = M.cercos.reduce((b,c,i)=> c.cara > M.cercos[b].cara ? i : b, 0); o.cerco = lujo; o.cercoFijo = true; }
   return o; }
+/* ---------- Espejo con bastidor (p.tipo "espejoOpc", línea Espejos) ----------
+   Reglas del taller: espejo a la medida L × H; bastidor de tubo cuadrado 1" Natural Mate por detrás, a 5 cm de cada orilla
+   (2 horizontales de L − 10 cm y 2 verticales entre ellos); travesaño al centro en espejos grandes; pegamento Gunther bajo
+   todo el bastidor (rinde 4 m por cartucho); ranuras con taquete y pija. Opciones: canto (filos muertos / CPB 6 mm) por
+   metro de perímetro, cenefa esmerilada a 5 cm de la orilla, luz LED (tira en el perímetro del bastidor + eliminador +
+   apagador touch opcional). */
+const ESP_DEF = {canto:"filos", cenefa:false, led:false, touch:true, trav:"auto", ranuras:4};
+function opcEspejo(p, opc){ const o = {...ESP_DEF, ...(opc||{})};
+  o.canto = o.canto==="cpb" ? "cpb" : "filos"; o.trav = ["auto","0","1","2"].includes(String(o.trav)) ? String(o.trav) : "auto";
+  o.ranuras = Math.max(2, Math.min(12, parseInt(o.ranuras)||ESP_DEF.ranuras)); return o; }
+function recetaEspejo(p, cfg, L, H, opc){
+  const M = p.modelo, o = opcEspejo(p, opc), r3 = v => Math.round(v)/1000, mg = M.margen, t = M.tubo.cara;
+  const out = {perfiles:[], herrajes:[], notas:[], estado:(p.configs[0]||{}).estado||"scavi", opc:o, espejo:{o, mg, t}};
+  const Lb = L - 2*mg, Hb = H - 2*mg;                       // medidas exteriores del bastidor
+  const tubo = {clave:M.tubo.clave, desc:M.tubo.desc};
+  const row = (key, n, len, f) => out.perfiles.push({key:p.id+":"+key, clave:tubo.clave, desc:tubo.desc+(key==="bh"?" (horizontal)":key==="bv"?" (vertical)":" (travesaño)"),
+    cortes:[{n, len:r3(len)}], formula:f, m:key==="tr"?"inter":"bast", calc:true, alt:[], base:tubo, acabadoFijo:M.tubo.acabado});
+  row("bh", 2, Lb, `L − ${2*mg/10} cm`);
+  row("bv", 2, Hb - 2*t, `H − ${2*mg/10} cm − 2 × 1"`);
+  // Travesaño: automático cuando un lado pasa de 1.20 m; va al centro, paralelo al lado corto
+  const nT = o.trav==="auto" ? (Math.max(L,H) > M.travesano.umbral ? 1 : 0) : +o.trav, vert = L >= H;
+  const lT = vert ? Hb - 2*t : Lb - 2*t;
+  if(nT) row("tr", nT, lT, `${vert?"vertical":"horizontal"} al centro · ${vert?"H":"L"} − ${2*mg/10} cm − 2 × 1"`);
+  out.espejo.trav = {n:nT, vert};
+  const hCat = (id, qty, nota) => { const h = HERR.get(String(id));
+    if(!h){ out.herrajes.push({clave:"", desc:(nota||"Herraje")+" (no encontrado en el catálogo)", cantTxt:"—", puTxt:"—", imp:0, tags:["sin precio"]}); return; }
+    const ml = qty.ml||0, pz = qty.pz||0, t2 = [], cant = [], pu = []; let imp = 0;
+    if(ml>0){ imp += (h.ml||0)*ml; cant.push(ml.toFixed(2)+" m"); pu.push(mxn(h.ml)+"/m"); }
+    if(pz>0){ imp += (h.pu||0)*pz; cant.push(pz+" pza"); pu.push(mxn(h.pu)+"/pza"); }
+    if(!(+h.pu||+h.ml)) t2.push("sin precio");
+    out.herrajes.push({hid:String(h.id), qty:ml>0?{ml}:{pz}, clave:h.clave||"", desc:h.d+(nota?" · "+nota:""), cantTxt:(qty.txt||"")+cant.join(" + ")||"—", puTxt:pu.join(" + ")||"—", imp, tags:t2}); };
+  // Pegamento bajo todo el bastidor (perímetro + travesaño), por cartucho
+  const mBast = (2*Lb + 2*Hb + nT*lT)/1000, cart = Math.ceil(mBast/M.pegamento.rinde - 1e-9);
+  hCat(M.pegamento.id, {pz:cart, txt:`${mBast.toFixed(2)} m → `}, `rinde ${M.pegamento.rinde} m por cartucho`);
+  // Canto del espejo: todo el perímetro
+  const per = 2*(L+H)/1000;
+  hCat(o.canto==="cpb" ? M.canto.cpb : M.canto.filos, {ml:per}, "todo el perímetro del espejo");
+  // Fijación: por ranura un taquete y una pija
+  hCat(M.fijacion.taquete, {pz:o.ranuras}, `1 por ranura (${o.ranuras} ranuras)`);
+  hCat(M.fijacion.pija, {pz:o.ranuras}, "1 por ranura");
+  if(o.cenefa){ const mc = M.cenefa.margen; hCat(M.cenefa.id, {ml:2*((L-2*mc)+(H-2*mc))/1000}, `a ${mc/10} cm de la orilla`); }
+  if(o.led){ hCat(M.led.tira, {ml:2*(Lb+Hb)/1000}, "perímetro del bastidor"); hCat(M.led.eliminador, {pz:1}); if(o.touch) hCat(M.led.touch, {pz:1}); }
+  // Espejo a la medida completa
+  const w = L/1000, h = H/1000;
+  out.vidrio = {pzs:1, w, h, piezas:[{n:1, w:Math.round(w*1000)/1000, h:Math.round(h*1000)/1000}], fL:"L", fH:"H", calcVidrio:true, validado:true};
+  out.notas.push(`Espejo ${L} × ${H} mm · bastidor ${Lb} × ${Hb} mm${nT?` + ${nT} travesaño(s)`:""} · ${o.canto==="cpb"?"canto pulido brillante 6 mm":"filos muertos"}${o.cenefa?" · cenefa esmerilada":""}${o.led?" · luz LED":""}.`);
+  return out;
+}
+function opcionesEspejoHTML(p){
+  const o = opcEspejo(p, st.opc), sel = (k, ops, val) => `<select data-opc="${k}">${ops.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(val)?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
+  return `<div class="opc-puerta">
+    <span class="mosq-t">Opciones del espejo</span>
+    <label class="field full">Canto${sel("canto", [["filos","Filos muertos"],["cpb","Canto pulido brillante (CPB) 6 mm"]], o.canto)}</label>
+    <label class="check full"><input type="checkbox" data-opc="cenefa"${o.cenefa?" checked":""}> Cenefa esmerilada</label>
+    <label class="check full"><input type="checkbox" data-opc="led"${o.led?" checked":""}> Luz LED (tira + eliminador de corriente)</label>
+    ${o.led?`<label class="check full"><input type="checkbox" data-opc="touch"${o.touch?" checked":""}> Apagador touch</label>`:""}
+    <label class="field">Travesaño${sel("trav", [["auto","Automático (lado > 1.20 m)"],["0","Sin travesaño"],["1","1 al centro"],["2","2"]], o.trav)}</label>
+    <label class="field">Ranuras${sel("ranuras", [2,3,4,5,6,8,10,12].map(n=>[n,n]), o.ranuras)}</label>
+    <p class="note full">Bastidor de tubo 1" Natural Mate a 5 cm de la orilla, con pegamento Gunther; cada ranura lleva un taquete y una pija.</p>
+  </div>`;
+}
+// Elevación del espejo: bastidor y travesaño por detrás (punteados), cenefa esmerilada y resplandor del LED
+function espejoSVG(R, VW, VH, SEL, OPC){
+  const padL=14,padR=34,padT=8,padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
+  let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
+  const x0=padL+(aw-fw)/2, y0=padT+(ah-fh)/2, sc=fw/R.L, E=R.espejo, o=E.o, f=v=>+v.toFixed(1);
+  const on = m => SEL===m ? " on" : "";
+  let s=`<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Elevación espejo">`;
+  if(o.led) s+=`<rect class="led" x="${f(x0-4)}" y="${f(y0-4)}" width="${f(fw+8)}" height="${f(fh+8)}" rx="6"/>`;
+  s+=`<rect class="glass" x="${f(x0)}" y="${f(y0)}" width="${f(fw)}" height="${f(fh)}"/>`;
+  s+=`<rect class="canto${o.canto==="cpb"?" cpb":""}" x="${f(x0)}" y="${f(y0)}" width="${f(fw)}" height="${f(fh)}"/>`;
+  if(o.cenefa){ const m=50*sc, a=Math.max(1.5,30*sc); s+=`<path class="cenefa" fill-rule="evenodd" d="M${f(x0+m)} ${f(y0+m)}h${f(fw-2*m)}v${f(fh-2*m)}h${f(-(fw-2*m))}z M${f(x0+m+a)} ${f(y0+m+a)}v${f(fh-2*m-2*a)}h${f(fw-2*m-2*a)}v${f(-(fh-2*m-2*a))}z"/>`; }
+  const mg=E.mg*sc, t=Math.max(1.5,E.t*sc), bx=x0+mg, by=y0+mg, bw=fw-2*mg, bh=fh-2*mg;
+  s+=`<rect class="bast mem${on("bast")}" data-m="bast" x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${f(t)}"/><rect class="bast mem${on("bast")}" data-m="bast" x="${f(bx)}" y="${f(by+bh-t)}" width="${f(bw)}" height="${f(t)}"/>`;
+  s+=`<rect class="bast mem${on("bast")}" data-m="bast" x="${f(bx)}" y="${f(by+t)}" width="${f(t)}" height="${f(bh-2*t)}"/><rect class="bast mem${on("bast")}" data-m="bast" x="${f(bx+bw-t)}" y="${f(by+t)}" width="${f(t)}" height="${f(bh-2*t)}"/>`;
+  for(let i=1;i<=E.trav.n;i++){ const k=i/(E.trav.n+1);
+    s+= E.trav.vert ? `<rect class="bast mem${on("inter")}" data-m="inter" x="${f(bx+bw*k-t/2)}" y="${f(by+t)}" width="${f(t)}" height="${f(bh-2*t)}"/>`
+                    : `<rect class="bast mem${on("inter")}" data-m="inter" x="${f(bx+t)}" y="${f(by+bh*k-t/2)}" width="${f(bw-2*t)}" height="${f(t)}"/>`; }
+  const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
+  const xd=x0+fw+12; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`;
+  return vidriar(s+"</svg>", R.vidrio&&R.vidrio.d, false, OPC&&OPC.etiquetas ? etiquetasVidrio(R, s) : null);
+}
 function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const M = p.modelo, o = opcPuerta(p, opc), hojas = cfg==="AA" ? 2 : 1, r3 = v => Math.round(v)/1000;
   const out = {perfiles:[], herrajes:[], notas:[], estado:(p.configs.find(c=>c.c===cfg)||p.configs[0]).estado, opc:o};
@@ -638,7 +720,7 @@ function buildPartida0(pd){
   const cfg0 = ESPEJO[pd.cfg] || pd.cfg, cfg = p.configs.some(c=>c.c===cfg0) ? cfg0 : p.configs[0].c;
   const tm = tipoMosq(conds, mosqTipos(p, cfg));
   const act = activas(condsMosq(conds, tm));
-  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo);
+  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo);
   r.mosq = tm;
   // Extras (como SCAVi): se recalculan con las medidas actuales
   (pd.extras||[]).forEach((ex,i)=>{
@@ -659,7 +741,7 @@ function buildPartida0(pd){
   r.perfiles.forEach(x=>{
     x.claveOrig = x.clave;
     const s=subs[x.key]; if(s){ x.clave=s.clave; x.desc=s.desc||x.desc; }
-    const cat = perfilCat(x.clave, acab);
+    const cat = perfilCat(x.clave, x.acabadoFijo || acab);
     if(cat && (p.tipo==="scavi" || x.extra!=null)) x.desc = cat.nombre;
     x.cat = cat;
     x.ml = x.cortes.reduce((a,c)=>a+c.n*c.len,0);
@@ -803,6 +885,7 @@ function opcionesPuertaHTML(p){
 }
 function renderConds(p){
   if(p && p.tipo==="puertaOpc"){ $("opt-conds").innerHTML = opcionesPuertaHTML(p); $("opt-conds").hidden = false; return; }
+  if(p && p.tipo==="espejoOpc"){ $("opt-conds").innerHTML = opcionesEspejoHTML(p); $("opt-conds").hidden = false; return; }
   const cs = p ? condsDeConfig(p, st.cfg) : [], mt = p ? mosqTipos(p, st.cfg) : [], sel = tipoMosq(st.conds, mt);
   const mq = mt.length ? `<div class="mosq-grp" role="radiogroup" aria-label="Mosquitero"><span class="mosq-t">Mosquitero</span>${["sin",...mt].map(t=>`<label class="check"><input type="radio" name="mosq" data-mosq="${t}"${sel===t?" checked":""}> ${MOSQ_TXT[t]}</label>`).join("")}</div>` : "";
   $("opt-conds").innerHTML = mq + cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
@@ -962,6 +1045,7 @@ function rellenoSVG(RL, mem, x, y, w, h, sc){
   return s + `<path class="rlin lv" d="${d}"/>`;
 }
 function elevSVG(R, VW, VH, SEL, OPC){
+  if(R.espejo) return espejoSVG(R, VW, VH, SEL, OPC);
   const padL=14,padR=34,padT=8,padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
   let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
   const x0=padL+(aw-fw)/2, y0=padT+(ah-fh)/2, sc=fw/R.L;
@@ -1046,10 +1130,12 @@ function render(){
   const p=prodById(st.prod), ok = p && prods(st.linea).includes(p);
   renderCfgs(ok?p:null); renderConds(ok?p:null);
   R = ok ? build() : null;
-  $("in-vid").disabled = !!(R && R.vidrio && R.vidrio.sinVidrio);   // puerta con duela/louver en toda la hoja: no lleva vidrio
+  $("in-vid").disabled = !!(R && R.vidrio && R.vidrio.sinVidrio);
+  const soloEsp = !!(ok && p.tipo==="espejoOpc");
+  if(soloEsp !== !!$("in-vid").dataset.esp){ opcionesVidrio(soloEsp); if(R) R = build(); }   // puerta con duela/louver en toda la hoja: no lleva vidrio
   if(R){
     const conf=p.configs.find(c=>c.c===st.cfg);
-    const fuente = p.fuente==="scavi" ? `precios del catálogo SCAVi (exportado ${SC.exportado})` : `${p.fuente==="classic"?"Manual Eurovent Classic":"Manual Eurovent Premium"}, pág. PDF ${p.pdf} · precios SCAVi donde existe la clave`;
+    const fuente = p.fuente==="scavi" ? `precios del catálogo SCAVi (exportado ${SC.exportado})` : p.fuente==="propia" ? "receta con las reglas del taller · precios del catálogo" : `${p.fuente==="classic"?"Manual Eurovent Classic":"Manual Eurovent Premium"}, pág. PDF ${p.pdf} · precios SCAVi donde existe la clave`;
     $("ai-text").innerHTML = `<b>${esc(p.nombre)} · ${esc(st.cfg)}</b> · ${esc(ESTADO[conf.estado])} · ${esc(fuente)}${R.notas.length?" · "+esc(R.notas[0]):""}`;
     $("ai-strip").className = "ai-strip st-"+conf.estado;
     $("crumbs").textContent = `${p.nombre} · ${st.cfg}`;
@@ -1061,7 +1147,7 @@ function render(){
 }
 function medidasTipicas(id){
   const p=prodById(id); if(!p) return; const nm=(p.nombre+" "+(p.src?p.src.linea:"")).toLowerCase(); const d=dib(p,p.configs[0].c);
-  const m = /fachada/.test(nm)?[3.00,3.00] : /domo/.test(nm)?[2.00,1.50] : /espejo|sifon/.test(nm)?[1.00,1.00]
+  const m = /fachada/.test(nm)?[3.00,3.00] : /domo/.test(nm)?[2.00,1.50] : p.tipo==="espejoOpc"?[0.80,1.20] : /espejo|sifon/.test(nm)?[1.00,1.00]
           : d.tipo==="puerta"||p.tipo==="puerta"||p.tipo==="puertaOpc" ? [0.90,2.10] : d.tipo==="corrediza" ? (nm.includes("puerta")?[1.80,2.10]:/baño|bano/.test(nm)?[1.40,1.90]:[1.80,1.20])
           : p.tipo==="batiente" && p.configs[0].c==="AA" ? [1.20,1.00] : (p.tipo==="batiente"||p.tipo==="proyectable") ? [0.80,0.60] : [1.20,1.20];
   $("in-w").value=m[0].toFixed(2); $("in-h").value=m[1].toFixed(2);
@@ -1089,7 +1175,7 @@ document.addEventListener("change", e=>{
   if(e.target.dataset.lado){ st.lados[e.target.dataset.lado]=e.target.value; render(); return; }
   if(e.target.dataset.mosq){ st.conds = condsMosq(st.conds, e.target.dataset.mosq); render(); return; }
   if(e.target.dataset.cond){ st.conds[e.target.dataset.cond]=e.target.checked; render(); return; }
-  if(e.target.dataset.opc){ const k=e.target.dataset.opc; st.opc[k] = e.target.type==="checkbox" ? e.target.checked : (/^(n[HV]|relCaras|relAlt)$/.test(k) ? +e.target.value : e.target.value);
+  if(e.target.dataset.opc){ const k=e.target.dataset.opc; st.opc[k] = e.target.type==="checkbox" ? e.target.checked : (/^(n[HV]|relCaras|relAlt|ranuras)$/.test(k) ? +e.target.value : e.target.value);
     if(k==="rel" || k==="relAlt") st.opc.nH = st.opc.rel==="vidrio" ? OPC_DEF.nH : 0;   // el relleno parcial ya trae su intermedio; los del vidrio se eligen aparte
     render(); return; }
   if(e.target.closest(".side")) render();
@@ -1101,8 +1187,12 @@ document.addEventListener("click", e=>{ const d=e.target.closest("[data-del-extr
 $("in-acab").innerHTML = ACABADOS.map(a=>`<option${a==="Negro"?" selected":""}>${a}</option>`).join("");
 /* Artículos exclusivos de un taller: solo se ofrecen al cotizar en ese taller (el admin ve todos) */
 const visible = x => !x.taller || !window.PERFIL || window.PERFIL.admin || x.taller===window.PERFIL.taller;
-function opcionesVidrio(){ const sel=$("in-vid").value;
-  $("in-vid").innerHTML = VIDRIOS.filter(v=>(!v.inactivo && visible(v)) || String(v.id)===sel).map(v=>`<option value="${v.id}"${(sel?String(v.id)===sel:v.d==="Cristal Claro 6 mm")?" selected":""}>${esc(v.d)}</option>`).join(""); }
+function opcionesVidrio(soloEsp){ if(soloEsp===undefined) soloEsp = !!$("in-vid").dataset.esp;
+  const esEsp = v => /espejo/i.test(v.d), lista = VIDRIOS.filter(v=>!v.inactivo && visible(v) && (!soloEsp || esEsp(v)));
+  let sel = $("in-vid").value; if(!soloEsp && $("in-vid").dataset.esp) sel = "";   // al salir de Espejos regresa al cristal claro
+  if(!lista.some(v=>String(v.id)===sel)) sel = (lista.find(v=>v.d===(soloEsp?"Espejo Claro 6 mm":"Cristal Claro 6 mm"))||lista[0]||{}).id;
+  if(soloEsp) $("in-vid").dataset.esp = "1"; else delete $("in-vid").dataset.esp;
+  $("in-vid").innerHTML = lista.concat(VIDRIOS.filter(v=>String(v.id)===String(sel) && !lista.includes(v))).map(v=>`<option value="${v.id}"${String(v.id)===String(sel)?" selected":""}>${esc(v.d)}</option>`).join(""); }
 opcionesVidrio();
 let rt; const re=()=>{ clearTimeout(rt); rt=setTimeout(()=>R&&renderElev(R),60); };
 window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObserver(re).observe($("elev"));
