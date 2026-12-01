@@ -999,7 +999,8 @@ function elevSVG(R, VW, VH, SEL, OPC){
         if(gh>0){ s+=panes(ax,ay,aw,gh); s+=mem("inter",ax,ay+gh,aw,ip); }
         s+=rellenoSVG(RLL, mem, ax, ay+gh+ip, aw, rh, sc);
       } else s+=panes(ax,ay,aw,ah);
-      s+=mem("hh",x,iy,w,zt)+mem(has("hinf")?"hinf":"hh",x,iy+ih-zb,w,zb)+mem("hc",x,ay,cw,ah)+mem("hc",x+w-cw,ay,cw,ah);
+      // los cercos mandan: van de abajo hasta arriba y el zoclo / cabezal queda entre cerco y cerco
+      s+=mem("hh",ax,iy,aw,zt)+mem(has("hinf")?"hinf":"hh",ax,iy+ih-zb,aw,zb)+mem("hc",x,iy,cw,ih)+mem("hc",x+w-cw,iy,cw,ih);
       const L=code[i];
       if(L==="P") s+=`<path class="glyph" stroke-dasharray="5 4" d="M${x+hf} ${iy+hf}L${x+w/2} ${iy+ih-hf}L${x+w-hf} ${iy+hf}"/>`;
       else { // el vértice de la línea punteada señala el lado de las bisagras; en puerta doble cada hoja abisagra en su lado exterior
