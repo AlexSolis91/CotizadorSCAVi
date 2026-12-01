@@ -517,9 +517,11 @@ function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const row = (key, x, n, len, f, m, extra) => out.perfiles.push({key:p.id+":"+key, clave:x.clave, desc:x.desc, cortes:[{n:n*hojas, len:r3(len)}], formula:f, m, calc:true, alt:[], base:x, ...(extra||{})});
   // Marco batiente: se quita con bisagra de piso (la puerta abre hacia adentro y hacia afuera, sin tope)
   if(!piso){ row("marco-sup", M.marco, 1/hojas, L - M.marco.dSup, `L − ${M.marco.dSup}`, "sup"); row("marco-lat", M.marco, 2/hojas, H, "H", "lat"); }
-  row("cerco", cerco, 2, Hh, `H − ${M.hoja.dH}`, "hc");
-  row("zinf", {...zInf, desc:zInf.desc+" (inferior)"}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hinf");
-  row("zsup", {...zSup, desc:zSup.desc+(o.zSup==="cab"?"":" (superior)")}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hh");
+  const opsZ = M.zoclos.map((z,i)=>({clave:z.clave, desc:z.desc, val:String(i)}));
+  row("cerco", cerco, 2, Hh, `H − ${M.hoja.dH}`, "hc", {opcKey:"cerco", opcOps:M.cercos.map((c,i)=>({clave:c.clave, desc:c.desc, val:String(i)})), opcVal:String(o.cerco)});
+  row("zinf", {...zInf, desc:zInf.desc+" (inferior)"}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hinf", {opcKey:"zInf", opcOps:opsZ, opcVal:String(o.zInf)});
+  row("zsup", {...zSup, desc:zSup.desc+(o.zSup==="cab"?"":" (superior)")}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hh",
+      {opcKey:"zSup", opcOps:[{clave:M.cabezal.clave, desc:M.cabezal.desc, val:"cab"}].concat(opsZ), opcVal:String(o.zSup)});
   if(o.nV) row("int-v", {...M.intermedio, desc:M.intermedio.desc+" vertical"}, o.nV, Hv, `entre zoclo y ${o.zSup==="cab"?"cabezal":"zoclo superior"}`, "inter");
   if(o.nH){ // con verticales, el horizontal va en tramos entre cerco e intermedio (+ inserción en cada intermedio vertical)
     const ins = M.intermedio.insercion||0;
@@ -738,9 +740,7 @@ function opcionesPuertaHTML(p){
   const bis = [[M.opciones.bisagra.libro, nom(M.opciones.bisagra.libro)]].concat((M.opciones.bisagra.piso||[]).map(id=>[id, nom(id)]));
   return `<div class="opc-puerta">
     <span class="mosq-t">Opciones de la puerta</span>
-    <label class="field">Cerco${sel("cerco", M.cercos.map((c,i)=>[i, c.desc+" "+c.clave]), o.cerco)}</label>
-    <label class="field">Zoclo inferior${sel("zInf", M.zoclos.map((z,i)=>[i, z.desc+" "+z.clave]), o.zInf)}</label>
-    <label class="field">Superior${sel("zSup", [["cab", M.cabezal.desc+" "+M.cabezal.clave]].concat(M.zoclos.map((z,i)=>[i, z.desc+" "+z.clave])), o.zSup)}</label>
+    <p class="note full">Cerco, zoclo inferior y superior: toque el perfil en la elevación o en el detalle de la partida para cambiarlo.</p>
     <label class="field">Intermedios horizontales${sel("nH", [0,1,2,3,4].map(n=>[n,n]), o.nH)}</label>
     <label class="field">Intermedios verticales${sel("nV", [0,1,2,3,4].map(n=>[n,n]), o.nV)}</label>
     <label class="check"><input type="checkbox" data-opc="sello"${o.sello?" checked":""}> Sello de hermeticidad ${esc(M.sello.clave)}</label>
@@ -761,6 +761,7 @@ function renderConds(p){
 }
 const rowOn = (R,r) => st.sel && (R.fijo ? r.m===st.sel : R.p.tipo==="scavi" ? [...st.sel].some(ch=>r.m.includes(ch)) : r.m===st.sel);
 function alternativas(R, r){
+  if(r.opcOps) return r.opcOps;
   if(R.p.tipo!=="scavi") return [{clave:r.base.clave, desc:r.base.desc}, ...(r.base.alt||[])];
   const acab=$("in-acab").value, orig=perfilCat(r.claveOrig,acab), w=(orig?orig.nombre:r.desc).split(/[\s.]+/)[0].toUpperCase();
   const lista=[{clave:r.claveOrig, desc:orig?orig.nombre:r.desc}, ...r.alt];
@@ -778,7 +779,7 @@ function renderDetail(R){
     const acompTag = (r.acomp ? ` <span class="tg calc">va con ${esc(r.acomp)}</span>` : "") + (r.extra!=null ? ` <span class="tg ext">extra</span><button class="del-ex" type="button" data-del-extra="${r.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>` : "");
     const tags=[r.dv?'<span class="tg calc">duovent</span>':"", r.estimado?'<span class="tg est">estimado</span>':r.calc?'<span class="tg calc">calculado</span>':"",
       r.precioFuente==="ejemplo"?'<span class="tg est">precio ejemplo</span>':r.precioFuente==="pend"?'<span class="tg bad">precio por confirmar</span>':r.precioFuente==="sin"?'<span class="tg bad">sin precio en este acabado</span>':""].join(" ");
-    h+=`<tr class="row${on?" on":""}${abierto?" open":""}" data-r="${esc(r.m)}" data-k="${esc(r.key)}" title="Corte: ${esc(r.formula)}"><td class="cl">${esc(r.clave)}${window.IMG?window.IMG.marca(r.clave, r.desc):""}</td><td><span class="pname">${esc(r.desc)}</span>${lab}${acompTag} ${tags}${r.clave!==r.claveOrig?' <span class="changed">· cambiado</span>':""}${r.lado&&!r.acomp&&R.fijo.lados[r.lado]!==LADOS_STD[r.lado]?' <span class="changed">· cambiado</span>':""}<span class="pos">Corte ${esc(r.formula)}</span>${selLado}${abierto&&alts.length>1?`<div class="swap"><select data-swap="${esc(r.key)}" aria-label="Cambiar perfil">${alts.map((a,k)=>`<option value="${k}"${a.clave===r.clave?" selected":""}>${esc(a.clave)} · ${esc(a.desc)}</option>`).join("")}</select></div>`:""}</td>`+
+    h+=`<tr class="row${on?" on":""}${abierto?" open":""}" data-r="${esc(r.m)}" data-k="${esc(r.key)}" title="Corte: ${esc(r.formula)}"><td class="cl">${esc(r.clave)}${window.IMG?window.IMG.marca(r.clave, r.desc):""}</td><td><span class="pname">${esc(r.desc)}</span>${lab}${acompTag} ${tags}${r.clave!==r.claveOrig?' <span class="changed">· cambiado</span>':""}${r.lado&&!r.acomp&&R.fijo.lados[r.lado]!==LADOS_STD[r.lado]?' <span class="changed">· cambiado</span>':""}<span class="pos">Corte ${esc(r.formula)}</span>${selLado}${abierto&&alts.length>1?`<div class="swap"><select data-swap="${esc(r.key)}" aria-label="Cambiar perfil">${alts.map((a,k)=>`<option value="${k}"${(r.opcOps ? a.val===r.opcVal : a.clave===r.clave)?" selected":""}>${esc(a.clave)} · ${esc(a.desc)}</option>`).join("")}</select></div>`:""}</td>`+
        `<td class="r cort">${r.cortes.map(c=>`<span class="ct">${c.n} × ${m3(c.len)}</span>`).join(" + ")}<span class="u">m</span></td><td class="r">${r.ml.toFixed(2)}<span class="u">ml</span></td><td class="r">${mxn(r.pu)}<span class="u">/ml</span></td><td class="r">${mxn(r.imp)}</td></tr>`;
   });
   h+=`<tr class="grp"><td colspan="5">Herrajes y accesorios</td><td class="r">${mxn(R.sH)}</td></tr>`;
@@ -930,6 +931,7 @@ document.addEventListener("click", e=>{
 document.addEventListener("change", e=>{
   const k=e.target.dataset.swap;
   if(k){ const row=R.perfiles.find(x=>x.key===k); const a=alternativas(R,row)[+e.target.value];
+    if(row.opcKey){ st.opc[row.opcKey] = a.val==="cab" ? "cab" : +a.val; render(); return; }
     if(a.clave===row.claveOrig) delete st.subs[k]; else st.subs[k]=a; render(); return; }
   if(e.target.dataset.lado){ st.lados[e.target.dataset.lado]=e.target.value; render(); return; }
   if(e.target.dataset.mosq){ st.conds = condsMosq(st.conds, e.target.dataset.mosq); render(); return; }
