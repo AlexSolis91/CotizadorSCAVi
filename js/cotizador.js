@@ -514,6 +514,9 @@ function opcPuerta(p, opc){ const M = p.modelo, o = {...OPC_DEF, ...(opc||{})};
   o.rel = ["duela","louver"].includes(o.rel) ? o.rel : "vidrio"; o.relOri = o.relOri==="V" ? "V" : "H"; o.relCaras = +o.relCaras===2 ? 2 : 1;
   o.relAlt = [0.5,0.25].includes(+o.relAlt) ? +o.relAlt : 1;
   if(o.rel!=="vidrio" && o.relAlt===1){ o.nH = 0; o.nV = 0; }   // relleno en toda la hoja: no hay vidrio que dividir
+  // Jaladera tipo H (cualquier medida o marca): no cabe en el cerco normal, lleva forzosamente cerco de lujo (el de cara más ancha)
+  const jh = o.jal && HERR.get(String(o.jalId)); o.jalH = !!(jh && /TIPO\s*H\b/i.test(jh.d||""));
+  if(o.jalH){ const lujo = M.cercos.reduce((b,c,i)=> c.cara > M.cercos[b].cara ? i : b, 0); o.cerco = lujo; o.cercoFijo = true; }
   return o; }
 function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const M = p.modelo, o = opcPuerta(p, opc), hojas = cfg==="AA" ? 2 : 1, r3 = v => Math.round(v)/1000;
@@ -533,7 +536,8 @@ function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   // Marco batiente: se quita con bisagra de piso (la puerta abre hacia adentro y hacia afuera, sin tope)
   if(!piso){ row("marco-sup", M.marco, 1/hojas, L - M.marco.dSup, `L − ${M.marco.dSup}`, "sup"); row("marco-lat", M.marco, 2/hojas, H, "H", "lat"); }
   const opsZ = M.zoclos.map((z,i)=>({clave:z.clave, desc:z.desc, val:String(i)}));
-  row("cerco", cerco, 2, Hh, `H − ${M.hoja.dH}`, "hc", {opcKey:"cerco", opcOps:M.cercos.map((c,i)=>({clave:c.clave, desc:c.desc, val:String(i)})), opcVal:String(o.cerco)});
+  row("cerco", cerco, 2, Hh, `H − ${M.hoja.dH}`, "hc", {opcKey:"cerco", opcOps:M.cercos.map((c,i)=>({clave:c.clave, desc:c.desc, val:String(i)})).filter(a=>!o.cercoFijo || a.val===String(o.cerco)), opcVal:String(o.cerco)});
+  if(o.cercoFijo) out.notas.push("Jaladera tipo H: lleva cerco de lujo forzosamente (en el cerco normal no se puede colocar).");
   row("zinf", {...zInf, desc:zInf.desc+" (inferior)"}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hinf", {opcKey:"zInf", opcOps:opsZ, opcVal:String(o.zInf)});
   row("zsup", {...zSup, desc:zSup.desc+(o.zSup==="cab"?"":" (superior)")}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hh",
       {opcKey:"zSup", opcOps:[{clave:M.cabezal.clave, desc:M.cabezal.desc, val:"cab"}].concat(opsZ), opcVal:String(o.zSup)});
@@ -793,6 +797,7 @@ function opcionesPuertaHTML(p){
     <label class="check full"><input type="checkbox" data-opc="cierra"${o.cierra?" checked":""}> Cierrapuertas aéreo</label>
     ${o.cierra?`<label class="field full">${sel("cierraId", M.opciones.cierra.map(id=>[id, nom(id)]), o.cierraId)}</label>`:""}
     <label class="check full"><input type="checkbox" data-opc="jal"${o.jal?" checked":""}> Jaladera</label>
+    ${o.jalH?`<p class="note full">Jaladera tipo H: se coloca cerco de lujo ${esc(M.cercos[o.cerco].clave)} forzosamente.</p>`:""}
     ${o.jal?`<label class="field full">${sel("jalId", M.opciones.jaladera.map(id=>[id, nom(id)]), o.jalId)}</label>`:""}
   </div>`;
 }
