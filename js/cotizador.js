@@ -133,6 +133,7 @@ function mosqTipos(p, cfg){
     if(s.has("CON_MOSQUITERO_FIJO")) t.push("fijo");
     if(!t.length && s.has("CON_MOSQUITERO")) t.push(corr ? "corredizo" : "fijo");
   } else {
+    const cf = (p.configs||[]).find(c=>c.c===cfg); if(cf && cf.sinMosquitero) return [];  // p. ej. OXX en riel triple: no hay carril para mosquitero
     const k = (MQ.kits||{})[p.id] || {}, opc = p.perfiles.concat(p.herrajes||[]).some(r=>r.opcional==="mosquitero");
     if(!corr) return opc ? ["fijo"] : [];
     if(k.corredizo || opc) t.push("corredizo");
@@ -326,8 +327,9 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   const meet = (n>2 && n%2===0 && code===[...code].reverse().join("") && code[n/2-1]==="X" && code[n/2]==="X") ? 1 : 0;
   const juntas=n-1-meet, t=p.corrediza.t;
   const rowH = p.perfiles.find(r=>r.rol==="hojaH"), aOff = evalF(rowH.corte,0,0), esXX = n===2;
-  const W = (L + (n-2)*t)/n + aOff;
-  const fW = esXX ? rowH.corte : `(L+${n-2}·t)/${n}${aOff? (aOff>0?"+":"")+aOff : ""}`;
+  // hoja = (L − 2 jambas + (n−1) traslapes) ÷ n; de la tabla XX: 2 jambas = t − 2·aOff  →  (L + (n−2)·t + 2·aOff) ÷ n
+  const W = (L + (n-2)*t + 2*aOff)/n;
+  const fW = esXX ? rowH.corte : `(L+${n-2}·t${aOff? (aOff>0?"+":"")+2*aOff : ""})/${n}`;
   const nMosq = mosqHojas(code);
   p.perfiles.forEach((r,i)=>{
     if(!usar(r)) return;
@@ -346,9 +348,16 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   }
   const v=p.vidrio, gOff=evalF(v.L,0,0);
   out.vidrio={pzs:n, w:(W-aOff+gOff)/1000, h:evalF(v.H,L,H)/1000, fL:esXX?v.L:"hoja + ("+(gOff-aOff)+")", fH:v.H};
-  const fac = {hoja:n/2, movil:nX/2, junta:juntas, fija:1};
-  p.herrajes.filter(usar).forEach(h=>out.herrajes.push(herrajeCuprum(h,L,H,fac[h.base||"fija"]??1, h.base==="hoja"?n/2:1, !esXX && h.base && h.base!=="fija")));
-  if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t) ÷ ${n}${aOff?(aOff>0?" + ":" − ")+Math.abs(aOff)+" mm":""}, con t = ${t} mm (por validar).`);
+  // Cambios de perfil propios de la configuración (p. ej. OXX: riel doble → riel triple)
+  (conf.cambios||[]).forEach(c=>out.perfiles.forEach(r=>{ if(String(r.clave)===String(c.de)){ r.clave=c.a; r.desc=(c.desc||r.desc)+" · "+(r.desc||""); r.calc=true; } }));
+  // Cierres (usuario): uno por cada pared donde cierra una hoja corrediza; si no cierra en pared, uno al centro
+  const cierres = ((code[0]==="X")+(code[n-1]==="X")) || meet || 1;
+  const fac = {hoja:n/2, movil:nX/2, junta:juntas, fija:1, cierre:cierres};
+  const reem = conf.herrajes || {};  // cantidades propias de la configuración (p. ej. felpa de SCAVi)
+  p.herrajes.filter(usar).forEach(h0=>{ const h = reem[h0.clave] ? {...h0, ...reem[h0.clave]} : h0;
+    out.herrajes.push(herrajeCuprum(h,L,H,fac[h.base||"fija"]??1, h.base==="hoja"?n/2:1, !esXX && h.base && !["fija","cierre"].includes(h.base))); });
+  if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t${aOff?(aOff>0?" + ":" − ")+Math.abs(2*aOff):""}) ÷ ${n}, con t = ${t} mm (por validar).`);
+  if(conf.nota) out.notas.push(conf.nota);
   return out;
 }
 function herrajeCuprum(h, L, H, f, fH, calc){
