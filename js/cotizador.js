@@ -249,12 +249,15 @@ function lineal(expr){ const c = evalF(expr,0,0); return {c, a:evalF(expr,1,0)-c
 /* Variante Duovent de una receta Cuprum (datos de las recetas SCAVi):
    perfiles de doble vidrio, herrajes DV y separador por perímetro de cada vidrio */
 /* Consumibles generales de toda receta Cuprum (regla del usuario, igual que en SCAVi):
-   recetas_cuprum.consumibles = [{id (herraje del catálogo), desc, mV (×alto), mH (×ancho)}] → metros lineales */
-function recetaCuprum(p, code, L, H, tm, lados, tv){
-  return consumibles(recetaCuprum0(p, code, L, H, tm, lados, tv), L, H);
+   recetas_cuprum.consumibles = [{id (herraje del catálogo), desc, mV (×alto), mH (×ancho)}] → metros lineales
+   porAcabado: {Negro:id, Blanco:id, Hueso:id} elige el herraje según el acabado del aluminio; si el acabado no está, usa id */
+function recetaCuprum(p, code, L, H, tm, lados, tv, acab){
+  return consumibles(recetaCuprum0(p, code, L, H, tm, lados, tv), L, H, acab);
 }
-function consumibles(out, L, H){
-  (DB.consumibles||[]).forEach(c=>{
+function consumibles(out, L, H, acab){
+  (DB.consumibles||[]).forEach(c0=>{
+    const pa = c0.porAcabado && Object.entries(c0.porAcabado).find(([a])=>norm(a)===norm(acab||""));
+    const c = pa ? {...c0, id:pa[1], desc:`${c0.desc} ${pa[0].toLowerCase()}`} : c0.porAcabado ? {...c0, desc:`Silicón transparente (interior · no hay sellador ${String(acab||"").toLowerCase()})`} : c0;
     const sh = HERR.get(String(c.id)), ml = ((c.mV||0)*H + (c.mH||0)*L)/1000;
     if(!(ml>0)) return;
     const pu = sh ? (+sh.ml||0) : 0, u = sh && sh.compra ? (sh.compra.u||"pza") : "", nC = sh && sh.compra && sh.compra.rinde>0 ? ml/sh.compra.rinde : 0,
@@ -738,7 +741,7 @@ function buildPartida0(pd){
   const cfg0 = ESPEJO[pd.cfg] || pd.cfg, cfg = p.configs.some(c=>c.c===cfg0) ? cfg0 : p.configs[0].c;
   const tm = tipoMosq(conds, mosqTipos(p, cfg));
   const act = activas(condsMosq(conds, tm));
-  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo);
+  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H, acab) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo, acab);
   r.mosq = tm;
   perfilHPolicarbonato(r, vid);
   // Extras (como SCAVi): se recalculan con las medidas actuales
