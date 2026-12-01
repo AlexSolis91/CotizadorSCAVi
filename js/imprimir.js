@@ -368,13 +368,15 @@ function calcLaminas(rows, espejoFab, conFracciones){
   return [...grupos.values()].map(g=>{
     const W = MM(g.vid.ancho), H = MM(g.vid.alto), m2p = +g.vid.m2||0, usadoM2 = g.piezas.reduce((a,p)=>a+p.n*p.w*p.h,0)/1e6;
     if(!(W>0 && H>0) || (W===1000 && H===1000)) return {...g, sinMedida:true, usadoM2, m2p, sobM2:0, costo:0};
-    const r = optimizar(g.piezas, W, H, conFracciones);
+    const rollo = /\brollo\b/i.test(g.vid.d||""); // los rollos (policarbonato celular) no se venden en medias ni cuartos
+    const r = optimizar(g.piezas, W, H, conFracciones && !rollo);
     const compraM2 = r.laminas.reduce((a,l)=>a+l.area,0)/1e6, enLam = r.laminas.reduce((a,l)=>a+l.usado,0)/1e6;
     const cuenta = {completa:0, media:0, cuarto:0}; r.laminas.forEach(l=>cuenta[l.tipo]++);
-    return {...g, W, H, m2p, usadoM2, compraM2, sobM2:compraM2-enLam, costo:(compraM2-enLam)*m2p, ...r, cuenta};
+    return {...g, W, H, m2p, usadoM2, compraM2, sobM2:compraM2-enLam, costo:(compraM2-enLam)*m2p, ...r, cuenta, rollo};
   });
 }
 const txtLaminas = (g) => { const c=g.cuenta, mW=(g.W/1000).toFixed(2), mH=(g.H/1000).toFixed(2), h=(n,t)=>n?`${n} ${t}`:"";
+  if(g.rollo) return h(c.completa, `rollo${c.completa>1?"s":""} de ${mW} × ${mH}`) || "—";
   return [h(c.completa, `de ${mW} × ${mH}`), h(c.media, "media"+(c.media>1?"s":"")), h(c.cuarto, "cuarto"+(c.cuarto>1?"s":""))].filter(Boolean).join(" + ") || "—"; };
 /* Sobrante de vidrio para las cotizaciones (mismo trato que el sobrante de perfil) */
 function sobranteVidrio(rows, P){ return calcLaminas(rows, !!(P&&P.espejoFab), true).filter(g=>!g.sinMedida && g.costo>0.005); }
