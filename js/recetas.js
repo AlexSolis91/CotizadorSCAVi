@@ -139,7 +139,8 @@ function defCuprum(p){
     <div class="cat-tabla"><table><thead><tr><th>Clave</th><th>Descripción</th><th>Cantidad</th>${cor?"<th>Se multiplica</th>":""}<th>Se cotiza con</th><th>Precio</th><th></th></tr></thead><tbody>
     ${p.herrajes.map((h,i)=>{ const q=herrajeCuprum(h.clave); return `<tr><td class="cl">${esc(h.clave)}${window.IMG?window.IMG.marca(h.clave, h.desc):""}</td><td>${esc(h.desc)}${h.estimado?' <span class="tg est">estimado</span>':""}${h.opcional?` <span class="tg ext">solo con ${esc(h.opcional)}</span>`:""}</td><td class="mono">${esc(h.cant)} ${esc(h.u)}</td>${cor?`<td>${esc(BASE[h.base||"fija"])}</td>`:""}<td>${q.h?esc(q.propio?"catálogo (misma clave)":q.h.d+(q.e&&q.e.factor===0?" (incluido)":"")):'<span class="note">—</span>'}${q.e&&q.e.conf==="media"?' <span class="tg est">equivalencia por validar</span>':""}</td><td>${q.e&&q.e.factor===0?'<span class="tg ext">incluido</span>':chipHerraje(q.h)}</td><td class="r">${btnEd("ch",i)}</td></tr>`; }).join("")}
     </tbody></table></div>
-    ${p.notaHerrajes?`<p class="note">${esc(p.notaHerrajes)}</p>`:""}</section>
+    ${p.notaHerrajes?`<p class="note">${esc(p.notaHerrajes)}</p>`:""}
+    ${((C.DB.mosquiteros||{}).kits||{})[p.id]?`<p class="note">Con mosquitero se agregan además los perfiles y herrajes del kit: vea la sección <a href="#rec-mosq">Mosquitero</a> al final de la receta.</p>`:""}</section>
   <section class="rec-sec"><div class="rec-sh"><h3>Vidrio</h3>${editable()?`<button class="btn mini" type="button" data-ed="cv" data-i="0">Editar</button>`:""}</div>
     <p class="note">${cor?"1 pieza por hoja":esc(p.vidrio.pzs)+" pieza(s)"} · ancho <span class="mono">${esc(p.vidrio.L)}</span> · alto <span class="mono">${esc(p.vidrio.H)}</span>${p.vidrio.esp?" · "+esc(p.vidrio.esp):""}${cor?" (fórmula de la tabla XX; en otras configuraciones se ajusta al ancho de hoja)":""}</p></section>
   ${p.duovent ? `<section class="rec-sec"><div class="rec-sh"><h3>Duovent</h3></div><p class="note">Con vidrio Duovent: ${esc(resumenDV(p.duovent))}</p></section>` : ""}`;
@@ -163,11 +164,18 @@ function descVidrio(p){
 }
 function kitMosq(p){
   const k=((C.DB.mosquiteros||{}).kits||{})[p.id]; if(!k) return "";
-  const li = (t,x,dentro)=>`<li>${x.clave?`<span class="cl">${esc(x.clave)}</span> ${esc(x.desc||"")}`:esc(((C.HERR.get(String(x.id))||{}).d)||x.id)} · ${[x.v?x.v+"×alto":"", x.h?x.h+"×ancho":"", x.q?x.q+" pza":"", x.mV?x.mV+"×alto":"", x.mW?x.mW+"×ancho de hoja":"", x.mH?x.mH+"×ancho":"", x.tela?"m² de tela":""].filter(Boolean).join(" + ")} ${dentro}${x.estimado?' <span class="tg est">estimado</span>':""}</li>`;
-  return `<section class="rec-sec"><div class="rec-sh"><h3>Mosquitero</h3></div>${Object.entries(k).map(([tipo,t])=>`<div class="cat-sub"><b>${esc(tipo)}</b><ul class="hist">
-    ${(t.cambios||[]).map(x=>`<li>Cambia ${esc(x.de)} por ${esc(x.a)} ${esc(x.desc||"")}</li>`).join("")}
-    ${(t.perfilesHoja||[]).map(x=>li(t,x,"por hoja")).join("")}${(t.perfilesCancel||[]).map(x=>li(t,x,"por cancel")).join("")}
-    ${(t.herrajesHoja||[]).map(x=>li(t,x,"por hoja")).join("")}${(t.herrajesCancel||[]).map(x=>li(t,x,"por cancel")).join("")}</ul></div>`).join("")}
+  const cant = x => [x.v?x.v+" × alto":"", x.h?x.h+" × ancho":"", x.q?x.q+" pza":"", x.mV?x.mV+" × alto":"", x.mW?x.mW+" × ancho de hoja":"", x.mH?x.mH+" × ancho":"", x.tela?"m² de tela":""].filter(Boolean).join(" + ");
+  const cuprum = x => { const m = String(x.cu||"").match(/^([A-Z]{1,4}-?[0-9][0-9A-Z-]*)/); return m ? m[1] : ""; };
+  const precioH = h => !h ? "" : [h.pu?C.mxn(h.pu)+"/pza":"", h.ml?C.mxn(h.ml)+"/m":"", h.m2?C.mxn(h.m2)+"/m²":""].filter(Boolean).join(" · ");
+  const filaH = (x, donde) => { const h = C.HERR.get(String(x.id)), cc = cuprum(x);
+    return `<tr><td class="cl">${esc(h&&h.clave||cc||"—")}${window.IMG&&cc?window.IMG.marca(cc, h?h.d:""):""}</td><td>${esc(h?h.d:"Herraje "+x.id+" (no está en el catálogo)")}${x.cu?`<span class="pos" style="display:block">${cc?"Cuprum":"Nota"}: ${esc(x.cu)}</span>`:""}${x.estimado?' <span class="tg est">estimado</span>':""}</td><td class="mono">${esc(cant(x))}</td><td>${donde}</td><td class="mono">${esc(precioH(h))} ${chipHerraje(h)}</td></tr>`; };
+  const filaP = (x, donde) => `<tr><td class="cl">${esc(x.clave)}${window.IMG?window.IMG.marca(x.clave, x.desc):""}</td><td>${esc(x.desc||nombrePerfil(x.clave))}${x.estimado?' <span class="tg est">estimado</span>':""}</td><td class="mono">${esc(cant(x))}</td><td>${donde}</td><td>${chipPerfil(x.clave)}</td></tr>`;
+  return `<section class="rec-sec" id="rec-mosq"><div class="rec-sh"><h3>Mosquitero</h3></div>${Object.entries(k).map(([tipo,t])=>`
+    <p class="note">Mosquitero <b>${esc(tipo)}</b>: se agrega a la partida solo cuando se elige mosquitero.${(t.cambios||[]).map(x=>` Cambia ${esc(x.de)} por <b>${esc(x.a)}</b> ${esc(x.desc||"")}.`).join("")}</p>
+    <div class="cat-tabla"><table><thead><tr><th>Clave</th><th>Descripción</th><th>Cantidad</th><th>Va</th><th>Precio</th></tr></thead><tbody>
+    ${(t.perfilesHoja||[]).map(x=>filaP(x,"por hoja mosquitera")).join("")}${(t.perfilesCancel||[]).map(x=>filaP(x,"por cancel")).join("")}
+    ${(t.herrajesHoja||[]).map(x=>filaH(x,"por hoja mosquitera")).join("")}${(t.herrajesCancel||[]).map(x=>filaH(x,"por cancel")).join("")}
+    </tbody></table></div>`).join("")}
     <p class="note">Los kits de mosquitero se ajustan desde el chat.</p></section>`;
 }
 function historial(p){
