@@ -23,7 +23,10 @@ function ffd(cortes, tramoM, medios){
   const sobrante=tramos.reduce((a,t)=>a+t.libre,0), nMed=tramos.filter(t=>t.medio).length;
   return {tramos, sobrante, completos:tramos.length-nMed, medios:nMed, metros:tramos.reduce((a,t)=>a+t.total,0), excedentes:exced};
 }
-const txtTramos = r => { const c=r.completos, m=r.medios; const tc=c?c+" tramo"+(c!==1?"s":""):""; return m ? (tc?tc+" + ":"")+m+" medio"+(m!==1?"s":"") : (tc||"0 tramos"); };
+// En tramos y fracción (½) para que el proveedor no confunda "1 medio" con 1 tramo: ½ tramo · 1 ½ tramos · 3 tramos
+const txtTramos = r => { const ent=r.completos+Math.floor(r.medios/2), med=r.medios%2;
+  if(!ent && !med) return "0 tramos"; if(!ent) return "½ tramo";
+  return ent+(med?" ½":"")+" tramo"+(ent===1&&!med?"":"s"); };
 
 /* ---------- Recopila materiales de todo el proyecto ---------- */
 function recopilar(rows){
@@ -282,7 +285,7 @@ function listaMaterial(medios){
   mat.vid.forEach(v=>bloques.push(`<div><h2 class="sec">Piezas de vidrio · ${E(v.d)} <span>${v.cortes.some(c=>c.calc)?"* medidas calculadas con descuentos (por validar)":"medida del cancel completo"}</span></h2><table class="t"><thead><tr><th>Ref.</th><th class="r">Ancho</th><th class="r">Alto</th><th class="r">Piezas</th><th class="r">m²</th></tr></thead><tbody>${v.cortes.map(c=>`<tr><td class="mono">${E(c.ref)}${c.calc?" *":""}</td><td class="r mono">${(+c.w).toFixed(3)} m</td><td class="r mono">${(+c.h).toFixed(3)} m</td><td class="r">${c.n}</td><td class="r mono">${n2(c.n*c.w*c.h)}</td></tr>`).join("")}</tbody></table></div>`));
   // Distribución de cortes: un bloque por perfil
   bloques.push(`<div><h2 class="sec">Distribución de cortes <span>cada fila es un tramo · referencia de partida entre paréntesis</span></h2></div>`);
-  perf.forEach(p=>{ bloques.push(`<div><table class="t"><thead><tr><th style="width:24%">${E(p.clave)} · ${E(p.nombre)}</th><th>Cortes en el tramo (m)</th></tr></thead><tbody>${p.r.tramos.map((t,k)=>`<tr><td class="mono">Tramo ${k+1}${t.medio?" (medio)":""} · ${n2(t.total)} m</td><td><div class="tramo">${t.cortes.map(c=>`<i${t.medio?' class="med"':""}>${(+c.longitud).toFixed(3)} (${E(c.ubicacion)})</i>`).join("")}<span class="lib">libre ${n2(t.libre)} m</span></div></td></tr>`).join("")}</tbody></table></div>`); });
+  perf.forEach(p=>{ bloques.push(`<div><table class="t"><thead><tr><th style="width:24%">${E(p.clave)} · ${E(p.nombre)}</th><th>Cortes en el tramo (m)</th></tr></thead><tbody>${p.r.tramos.map((t,k)=>`<tr><td class="mono">Tramo ${k+1}${t.medio?" (½ tramo)":""} · ${n2(t.total)} m</td><td><div class="tramo">${t.cortes.map(c=>`<i${t.medio?' class="med"':""}>${(+c.longitud).toFixed(3)} (${E(c.ubicacion)})</i>`).join("")}<span class="lib">libre ${n2(t.libre)} m</span></div></td></tr>`).join("")}</tbody></table></div>`); });
   const resumen=`<div class="res"><div class="box"><span class="cl">Tramos de perfil</span><br><b class="big">${totT}</b></div><div class="box"><span class="cl">Sobrante de perfil</span><br><b class="big">${n2(totSob)} m</b></div><div class="box"><span class="cl">Vidrio</span><br><b class="big">${n2(mat.vid.reduce((a,v)=>a+v.m2,0))} m²</b></div></div>`;
   return documento("Lista de material "+P.folio, CSS_LISTA, {folio:P.folio, ...h, cabecera, thead:"", bloques, resumen, firma:""});
 }
