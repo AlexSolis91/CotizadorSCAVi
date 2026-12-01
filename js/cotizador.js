@@ -451,7 +451,7 @@ function evalGrupos(gs, W, H, act){
   });
   return {cortes, ori};
 }
-function recetaSCAVi(p, cfgName, W, H, act, vid, lados){
+function recetaSCAVi(p, cfgName, W, H, act, vid, lados, acab){
   const out = {perfiles:[], herrajes:[], notas:[], estado:"scavi"};
   const cfg = p.src.configs.find(c=>c.tipo===cfgName) || p.src.configs[0];
   const tvSel = vid ? vid.tipo : "SENCILLO";
@@ -479,10 +479,15 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados){
     out.perfiles.push({key:p.id+":"+pi, clave:cp.clave, desc:cp.n, cortes, m:F?"f-mul":([...ori].join("")||"h"), claveReceta:cp.clave,
       alt:(cp.g.flatMap(g=>g.op||[])).map(([clave,desc])=>({clave,desc})), formula:cp.g.map(g=>`${g.n}×${g.t==="vertical"?"alto":g.t==="fijo"?g.l+"m":"ancho"}${g.d>1?"/"+g.d:""}`).join(" + ")});
   });
-  cfg.herrajes.forEach(ch=>{
+  // Regla del usuario: el silicón transparente de SCAVi (2 perímetros) se reparte en silicón por fuera
+  // y sellador acrílico por dentro según el acabado (consumible con porAcabado); sin sellador del acabado, silicón.
+  const sellC = (DB.consumibles||[]).find(c=>c.porAcabado), paS = sellC && Object.entries(sellC.porAcabado).find(([a])=>norm(a)===norm(acab||""));
+  const listaH = cfg.herrajes.flatMap(ch=> (sellC && String(ch.id)==="1") ? [{...ch, mv:(ch.mv||0)/2, mh:(ch.mh||0)/2, ext:true}, {...ch, mv:(ch.mv||0)/2, mh:(ch.mh||0)/2, sell:true}] : [ch]);
+  listaH.forEach(ch=>{
     if(ch.c && !act.has(ch.c.toUpperCase())) return;
     if(ch.tv && ch.tv!==tvSel) return;
-    const h = HERR.get(String(ch.id));
+    const h = HERR.get(String(ch.sell && paS ? paS[1] : ch.id));
+    const pre = ch.ext ? "Silicón transparente (exterior) → " : ch.sell ? (paS ? `Sellador acrílico (interior) ${paS[0].toLowerCase()} → ` : `Silicón transparente (interior · no hay sellador ${String(acab||"").toLowerCase()}) → `) : "";
     if(!h){ out.herrajes.push({clave:"", desc:ch.n+" (no encontrado en catálogo)", cantTxt:"—", puTxt:"—", imp:0, tags:["sin precio"]}); return; }
     let costo=0; const cant=[], pu=[], qty={};
     const vA = (ch.mv||0)>0 && act.has((ch.cv||"SIEMPRE").toUpperCase()), hA = (ch.mh||0)>0 && act.has((ch.ch||"SIEMPRE").toUpperCase());
@@ -496,7 +501,7 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados){
     if(pz>0){ costo+=(h.pu||0)*pz; cant.push(pz+" pza"); pu.push(mxn(h.pu)+"/pza"); qty.pz=pz; }
     if((h.m2||0)>0 && act.has((ch.cm||"SIEMPRE").toUpperCase())){ const m2=(W/(ch.da||1))*(H/(ch.dh||1)); costo+=h.m2*m2; cant.push(m2.toFixed(2)+" m²"); pu.push(mxn(h.m2)+"/m²"); qty.m2=m2; }
     if(costo===0) return;
-    out.herrajes.push({hid:String(h.id), qty, clave:h.clave, desc:h.d+(esBis?` · ${nBis} por hoja (${areaHoja.toFixed(2)} m²)${esPar?", por par":""}`:""), cantTxt:cant.join(" + "), puTxt:pu.join(" + "), imp:costo, tags:[]});
+    out.herrajes.push({hid:String(h.id), qty, clave:h.clave, desc:pre+h.d+(esBis?` · ${nBis} por hoja (${areaHoja.toFixed(2)} m²)${esPar?", por par":""}`:""), cantTxt:cant.join(" + "), puTxt:pu.join(" + "), imp:costo, tags:[]});
   });
   const pv = piezasVidrio(p, cfgName, W, H, tvSel, lados);
   if(pv) out.notas.push("Vidrio con descuentos calculados de las fichas Cuprum (por validar)"+(pv.aviso?" · "+pv.aviso:"")+".");
@@ -741,7 +746,7 @@ function buildPartida0(pd){
   const cfg0 = ESPEJO[pd.cfg] || pd.cfg, cfg = p.configs.some(c=>c.c===cfg0) ? cfg0 : p.configs[0].c;
   const tm = tipoMosq(conds, mosqTipos(p, cfg));
   const act = activas(condsMosq(conds, tm));
-  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H, acab) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo, acab);
+  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados, acab) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H, acab) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo, acab);
   r.mosq = tm;
   perfilHPolicarbonato(r, vid);
   // Extras (como SCAVi): se recalculan con las medidas actuales
