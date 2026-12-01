@@ -240,7 +240,22 @@ function lineal(expr){ const c = evalF(expr,0,0); return {c, a:evalF(expr,1,0)-c
 /* ---------- Receta Cuprum ---------- */
 /* Variante Duovent de una receta Cuprum (datos de las recetas SCAVi):
    perfiles de doble vidrio, herrajes DV y separador por perímetro de cada vidrio */
+/* Consumibles generales de toda receta Cuprum (regla del usuario, igual que en SCAVi):
+   recetas_cuprum.consumibles = [{id (herraje del catálogo), desc, mV (×alto), mH (×ancho)}] → metros lineales */
 function recetaCuprum(p, code, L, H, tm, lados, tv){
+  const out = recetaCuprum0(p, code, L, H, tm, lados, tv);
+  (DB.consumibles||[]).forEach(c=>{
+    const sh = HERR.get(String(c.id)), ml = ((c.mV||0)*H + (c.mH||0)*L)/1000;
+    if(!(ml>0)) return;
+    const pu = sh ? (+sh.ml||0) : 0, u = sh && sh.compra ? (sh.compra.u||"pza") : "", nC = sh && sh.compra && sh.compra.rinde>0 ? ml/sh.compra.rinde : 0,
+      compra = nC ? ` (≈ ${nC.toFixed(2)} ${u}${nC>1?(/[aeiou]$/i.test(u)?"s":"es"):""})` : "";
+    out.herrajes.push({clave:(sh&&sh.clave)||"", desc:(c.desc||"Consumible")+(sh?" → "+sh.d:""), hid:sh?String(sh.id):"cons:"+c.id, qty:{ml},
+      cantTxt:ml.toFixed(2)+" m"+compra, formula:[c.mV?`${c.mV}×H`:"", c.mH?`${c.mH}×L`:""].filter(Boolean).join(" + "), puTxt:mxn(pu)+"/m", imp:ml*pu,
+      tags:["consumible"].concat(sh?[]:["sin precio"])});
+  });
+  return out;
+}
+function recetaCuprum0(p, code, L, H, tm, lados, tv){
   const out = recetaCuprumBase(p, code, L, H, tm && tm!=="sin", lados);
   if(p.tipo==="corrediza" && tm && tm!=="sin") kitMosquitero(out, p, code, L, H, tm);
   if(tv!=="DUOVENT") return out;

@@ -197,7 +197,11 @@ function campos0(tipo, x){
       <label>Precio por pieza<input id="ce-pu" type="number" min="0" step="0.01" value="${x?v("pu"):""}"></label>
       <label>Precio por metro lineal<input id="ce-ml" type="number" min="0" step="0.01" value="${x?v("ml"):""}"></label>
       <label>Precio por m²<input id="ce-m2" type="number" min="0" step="0.01" value="${x?v("m2"):""}"></label>
-      <p class="note full">Llene solo el precio que aplique: pieza (tornillería, carretillas), metro (felpas, empaques) o m² (tela). Sin IVA.</p>`;
+      <p class="note full">Llene solo el precio que aplique: pieza (tornillería, carretillas), metro (felpas, empaques) o m² (tela). Sin IVA.</p>
+      <label>Se compra por<input id="ce-cu" value="${x&&x.compra?esc(x.compra.u):""}" maxlength="20" placeholder="cartucho, rollo…"></label>
+      <label>Rinde (metros por unidad)<input id="ce-cr" type="number" min="0" step="0.1" value="${x&&x.compra?esc(x.compra.rinde):""}"></label>
+      <label>Precio por unidad de compra<input id="ce-cp" type="number" min="0" step="0.01" value="${x&&x.compra?esc(x.compra.precio):""}"></label>
+      <p class="note full">Para consumibles que se compran por cartucho o rollo (silicón, masking): capture el precio del cartucho o rollo y cuántos metros rinde; el precio por metro se calcula solo.</p>`;
   return `${dl}
       <label class="full">Descripción<input id="ce-d" value="${v("d")}" maxlength="80" required></label>
       <label>Tipo<select id="ce-tipo">${["SENCILLO","DUOVENT","TEMPLADO"].concat(x&&!["SENCILLO","DUOVENT","TEMPLADO"].includes(x.tipo)?[x.tipo]:[]).map(o=>`<option${(x?x.tipo:"SENCILLO")===o?" selected":""}>${esc(o)}</option>`).join("")}</select></label>
@@ -272,6 +276,9 @@ async function guardarItem(tipo, x, q){
     if(CAT.perfiles.some(y=>y!==x && y.clave===it.clave && y.acabado.toLowerCase()===it.acabado.toLowerCase())){ UI.toast(`Ya existe la clave ${it.clave} en acabado ${it.acabado}`, true); return; }
   } else if(tipo==="herrajes"){
     Object.assign(it, {clave:s("ce-clave"), d:s("ce-d").toUpperCase(), prov:s("ce-prov").toUpperCase(), pu:num(s("ce-pu")), ml:num(s("ce-ml")), m2:num(s("ce-m2"))});
+    const cr = num(s("ce-cr")), cp = num(s("ce-cp"));
+    if(cr>0 && cp>0){ it.compra = {u:s("ce-cu")||"pieza", rinde:cr, precio:Math.round(cp*100)/100}; it.ml = Math.round(cp/cr*10000)/10000; }
+    else delete it.compra;
     if(!it.d){ UI.toast("Escriba la descripción", true); return; }
     if(it.clave && CAT.herrajes.some(y=>y!==x && y.clave && y.clave===it.clave)){ UI.toast(`Ya existe un herraje con la clave ${it.clave}`, true); return; }
   } else {
