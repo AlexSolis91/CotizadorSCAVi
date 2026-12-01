@@ -236,6 +236,13 @@ function evalF(expr, L, H){
   s = s.replace(/(\d)([LH(])/g,"$1*$2").replace(/\)([\dLH(])/g,")*$1");
   try { return Function("L","H","return ("+s+")")(L,H); } catch(e){ return NaN; }
 }
+/* Condición por medida de una fila de receta: "H<500", "H>=500", "L>1200"… (mm). Sin condición = siempre. */
+function cumpleSi(si, L, H){
+  if(!si) return true;
+  const m = String(si).replace(/\s+/g,"").match(/^([LH])(<=|>=|<|>|=)(\d+(?:\.\d+)?)$/); if(!m) return true;
+  const v = m[1]==="L" ? L : H, n = +m[3];
+  return m[2]==="<" ? v<n : m[2]==="<=" ? v<=n : m[2]===">" ? v>n : m[2]===">=" ? v>=n : v===n;
+}
 function lineal(expr){ const c = evalF(expr,0,0); return {c, a:evalF(expr,1,0)-c, b:evalF(expr,0,1)-c}; }
 
 /* ---------- Receta Cuprum ---------- */
@@ -311,7 +318,7 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   const out = {perfiles:[], herrajes:[], notas:[]};
   const conf = p.configs.find(c=>c.c===code) || p.configs[0];
   out.estado = conf.estado;
-  const usar = r => !r.opcional || (r.opcional==="mosquitero" && mosq);
+  const usar = r => (!r.opcional || (r.opcional==="mosquitero" && mosq)) && cumpleSi(r.si, L, H);
   const fila = (r,i,pzs,mm,f,calc)=>({...r, key:p.id+":"+i, cortes:[{n:pzs,len:mm/1000}], formula:f, calc, base:r});
   if(p.tipo!=="corrediza"){
     // Fijo Cuprum con bolsa/escalonado/junquillo: mismo modelo por lados que los fijos SCAVi
@@ -381,18 +388,19 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
 function herrajeCuprum(h, L, H, f, fH, calc){
   let cant;
   if(h.u==="m"){ const q=lineal(h.cant); cant=(q.a*L + q.b*H*fH + q.c*fH)/1000; }
+  else if(h.u==="m2"){ cant=evalF(h.cant,L,H)/1e6; }
   else if(h.u==="cartucho"){ cant=Math.max(1,Math.ceil(evalF(h.cant,L,H))); }
   else { cant=Math.round(evalF(h.cant,L,H)*f); }
-  let eq = (DB.equivHerrajes||{})[h.clave], sh = eq && HERR.get(String(eq.id));
+  let eq = h.hid ? {id:String(h.hid), factor:1} : (DB.equivHerrajes||{})[h.clave], sh = eq && HERR.get(String(eq.id));
   if(!sh && HERR_CLAVE.has(h.clave)){ sh = HERR_CLAVE.get(h.clave); eq = {id:sh.id, factor:1}; } // herraje Cuprum dado de alta en el catálogo
   let pu, precioTag, desc=h.desc;
   if(sh){
-    pu = (h.u==="m" ? sh.ml : sh.pu) * (eq.factor ?? 1);
+    pu = (h.u==="m" ? sh.ml : h.u==="m2" ? sh.m2 : sh.pu) * (eq.factor ?? 1);
     precioTag = eq.conf==="media" ? "equivalencia por validar" : null;
-    desc = sh.clave===h.clave ? h.desc : h.desc + " → " + sh.d + (eq.factor===0 ? " (incluido)" : "");
+    desc = (sh.clave===h.clave ? h.desc : h.desc + " → " + sh.d + (eq.factor===0 ? " (incluido)" : "")) + (h.si ? ` · ${h.si.replace(/([LH])/, m=>m==="H"?"alto ":"ancho ")} mm` : "");
   } else { pu = precioHerrajeEj(h); precioTag = "precio ejemplo"; }
-  return {clave:h.clave, desc, hid: sh ? String(eq.id) : "cu:"+h.clave, qty: h.u==="m"?{ml:cant}:h.u==="cartucho"?{cart:cant}:{pz:cant},
-          cantTxt:(h.u==="m"?cant.toFixed(2):cant)+" "+h.u, formula:h.cant, puTxt:mxn(pu)+"/"+h.u, imp:cant*pu,
+  return {clave:h.clave || (sh&&sh.clave) || "", desc, hid: sh ? String(eq.id) : "cu:"+h.clave, qty: h.u==="m"?{ml:cant}:h.u==="m2"?{m2:cant}:h.u==="cartucho"?{cart:cant}:{pz:cant},
+          cantTxt:(h.u==="m"||h.u==="m2"?cant.toFixed(2):cant)+" "+(h.u==="m2"?"m²":h.u), formula:h.cant, puTxt:mxn(pu)+"/"+(h.u==="m2"?"m²":h.u), imp:cant*pu,
           tags:[h.estimado?"estimado":calc?"calculado":null, precioTag].filter(Boolean)};
 }
 function hash(s){ let x=0; for(const c of String(s)) x=(x*31+c.charCodeAt(0))>>>0; return x; }

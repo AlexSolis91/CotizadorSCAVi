@@ -151,7 +151,7 @@ function defCuprum(p){
     </tbody></table></div></section>
   <section class="rec-sec"><div class="rec-sh"><h3>Herrajes y accesorios</h3>${btnAdd("ch","herraje")}</div>
     <div class="cat-tabla"><table><thead><tr><th>Clave</th><th>Descripción</th><th>Cantidad</th>${cor?"<th>Se multiplica</th>":""}<th>Se cotiza con</th><th>Precio</th><th></th></tr></thead><tbody>
-    ${p.herrajes.map((h,i)=>{ const q=herrajeCuprum(h.clave); return `<tr><td class="cl">${esc(h.clave)}${window.IMG?window.IMG.marca(h.clave, h.desc):""}</td><td>${esc(h.desc)}${h.estimado?' <span class="tg est">estimado</span>':""}${h.opcional?` <span class="tg ext">solo con ${esc(h.opcional)}</span>`:""}</td><td class="mono">${esc(h.cant)} ${esc(h.u)}</td>${cor?`<td>${esc(BASE[h.base||"fija"])}</td>`:""}<td>${q.h?esc(q.propio?"catálogo (misma clave)":q.h.d+(q.e&&q.e.factor===0?" (incluido)":"")):'<span class="note">—</span>'}${q.e&&q.e.conf==="media"?' <span class="tg est">equivalencia por validar</span>':""}</td><td>${q.e&&q.e.factor===0?'<span class="tg ext">incluido</span>':chipHerraje(q.h)}</td><td class="r">${btnEd("ch",i)}</td></tr>`; }).join("")}
+    ${p.herrajes.map((h,i)=>{ const q=h.hid ? {h:C.HERR.get(String(h.hid)), e:null} : herrajeCuprum(h.clave); return `<tr><td class="cl">${esc(h.clave)}${window.IMG?window.IMG.marca(h.clave, h.desc):""}</td><td>${esc(h.desc)}${h.estimado?' <span class="tg est">estimado</span>':""}${h.opcional?` <span class="tg ext">solo con ${esc(h.opcional)}</span>`:""}${h.si?` <span class="tg ext">solo si ${esc(h.si.replace("H","alto ").replace("L","ancho "))} mm</span>`:""}</td><td class="mono">${esc(h.cant)} ${esc(h.u==="m2"?"m²":h.u)}</td>${cor?`<td>${esc(BASE[h.base||"fija"])}</td>`:""}<td>${q.h?esc(q.propio?"catálogo (misma clave)":q.h.d+(q.e&&q.e.factor===0?" (incluido)":"")):'<span class="note">—</span>'}${q.e&&q.e.conf==="media"?' <span class="tg est">equivalencia por validar</span>':""}</td><td>${q.e&&q.e.factor===0?'<span class="tg ext">incluido</span>':chipHerraje(q.h)}</td><td class="r">${btnEd("ch",i)}</td></tr>`; }).join("")}
     </tbody></table></div>
     ${p.notaHerrajes?`<p class="note">${esc(p.notaHerrajes)}</p>`:""}
     ${((C.DB.mosquiteros||{}).kits||{})[p.id]?`<p class="note">Con mosquitero se agregan además los perfiles y herrajes del kit: vea la sección <a href="#rec-mosq">Mosquitero</a> al final de la receta.</p>`:""}</section>
@@ -303,15 +303,15 @@ function editar(k, i){
     b = UI.modal(`<h2>${nuevo?"Agregar herraje":"Herraje "+esc(h0.clave)} · ${esc(p.nombre)}</h2>
       <div class="kv"><label>Clave Cuprum<input id="re-clave" value="${esc(h0.clave)}"></label><label>Descripción<input id="re-desc" value="${esc(h0.desc)}"></label>
       <label>Cantidad (número o fórmula en mm: 2L+2H)<input id="re-cant" class="mono" value="${esc(h0.cant)}"></label>
-      <label>Unidad<select id="re-u">${["pza","m","cartucho"].map(o=>`<option${h0.u===o?" selected":""}>${o}</option>`).join("")}</select></label>
+      <label>Unidad<select id="re-u">${["pza","m","m2","cartucho"].map(o=>`<option value="${o}"${h0.u===o?" selected":""}>${o==="m2"?"m²":o}</option>`).join("")}</select></label>
       ${cor?`<label>Se multiplica<select id="re-base">${Object.entries(BASE).map(([kk,v])=>`<option value="${kk}"${(h0.base||"fija")===kk?" selected":""}>${v}</option>`).join("")}</select></label>`:""}
       <p class="note full" id="re-eq"></p></div>${pieModal(nuevo, !nuevo)}`);
-    const eqTxt=()=>{ const q=herrajeCuprum(b.querySelector("#re-clave").value.trim()); b.querySelector("#re-eq").textContent = q.h ? "Se cotiza con: "+q.h.d : "Esta clave no tiene precio: dé de alta el herraje en Catálogos con la misma clave."; };
+    const eqTxt=()=>{ const cv=b.querySelector("#re-clave").value.trim(), q=(!cv && h0.hid) ? {h:C.HERR.get(String(h0.hid))} : herrajeCuprum(cv); b.querySelector("#re-eq").textContent = q.h ? "Se cotiza con: "+q.h.d : "Esta clave no tiene precio: dé de alta el herraje en Catálogos con la misma clave."; };
     eqTxt(); b.querySelector("#re-clave").addEventListener("input", eqTxt);
     ok = ()=>{ const clave=b.querySelector("#re-clave").value.trim(), desc=b.querySelector("#re-desc").value.trim(), cant=b.querySelector("#re-cant").value.trim(), u=b.querySelector("#re-u").value;
-      if(!clave) throw new Error("Escriba la clave"); if(!formulaOK(cant)) throw new Error("La cantidad no es válida");
+      if(!clave && !h0.hid) throw new Error("Escriba la clave"); if(!formulaOK(cant)) throw new Error("La cantidad no es válida");
       const base = cor ? b.querySelector("#re-base").value : null;
-      return [x=>{ const o={...(nuevo?{}:x.herrajes[i]), clave, desc:desc||clave, cant, u}; delete o.estimado; if(cor){ if(base==="fija") delete o.base; else o.base=base; } if(nuevo) x.herrajes.push(o); else x.herrajes[i]=o; },
+      return [x=>{ const o={...(nuevo?{}:x.herrajes[i]), clave, desc:desc||clave, cant, u}; delete o.estimado; if(clave && o.hid && clave!==h0.clave) delete o.hid; if(cor){ if(base==="fija") delete o.base; else o.base=base; } if(nuevo) x.herrajes.push(o); else x.herrajes[i]=o; },
         `${nuevo?"Agregó":"Cambió"} herraje ${clave} ${desc}: ${cant} ${u}${base&&base!=="fija"?" "+BASE[base]:""}`]; };
     del = ()=>[x=>{ x.herrajes.splice(i,1); }, `Quitó herraje ${h0.clave} ${h0.desc}`];
   }
