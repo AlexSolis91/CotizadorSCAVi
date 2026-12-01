@@ -34,7 +34,7 @@ function recopilar(rows){
   rows.forEach(({pd,R},i)=>{ if(!R) return; const q=+pd.cantidad||1, ubi="P"+(i+1);
     R.perfiles.forEach(x=>{
       const k=x.clave+"|"+(x.cat?x.cat.acabado:R.acabado);   // el bastidor del espejo va en Natural Mate aunque la partida sea de otro acabado
-      if(!perf.has(k)) perf.set(k,{clave:x.clave, nombre:x.cat?x.cat.nombre:x.desc, acabado:x.cat?x.cat.acabado:R.acabado, tramo:x.cat?x.cat.tramo:6.1, pml:x.pu, cortes:[]});
+      if(!perf.has(k)) perf.set(k,{clave:x.clave, nombre:x.cat?x.cat.nombre:x.desc, acabado:x.cat?x.cat.acabado:R.acabado, tramo:x.cat?x.cat.tramo:6.1, pml:x.pu, sinMedios:!!(x.cat&&x.cat.item&&x.cat.item.sinMedios), cortes:[]});
       const P=perf.get(k); x.cortes.forEach(c=>{ for(let k2=0;k2<c.n*q;k2++) P.cortes.push({longitud:c.len, ubicacion:ubi}); });
     });
     R.herrajes.forEach(h=>{ if(!h.qty) return; const k=h.hid||h.clave||h.desc;
@@ -47,7 +47,7 @@ function recopilar(rows){
   return {perf:[...perf.values()], herr:[...herr.values()], vid:[...vid.values()]};
 }
 function sobrantes(mat, medios){
-  return mat.perf.map(p=>{ const r=ffd(p.cortes,p.tramo,medios); return {...p, r, costo:r.sobrante*p.pml}; });
+  return mat.perf.map(p=>{ const r=ffd(p.cortes,p.tramo,medios && !p.sinMedios); return {...p, r, costo:r.sobrante*p.pml}; });
 }
 
 /* ---------- Texto de cada partida ---------- */

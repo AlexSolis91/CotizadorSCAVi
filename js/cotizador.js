@@ -711,16 +711,15 @@ function cargarEnEditor(pd){
   render();
 }
 /* snap: precios guardados del proyecto (undefined = los del proyecto abierto, null = vigentes) */
-/* Policarbonato celular: cada hoja se enmarca con Perfil H en todo su perímetro (2 × ancho + 2 × alto por hoja) */
+/* Policarbonato celular: cada hoja se enmarca con Perfil H (clave PERHC, tramo 7.32 m) en todo su perímetro:
+   2 cortes del ancho + 2 cortes del alto por hoja. Va como perfil para que se optimice por tramos con su sobrante. */
 const esCelular = v => !!v && /policarbonato\s+celular/i.test(v.d||"");
 function perfilHPolicarbonato(r, vid){
-  if(!esCelular(vid) || !r.vidrio) return;
-  const ps = r.vidrio.piezas || [{n:r.vidrio.pzs, w:r.vidrio.w, h:r.vidrio.h}];
-  const ml = ps.reduce((a,x)=>a+(+x.n||0)*2*((+x.w||0)+(+x.h||0)),0); if(!(ml>0)) return;
-  const h = [...HERR.values()].find(x=>String(x.clave||"").toUpperCase()==="PERHC") || [...HERR.values()].find(x=>/PERFIL\s+H\b.*POLICARBONATO/i.test(x.d||""));
-  if(!h){ r.herrajes.push({clave:"PERHC", desc:"Perfil H p/policarbonato (no encontrado en el catálogo)", cantTxt:ml.toFixed(2)+" ml", puTxt:"—", imp:0, tags:["policarbonato","sin precio"]}); return; }
-  r.herrajes.push({hid:String(h.id), qty:{ml}, clave:h.clave||"", desc:h.d+" · perímetro de cada hoja", cantTxt:ml.toFixed(2)+" ml",
-    formula:`${ps.map(x=>`${x.n} × 2 × (${(+x.w).toFixed(3)} + ${(+x.h).toFixed(3)})`).join(" + ")}`, puTxt:mxn(h.ml)+"/ml", imp:ml*(+h.ml||0), tags:["policarbonato"]});
+  if(!esCelular(vid) || !r.vidrio || !(r.vidrio.pzs>0 || (r.vidrio.piezas||[]).length)) return;
+  const ps = (r.vidrio.piezas || [{n:r.vidrio.pzs, w:r.vidrio.w, h:r.vidrio.h}]).filter(x=>x.n>0 && x.w>0 && x.h>0); if(!ps.length) return;
+  const cortes = ps.flatMap(x=>[{n:2*x.n, len:+x.w}, {n:2*x.n, len:+x.h}]);
+  r.perfiles.push({key:"poli-h", clave:"PERHC", desc:"Perfil H p/policarbonato (perímetro de cada hoja)", cortes, m:"x", alt:[],
+    formula: ps.map(x=>`${x.n} hoja(s) × (2 × ${(+x.w).toFixed(3)} + 2 × ${(+x.h).toFixed(3)})`).join(" + ")});
 }
 function buildPartida(pd, snap){ return conPrecios(snap===undefined ? SNAP : snap, ()=>buildPartida0(pd)); }
 function buildPartida0(pd){
@@ -733,6 +732,7 @@ function buildPartida0(pd){
   const act = activas(condsMosq(conds, tm));
   const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo);
   r.mosq = tm;
+  perfilHPolicarbonato(r, vid);
   // Extras (como SCAVi): se recalculan con las medidas actuales
   (pd.extras||[]).forEach((ex,i)=>{
     const lv = +ex.lv||H/1000, lh = +ex.lh||L/1000;
@@ -760,7 +760,6 @@ function buildPartida0(pd){
     x.precioFuente = cat ? (cat.est==="pend" ? "pend" : "scavi") : (p.tipo==="scavi" || x.extra!=null ? "sin" : "ejemplo");
     x.imp = x.ml*x.pu;
   });
-  perfilHPolicarbonato(r, vid);
   r.herrajes.forEach(x=>{ const h=x.hid && HERR.get(x.hid); if(h && h.est==="pend" && !x.tags.includes("precio por confirmar")) x.tags.push("precio por confirmar"); });
   const v=r.vidrio; v.id=vid.id; v.d=vid.d; v.tipo=vid.tipo; v.pu=vid.m2; v.pend = vid.est==="pend";
   r.rellenoTxt = r.relleno ? r.relleno.txt : "";
