@@ -569,6 +569,8 @@ function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const vw = nVid ? (Pw - M.vidrio.dW)/1000 : 0, vh = nVid ? (Ph - M.vidrio.dH)/1000 : 0;
   out.vidrio = {pzs:nVid*hojas, w:vw, h:vh, piezas: nVid ? [{n:nVid*hojas, w:Math.round(vw*1000)/1000, h:Math.round(vh*1000)/1000}] : [], fL:`libre − ${M.vidrio.dW}`, fH:`libre − ${M.vidrio.dH}`, sinVidrio:!nVid};
   out.grid = {cols:o.nV+1, rows:o.nH+1};
+  // Cotas (mm) para dibujar la elevación a escala: marco, cerco, zoclos y cabezal con su cara real del catálogo
+  out.geo = {mTop:H - Hh, mLat:(L - hojas*Wh - (hojas-1)*M.hoja.centro)/2, cerco:cerco.cara, zInf:zInf.cara, zSup:zSup.cara, ic};
   if(conRel) out.relleno = {tipo:o.rel, ori:o.relOri, caras:o.relCaras, alt:o.relAlt, Hr, Hg, Hv, ic, n:nRel, txt:textoRelleno(o)};
   // Herrajes (cantidades de la receta SCAVi; por intermedio = cada pieza de intermedio)
   const nInt = (o.nH + o.nV + (parcial?1:0))*hojas, perim = 2*nVid*hojas*(vw+vh) + (o.rel==="duela" && Hr>0 ? 2*hojas*(dw+dh)/1000 : 0);
@@ -949,19 +951,21 @@ function elevSVG(R, VW, VH, SEL, OPC){
     const on = SEL && (esSC ? SEL.includes(id) : SEL===id);
     return `<rect class="mem${on?" on":""}" data-m="${id}" x="${x}" y="${y}" width="${w}" height="${h}"/>`; };
   const top = has("sup")?"sup":has("supinf")?"supinf":null, bot = has("inf")?"inf":has("supinf")?"supinf":null;
+  const G = R.geo, ft = G ? G.mTop*sc : f;   // puerta con cotas: marco superior a escala
   let s=`<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Elevación ${esc(R.cfg)}">`;
   if(R.fijo){ s+=dibFijo(R, x0, y0, fw, fh, f, SEL); } else {
-  if(top) s+=mem(top,x0,y0,fw,f);
+  if(top) s+=mem(top,x0,y0,fw,ft);
   if(bot) s+=mem(bot,x0,y0+fh-f,fw,f);
-  const fl = (R.p.tipo==="puertaOpc" && !has("lat")) ? 0 : f;   // sin marco batiente (bisagra de piso): la hoja llega a la orilla
-  s+=mem("lat",x0,y0+(top?f:0),fl,fh-(top?f:0)-(bot?f:0))+mem("lat",x0+fw-fl,y0+(top?f:0),fl,fh-(top?f:0)-(bot?f:0));
-  const ix=x0+fl, iy=y0+(top?f:0), iw=fw-2*fl, ih=fh-(top?f:0)-(bot?f:0);
+  const fl = (R.p.tipo==="puertaOpc" && !has("lat")) ? 0 : G ? G.mLat*sc : f;   // sin marco batiente (bisagra de piso): la hoja llega a la orilla
+  s+=mem("lat",x0,y0+(top?ft:0),fl,fh-(top?ft:0)-(bot?f:0))+mem("lat",x0+fw-fl,y0+(top?ft:0),fl,fh-(top?ft:0)-(bot?f:0));
+  const ix=x0+fl, iy=y0+(top?ft:0), iw=fw-2*fl, ih=fh-(top?ft:0)-(bot?f:0);
   const {code,tipo}=R.draw, n=code.length, v=R.p.vidrio||{L:"",H:""};
   const cols = R.grid ? R.grid.cols : /L\/2/.test(v.L)&&tipo!=="corrediza"&&n===1?2:1, rows = R.grid ? R.grid.rows : /H\/4/.test(v.H)?4:/H\/2/.test(v.H)?2:1;
   function panes(x,y,w,h){ let o=""; const cw=w/cols, rh=h/rows;
     for(let c=0;c<cols;c++) for(let r=0;r<rows;r++) o+=`<rect class="glass" x="${x+c*cw+1}" y="${y+r*rh+1}" width="${Math.max(1,cw-2)}" height="${Math.max(1,rh-2)}"/>`;
-    for(let c=1;c<cols;c++) o+=mem(has("inter")?"inter":"jun",x+c*cw-hf/3,y,hf/1.5,h);
-    for(let r=1;r<rows;r++) o+=mem(has("inter")?"inter":"jun",x,y+r*rh-hf/3,w,hf/1.5);
+    const it = G ? Math.max(1.5, G.ic*sc) : hf/1.5;
+    for(let c=1;c<cols;c++) o+=mem(has("inter")?"inter":"jun",x+c*cw-it/2,y,it,h);
+    for(let r=1;r<rows;r++) o+=mem(has("inter")?"inter":"jun",x,y+r*rh-it/2,w,it);
     return o; }
   if(tipo==="fijo"){
     const pw=iw/n;
@@ -988,12 +992,14 @@ function elevSVG(R, VW, VH, SEL, OPC){
     for(let i=0;i<n;i++){
       const x=ix+i*pw, w=pw;
       if(i>0 && has("inter") && R.p.tipo!=="puertaOpc") s+=mem("inter",x-f/2,iy,f,ih);   // en la Batiente S50 doble no hay parteluz
+      const cw = G ? G.cerco*sc : hf, zt = G ? G.zSup*sc : hf, zb = G ? G.zInf*sc : hf;   // cerco, superior e inferior (a escala si hay cotas)
+      const ax=x+cw, ay=iy+zt, aw=w-2*cw, ah=ih-zt-zb;
       if(R.relleno){ // relleno (duela / louver) abajo; vidrio arriba separado por el intermedio
-        const RLL=R.relleno, ax=x+hf, aw=w-2*hf, ph=ih-2*hf, rh=ph*RLL.Hr/RLL.Hv, ip=RLL.Hg>0?Math.max(2,ph*RLL.ic/RLL.Hv):0, gh=RLL.Hg>0?ph-rh-ip:0;
-        if(gh>0){ s+=panes(ax,iy+hf,aw,gh); s+=mem("inter",ax,iy+hf+gh,aw,ip); }
-        s+=rellenoSVG(RLL, mem, ax, iy+hf+gh+ip, aw, rh, sc);
-      } else s+=panes(x+hf,iy+hf,w-2*hf,ih-2*hf);
-      s+=mem("hh",x,iy,w,hf)+mem(has("hinf")?"hinf":"hh",x,iy+ih-hf,w,hf)+mem("hc",x,iy+hf,hf,ih-2*hf)+mem("hc",x+w-hf,iy+hf,hf,ih-2*hf);
+        const RLL=R.relleno, rh=ah*RLL.Hr/RLL.Hv, ip=RLL.Hg>0?Math.max(2,ah*RLL.ic/RLL.Hv):0, gh=RLL.Hg>0?ah-rh-ip:0;
+        if(gh>0){ s+=panes(ax,ay,aw,gh); s+=mem("inter",ax,ay+gh,aw,ip); }
+        s+=rellenoSVG(RLL, mem, ax, ay+gh+ip, aw, rh, sc);
+      } else s+=panes(ax,ay,aw,ah);
+      s+=mem("hh",x,iy,w,zt)+mem(has("hinf")?"hinf":"hh",x,iy+ih-zb,w,zb)+mem("hc",x,ay,cw,ah)+mem("hc",x+w-cw,ay,cw,ah);
       const L=code[i];
       if(L==="P") s+=`<path class="glyph" stroke-dasharray="5 4" d="M${x+hf} ${iy+hf}L${x+w/2} ${iy+ih-hf}L${x+w-hf} ${iy+hf}"/>`;
       else { // el vértice de la línea punteada señala el lado de las bisagras; en puerta doble cada hoja abisagra en su lado exterior
