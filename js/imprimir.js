@@ -148,7 +148,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-
 .contact{display:flex;gap:20pt;font-size:9pt}.contact .lbl{display:block;font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;color:#5b6a76}
 .footer{position:absolute;bottom:0;left:0;right:0;padding:9pt .6in;border-top:1px solid #d9e1e7;display:flex;justify-content:space-between;font-size:8pt;color:#5b6a76}.footer b{color:#0f2a3d}
 /* elevación */
-.mem{fill:#b9c3c8;stroke:#0f2a3d;stroke-width:.6}.glass{fill:#d7ebf3;stroke:#8fb7c9;stroke-width:.6}.glyph{stroke:#0f2a3d;stroke-width:1.2;fill:none;opacity:.6}
+.mem{fill:#b9c3c8;stroke:#0f2a3d;stroke-width:.6}.glass{fill:#d7ebf3;stroke:#8fb7c9;stroke-width:.6}.glyph{stroke:#0f2a3d;stroke-width:1.2;fill:none;opacity:.6}.hw{fill:#7b8a96;stroke:#0f2a3d;stroke-width:.5}.hwk{fill:#0f2a3d}.hwl{stroke:#0f2a3d;stroke-width:1;fill:none}
 .dim{font:500 9px "Segoe UI",Arial,sans-serif;fill:#5b6a76}.dimline{stroke:#5b6a76;stroke-width:.6}.jq{fill:#2f8fb5}.lado-zoclo .mem{fill:#d3dae0}`;
 const CSS_COT=`.thead,.partida{display:grid;grid-template-columns:24pt 1fr 34pt 74pt 80pt 1.55in;gap:0 8pt}
 .thead{margin-top:12pt;border-bottom:1.5pt solid #0f2a3d;padding:0 0 3pt;font-size:7.6pt;letter-spacing:.08em;text-transform:uppercase;color:#5b6a76}

@@ -825,6 +825,64 @@ function renderElev(R){
   $("elev").innerHTML = elevSVG(R, VW, VH, st.sel);
 }
 // Elevación como texto SVG: la pantalla la usa con selección; el PDF sin selección
+
+/* ---------- Herrajes dibujados en la elevación de puertas (misma idea que SCAVi) ----------
+   Se reconocen por nombre en los herrajes de la partida y se dibujan a escala sobre cada hoja. */
+const HERR_DIB = [
+  [/CIERRAPUERTA/,"cierra"],
+  [/BISAGRA.*HIDR|HIDR.*PISO/,"piso_h"], [/BISAGRA DE PISO/,"piso"], [/BISAGRA DE LIBRO|BISAGRA LIBRO/,"libro"], [/PIVOTE/,"pivote"],
+  [/BARRA DE EMPUJE/,"barra"], [/CHIVAS/,"jal_chiv"], [/TIPO\s*H\b/,"jal_h"], [/TIPO\s*C\b/,"jal_c"], [/TROMPA/,"jal_trompa"], [/CONCHA/,"concha"],
+  [/CHAPA.*SIN MANIJA|TETRA/,"chapa_sin"], [/CHAPA DE PISO/,"chapa_piso"], [/CHAPA.*(MANIJA|PALETA|585)/,"chapa_man"],
+  [/CERRADURA CILINDRICA/,"cilindrica"], [/PASADOR DE MAROMA/,"maroma"]
+];
+function medidaJal(t){ const m = t.match(/(\d+(?:\.\d+)?)\s*(MTS?\b|M\b|CM)/); return m ? (/CM/.test(m[2]) ? +m[1]/100 : +m[1]) : 0; }
+function herrajesDibujo(R){
+  const out = [];
+  (R.herrajes||[]).forEach(h=>{
+    const t = String(h.desc||"").toUpperCase().split(" · ")[0];
+    const f = HERR_DIB.find(([re])=>re.test(t)); if(!f) return;
+    const pz = (h.qty&&+h.qty.pz) || parseFloat((String(h.cantTxt||"").match(/(\d+(?:\.\d+)?)\s*pza/)||[])[1]) || 1;
+    out.push({k:f[1], med:/^jal_/.test(f[1]) ? medidaJal(t) : 0, pz});
+  });
+  return out;
+}
+// x,y,w,h = hoja; izq = bisagras a la izquierda; k = px por metro; lista = herrajes de esta hoja
+function herrHojaSVG(lista, x, y, w, h, k, izq){
+  const T = new Set(lista.map(e=>e.k)), get = key => lista.find(e=>e.k===key) || {};
+  const d = izq?1:-1, hx = izq?x:x+w, ox = izq?x+w:x, piso = y+h, at = m => Math.max(y+3, piso - m*k);
+  let s = "";
+  if(T.has("libro")){ const nB = Math.max(2, Math.min(5, Math.round(get("libro").pz)||2)), bh = Math.max(3, .1*k), bw = Math.max(2, .022*k);
+    for(let i=0;i<nB;i++){ const by = y + .1*h + (h*.8 - bh)*i/(nB-1); s += `<rect class="hwk" x="${izq?hx-bw/2:hx-bw/2}" y="${by}" width="${bw}" height="${bh}"/>`; } }
+  if(T.has("pivote")){ const px = hx + d*Math.max(2.5,.06*k); s += `<circle class="hwk" cx="${px}" cy="${y+2}" r="1.5"/><circle class="hwk" cx="${px}" cy="${piso-2}" r="1.5"/>`; }
+  if(T.has("piso") || T.has("piso_h")){   // caja de cimentación bajo el piso + pivote superior
+    const L = Math.max(10,.30*k), bx = izq?hx+1:hx-1-L, ph = Math.max(3,.05*k), pv = Math.max(5,.1*k);
+    s += `<rect class="hw" x="${bx}" y="${piso+1}" width="${L}" height="${ph}" rx=".8"/>`;
+    s += `<rect class="hwk" x="${izq?hx+1:hx-1-pv}" y="${y+1}" width="${pv}" height="${Math.max(2,.035*k)}"/>`; }
+  if(T.has("cierra")){
+    const L = Math.max(10,.32*k), bx = izq?hx+3:hx-3-L, by = y + Math.max(3,.05*k), bh = Math.max(3,.05*k);
+    s += `<rect class="hw" x="${bx}" y="${by}" width="${L}" height="${bh}" rx="1"/>`;
+    s += `<line class="hwl" x1="${izq?bx+L:bx}" y1="${by+bh/2}" x2="${izq?bx+L*1.45:bx-L*.45}" y2="${by-1}"/>`; }
+  // Jaladeras del lado de la chapa, centradas a ~1.05 m
+  const jx = ox - d*Math.max(4,.07*k), hc = Math.min(1.05, (piso-y)/k*.55);
+  const vbar = (L, shape) => { const L2 = Math.min(L*k, (piso-y)*.85), y1 = Math.max(y+3, at(hc)-L2/2), y2 = y1+L2, t = Math.max(2,.025*k);
+    if(shape==="c") return `<path class="hwl" style="stroke-width:${t*.7}" d="M${jx} ${y1} q${-d*t*1.5} 0 ${-d*t*1.5} ${t*1.5} v${L2-3*t} q0 ${t*1.5} ${d*t*1.5} ${t*1.5}"/>`;
+    return `<line class="hwl" style="stroke-width:${t}" stroke-linecap="round" x1="${jx}" y1="${y1}" x2="${jx}" y2="${y2}"/>`+
+      `<line class="hwl" x1="${jx}" y1="${y1+t}" x2="${jx+d*t*1.4}" y2="${y1+t}"/><line class="hwl" x1="${jx}" y1="${y2-t}" x2="${jx+d*t*1.4}" y2="${y2-t}"/>`; };
+  const conJal = ["jal_h","jal_chiv","jal_c","jal_trompa"].some(t=>T.has(t));
+  if(T.has("jal_h")) s += vbar(get("jal_h").med||1.0);
+  if(T.has("jal_chiv")) s += vbar(get("jal_chiv").med||.30);
+  if(T.has("jal_c")) s += vbar(get("jal_c").med||.30, "c");
+  if(T.has("jal_trompa")) s += vbar(.20, "c");
+  if(T.has("concha")) s += `<rect class="hwk" x="${jx-1.5}" y="${at(1.0)-5}" width="3" height="10" rx="1.5"/>`;
+  if(T.has("barra")){ const by = at(1.0), t = Math.max(2,.03*k); s += `<rect class="hwk" x="${x+w*.14}" y="${by-t/2}" width="${w*.72}" height="${t}" rx="${t/2}"/>`; }
+  const cx = ox - d*(Math.max(4,.06*k) + (conJal ? Math.max(5,.06*k) : 0)), cy = at(conJal ? .9 : 1.05), r = Math.max(1.5,.02*k);
+  if(T.has("chapa_man")) s += `<circle class="hwk" cx="${cx}" cy="${cy}" r="${r}"/><line class="hwl" style="stroke-width:${r}" stroke-linecap="round" x1="${cx}" y1="${cy}" x2="${cx-d*Math.max(5,.12*k)}" y2="${cy}"/>`;  // la palanca apunta hacia la bisagra
+  else if(T.has("chapa_sin")) s += `<circle class="hwk" cx="${cx}" cy="${cy}" r="${r}"/>`;
+  if(T.has("cilindrica")) s += `<circle class="hw" cx="${cx}" cy="${at(.95)}" r="${r*1.4}"/>`;
+  if(T.has("chapa_piso")) s += `<rect class="hwk" x="${ox-d*Math.max(4,.1*k)-1}" y="${piso-5}" width="2" height="4"/>`;
+  if(T.has("maroma")) s += `<rect class="hwk" x="${ox-d*3-.8}" y="${y+3}" width="1.6" height="5"/>`;
+  return s;
+}
 function elevSVG(R, VW, VH, SEL, OPC){
   const padL=14,padR=34,padT=8,padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
   let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
@@ -840,8 +898,9 @@ function elevSVG(R, VW, VH, SEL, OPC){
   if(R.fijo){ s+=dibFijo(R, x0, y0, fw, fh, f, SEL); } else {
   if(top) s+=mem(top,x0,y0,fw,f);
   if(bot) s+=mem(bot,x0,y0+fh-f,fw,f);
-  s+=mem("lat",x0,y0+(top?f:0),f,fh-(top?f:0)-(bot?f:0))+mem("lat",x0+fw-f,y0+(top?f:0),f,fh-(top?f:0)-(bot?f:0));
-  const ix=x0+f, iy=y0+(top?f:0), iw=fw-2*f, ih=fh-(top?f:0)-(bot?f:0);
+  const fl = (R.p.tipo==="puertaOpc" && !has("lat")) ? 0 : f;   // sin marco batiente (bisagra de piso): la hoja llega a la orilla
+  s+=mem("lat",x0,y0+(top?f:0),fl,fh-(top?f:0)-(bot?f:0))+mem("lat",x0+fw-fl,y0+(top?f:0),fl,fh-(top?f:0)-(bot?f:0));
+  const ix=x0+fl, iy=y0+(top?f:0), iw=fw-2*fl, ih=fh-(top?f:0)-(bot?f:0);
   const {code,tipo}=R.draw, n=code.length, v=R.p.vidrio||{L:"",H:""};
   const cols = R.grid ? R.grid.cols : /L\/2/.test(v.L)&&tipo!=="corrediza"&&n===1?2:1, rows = R.grid ? R.grid.rows : /H\/4/.test(v.H)?4:/H\/2/.test(v.H)?2:1;
   function panes(x,y,w,h){ let o=""; const cw=w/cols, rh=h/rows;
@@ -870,15 +929,21 @@ function elevSVG(R, VW, VH, SEL, OPC){
     }
     if(has("adap")) s+=mem("adap",ix+iw/2-hf*0.4,iy+hf,hf*0.8,ih-2*hf);
   } else {
-    const pw=iw/n;
+    const pw=iw/n, k=sc*1000, conHerr = (tipo==="puerta"||tipo==="puertaOpc"||esPuerta(R.p)) ? herrajesDibujo(R) : [];
     for(let i=0;i<n;i++){
       const x=ix+i*pw, w=pw;
-      if(i>0 && has("inter")) s+=mem("inter",x-f/2,iy,f,ih);
+      if(i>0 && has("inter") && R.p.tipo!=="puertaOpc") s+=mem("inter",x-f/2,iy,f,ih);   // en la Batiente S50 doble no hay parteluz
       s+=panes(x+hf,iy+hf,w-2*hf,ih-2*hf);
       s+=mem("hh",x,iy,w,hf)+mem(has("hinf")?"hinf":"hh",x,iy+ih-hf,w,hf)+mem("hc",x,iy+hf,hf,ih-2*hf)+mem("hc",x+w-hf,iy+hf,hf,ih-2*hf);
       const L=code[i];
       if(L==="P") s+=`<path class="glyph" stroke-dasharray="5 4" d="M${x+hf} ${iy+hf}L${x+w/2} ${iy+ih-hf}L${x+w-hf} ${iy+hf}"/>`;
-      else { const left=(n>1&&i===0); s+=`<path class="glyph" stroke-dasharray="5 4" d="M${left?x+hf:x+w-hf} ${iy+hf}L${left?x+w-hf:x+hf+4} ${iy+ih/2}L${left?x+hf:x+w-hf} ${iy+ih-hf}"/>`; }
+      else { // el vértice de la línea punteada señala el lado de las bisagras; en puerta doble cada hoja abisagra en su lado exterior
+        const izq = !(n>1 && i===n-1);
+        s+=`<path class="glyph" stroke-dasharray="5 4" d="M${izq?x+w-hf:x+hf} ${iy+hf}L${izq?x+hf+4:x+w-hf-4} ${iy+ih/2}L${izq?x+w-hf:x+hf} ${iy+ih-hf}"/>`;
+        if(conHerr.length){ // piezas por hoja: si alcanza para todas, en cada hoja; si no (p. ej. una chapa), en las primeras
+          const lista = conHerr.filter(e=> e.k==="libro" ? true : e.pz>=n || i < e.pz).map(e=> e.k==="libro" ? {...e, pz:e.pz/n} : e);
+          s+=herrHojaSVG(lista, x, iy, w, ih, k, izq); }
+      }
     }
   }
   }
