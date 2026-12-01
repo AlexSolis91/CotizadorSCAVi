@@ -313,7 +313,7 @@ async function guardarItem(tipo, x, q){
    con lo que cambió (antes → después) y sus comprobantes (foto o PDF). Cada artículo guarda en «upd» el
    registro que le dio su precio actual; desde el detalle de la partida se llega a ese registro. */
 const nombreArt = (t,x) => t==="perfiles" ? `${x.clave} · ${x.nombre} · ${x.acabado}` : x.d;
-const mismoPrecio = (a,b) => { const ks = new Set([...Object.keys(a||{}), ...Object.keys(b||{})]); return [...ks].every(k=>Math.abs((+(a||{})[k]||0)-(+(b||{})[k]||0)) < 0.005); };
+const mismoPrecio = (a,b) => { const ks = new Set([...Object.keys(a||{}), ...Object.keys(b||{})]); return [...ks].every(k=>Math.abs((+(a||{})[k]||0)-(+(b||{})[k]||0)) < 0.00005); };   // las pijas y felpas cuestan centavos: se compara a 4 decimales
 let HIST = null;
 // Compara la lista nueva contra la actual, marca los artículos que cambian con el id del registro y arma el registro
 function prepararRegistro(tipo, lista, txt, meta){
