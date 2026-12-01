@@ -174,6 +174,13 @@ async function iniciar(user){
     // Documentos sueltos sin control de versión (respaldos de actualizaciones masivas)
     leerDoc: async nombre=>{ const d = await getDoc(doc(db,"catalogo",nombre)); return d.exists() ? d.data() : null; },
     escribirDoc: async (nombre, datos)=>{ await setDoc(doc(db,"catalogo",nombre), {...datos, actualizado:serverTimestamp(), por:user.email}); },
+    // Historial de actualizaciones de precios (solo admin): precios_historial/{id} y sus comprobantes
+    // (fotos comprimidas o PDF partido en pedazos de < 1 MB: comprobantes/{idComprobante}_{n})
+    histGuardar: async (id, datos)=>{ await setDoc(doc(db,"precios_historial",String(id)), datos, {merge:true}); },
+    histListar: async ()=> (await getDocs(collection(db,"precios_historial"))).docs.map(d=>d.data()),
+    compGuardar: async (id, datos)=>{ await setDoc(doc(db,"comprobantes",String(id)), datos); },
+    compLeer: async id=>{ const d = await getDoc(doc(db,"comprobantes",String(id))); return d.exists() ? d.data() : null; },
+    compBorrar: async id=>{ await deleteDoc(doc(db,"comprobantes",String(id))); },
     salir: ()=>signOut(auth),
     get taller(){ return T; },
     // Solo admin: trabajar los proyectos de otro taller con sus datos para las impresiones

@@ -817,6 +817,22 @@ function alternativas(R, r){
   PERF_L.forEach(x=>{ if(norm(x.acabado)===norm(acab) && x.nombre.toUpperCase().startsWith(w) && !lista.some(y=>y.clave===x.clave)) lista.push({clave:x.clave, desc:x.nombre}); });
   return lista.slice(0,25);
 }
+/* Origen del precio (solo admin): al pasar el cursor sobre el precio unitario se ve el documento y proveedor;
+   al darle clic se abre ese registro en el Historial de precios. */
+function origenPrecio(tipo, it, txt){
+  if(!it || !(window.NUBE && window.NUBE.admin)) return txt;
+  const f = Date.parse(it.f||""), fe = isFinite(f) ? new Date(f+6e4*new Date().getTimezoneOffset()).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}) : "";
+  const mot = it.mot || "Captura manual", prov = it.prov && !String(mot).toUpperCase().includes(String(it.prov).toUpperCase()) ? " · "+it.prov : "";
+  const tip = `${mot}${prov}${fe?" · "+fe:""} — clic para ver el historial`;
+  return `<span class="po" tabindex="0" role="button" data-po="${esc(tipo)}|${esc(it.id)}" title="${esc(tip)}">${txt}</span>`;
+}
+document.addEventListener("click", e=>{
+  const s = e.target.closest && e.target.closest(".po[data-po]"); if(!s || !window.CATALOGOS) return;
+  e.stopPropagation(); e.preventDefault();
+  const [tipo, id] = s.dataset.po.split("|"), lista = (window.__DATOS.cat[tipo]||[]), it = lista.find(x=>String(x.id)===id); if(!it) return;
+  const folio = (String(it.mot||"").match(/^(?:Factura|Cotización|Oferta|Cotizacion)\s+(.+?)(?:\s+·|$)/i)||[])[1];
+  window.CATALOGOS.historial({id:it.upd, q: folio || (tipo==="perfiles" ? it.clave : it.d)});
+}, true);
 function renderDetail(R){
   if(!R){ $("rec").innerHTML=`<tr><td colspan="6" class="empty">Elija un producto con receta.</td></tr>`; $("totals").innerHTML=""; $("det-note").textContent=""; return; }
   let h=`<tr class="grp"><td colspan="5">Perfiles · acabado ${esc($("in-acab").value)}</td><td class="r">${mxn(R.sP)}</td></tr>`;
@@ -829,14 +845,14 @@ function renderDetail(R){
     const tags=[r.dv?'<span class="tg calc">duovent</span>':"", r.estimado?'<span class="tg est">estimado</span>':r.calc?'<span class="tg calc">calculado</span>':"",
       r.precioFuente==="ejemplo"?'<span class="tg est">precio ejemplo</span>':r.precioFuente==="pend"?'<span class="tg bad">precio por confirmar</span>':r.precioFuente==="sin"?'<span class="tg bad">sin precio en este acabado</span>':""].join(" ");
     h+=`<tr class="row${on?" on":""}${abierto?" open":""}" data-r="${esc(r.m)}" data-k="${esc(r.key)}" title="Corte: ${esc(r.formula)}"><td class="cl">${esc(r.clave)}${window.IMG?window.IMG.marca(r.clave, r.desc):""}</td><td><span class="pname">${esc(r.desc)}</span>${lab}${acompTag} ${tags}${r.clave!==r.claveOrig?' <span class="changed">· cambiado</span>':""}${r.lado&&!r.acomp&&R.fijo.lados[r.lado]!==LADOS_STD[r.lado]?' <span class="changed">· cambiado</span>':""}<span class="pos">Corte ${esc(r.formula)}</span>${selLado}${abierto&&alts.length>1?`<div class="swap"><select data-swap="${esc(r.key)}" aria-label="Cambiar perfil">${alts.map((a,k)=>`<option value="${k}"${(r.opcOps ? a.val===r.opcVal : a.clave===r.clave)?" selected":""}>${esc(a.clave)} · ${esc(a.desc)}</option>`).join("")}</select></div>`:""}</td>`+
-       `<td class="r cort">${r.cortes.map(c=>`<span class="ct">${c.n} × ${m3(c.len)}</span>`).join(" + ")}<span class="u">m</span></td><td class="r">${r.ml.toFixed(2)}<span class="u">ml</span></td><td class="r">${mxn(r.pu)}<span class="u">/ml</span></td><td class="r">${mxn(r.imp)}</td></tr>`;
+       `<td class="r cort">${r.cortes.map(c=>`<span class="ct">${c.n} × ${m3(c.len)}</span>`).join(" + ")}<span class="u">m</span></td><td class="r">${r.ml.toFixed(2)}<span class="u">ml</span></td><td class="r">${origenPrecio("perfiles", r.cat && r.cat.item, `${mxn(r.pu)}<span class="u">/ml</span>`)}</td><td class="r">${mxn(r.imp)}</td></tr>`;
   });
   h+=`<tr class="grp"><td colspan="5">Herrajes y accesorios</td><td class="r">${mxn(R.sH)}</td></tr>`;
   R.herrajes.forEach(x=>{ const tags=x.tags.map(t=>`<span class="tg ${t==="calculado"||t==="duovent"?"calc":t==="sin precio"||t==="precio por confirmar"?"bad":t==="extra"?"ext":"est"}">${t}</span>`).join(" ")+(x.extra!=null?`<button class="del-ex" type="button" data-del-extra="${x.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>`:"");
-    h+=`<tr${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}${window.IMG?window.IMG.marca(x.clave, x.desc):""}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}</td><td class="r cort">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${esc(x.puTxt)}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
+    h+=`<tr${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}${window.IMG?window.IMG.marca(x.clave, x.desc):""}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}</td><td class="r cort">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${origenPrecio("herrajes", x.hid && HERR.get(String(x.hid)), esc(x.puTxt))}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
   const v=R.vidrio;
   h+=`<tr class="grp"><td colspan="5">Vidrio</td><td class="r">${mxn(R.sV)}</td></tr>`;
-  h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.calcVidrio?' <span class="tg est">calculado · por validar</span>':""}${v.pend?' <span class="tg bad">precio por confirmar</span>':""}${v.calcVidrio?`<span class="pos" style="display:block">${esc(v.fL)}</span>`:""}${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r cort">${v.piezas.map(x=>`<span class="ct">${x.n} ×</span> <span class="ct">${m3(x.w)} × ${m3(x.h)}</span>`).join(" + ")}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${mxn(v.pu)}<span class="u">/m²</span></td><td class="r">${mxn(v.imp)}</td></tr>`;
+  h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.calcVidrio?' <span class="tg est">calculado · por validar</span>':""}${v.pend?' <span class="tg bad">precio por confirmar</span>':""}${v.calcVidrio?`<span class="pos" style="display:block">${esc(v.fL)}</span>`:""}${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r cort">${v.piezas.map(x=>`<span class="ct">${x.n} ×</span> <span class="ct">${m3(x.w)} × ${m3(x.h)}</span>`).join(" + ")}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${origenPrecio("vidrios", VIDRIOS.find(z=>String(z.id)===String(v.id)), `${mxn(v.pu)}<span class="u">/m²</span>`)}</td><td class="r">${mxn(v.imp)}</td></tr>`;
   $("rec").innerHTML=h;
   $("det-note").textContent=`Por pieza · ${R.perfiles.length} perfiles, ${R.herrajes.length} herrajes`;
   $("totals").innerHTML=`<div><span class="k">Perfiles</span><span class="v">${mxn(R.sP)}</span></div><div><span class="k">Herrajes</span><span class="v">${mxn(R.sH)}</span></div><div><span class="k">Vidrio</span><span class="v">${mxn(R.sV)}</span></div><div><span class="k">Precio unitario</span><span class="v">${mxn(R.unit)}</span></div>`+

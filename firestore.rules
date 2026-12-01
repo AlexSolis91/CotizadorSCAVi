@@ -30,6 +30,14 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
+    // Historial de actualizaciones de precios y facturas / cotizaciones de proveedores: solo el admin.
+    match /precios_historial/{d} {
+      allow read, write: if esAdmin();
+    }
+    match /comprobantes/{d} {
+      allow read, write: if esAdmin();
+    }
+
     // Cuentas: el admin las administra; cada usuario lee la suya y solo puede anotar su último acceso.
     match /usuarios/{uid} {
       allow read: if esAdmin() || (conSesion() && request.auth.uid == uid);

@@ -57,6 +57,8 @@ function parecido(factura, catalogo){
 const llave = r => r.codigo ? "c:"+clave(r.codigo) : "d:"+tokens(r.desc).join(" ");
 const campoDe = h => +h.pu>0 ? "pu" : +h.ml>0 ? "ml" : +h.m2>0 ? "m2" : "pu";
 
+// Datos del documento para el historial de precios (l.doc = "Factura" | "Cotización" | "Oferta"…)
+const meta = (l, prov) => ({origen:"documento", doc:l.doc||"Factura", folio:String(l.folio||""), prov, fechaDoc:l.fecha||""});
 function analizar(f){
   const A = (D.alias||{})[String(f.prov||"").toUpperCase()] || {}, act = CAT().filter(h=>!h.inactivo);
   return f.renglones.map(r=>{
@@ -85,7 +87,7 @@ async function aplicar(l, opc={}){
   const prov = String(l.prov||"").toUpperCase(), filas = previsualizar(l);
   const omitir = filas.filter(r=>r.error || (r.aviso && r.aviso.startsWith("el catálogo") && !opc.forzar) || !r.nuevo);
   const usar = filas.filter(r=>!omitir.includes(r));
-  const mot = `Factura ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.map(r=>[String(r.id),r]));
+  const mot = `${l.doc||"Factura"} ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.map(r=>[String(r.id),r]));
   const lista = CAT().map(h=>{
     const r = porId.get(String(h.id)); if(!r) return h;
     const it = JSON.parse(JSON.stringify(h)), antes = window.CATALOGOS.precioDe("herrajes", h);
@@ -93,7 +95,7 @@ async function aplicar(l, opc={}){
     it[r.campo] = r.nuevo; it.f = l.fecha || window.COT.hoyISO(); it.por = N.email; it.est = "ok"; it.mot = mot; delete it.nota;
     return it;
   });
-  if(usar.length && !(await window.CATALOGOS.aplicarMasivo("herrajes", lista, `${mot} (${usar.length} precios)`))) return {ok:false};
+  if(usar.length && !(await window.CATALOGOS.aplicarMasivo("herrajes", lista, `${mot} (${usar.length} precios)`, meta(l, prov)))) return {ok:false};
   // Aprende cómo llama este proveedor a cada artículo
   const A = JSON.parse(JSON.stringify(D.alias||{})); A[prov] = A[prov] || {};
   usar.forEach(r=>{ A[prov][llave(r)] = {id:r.id, campo:r.campo, factor:+r.factor||1, ...(r.uf?{uf:r.uf}:{}), txt:r.desc||r.codigo}; });
@@ -133,7 +135,7 @@ async function aplicarPerfiles(l, opc={}){
   const prov = String(l.prov||"").toUpperCase(), filas = previsualizarPerfiles(l);
   const omitir = filas.filter(r=>r.error || (r.aviso && r.aviso.startsWith("el catálogo") && !opc.forzar) || !r.nuevo);
   const usar = filas.filter(r=>!omitir.includes(r)), f = l.fecha || window.COT.hoyISO();
-  const mot = `Factura ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.filter(r=>r.id).map(r=>[String(r.id),r]));
+  const mot = `${l.doc||"Factura"} ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.filter(r=>r.id).map(r=>[String(r.id),r]));
   const lista = PERF().map(p=>{
     const r = porId.get(String(p.id)); if(!r) return p;
     const it = JSON.parse(JSON.stringify(p));
@@ -147,7 +149,7 @@ async function aplicarPerfiles(l, opc={}){
     const base = PERF().find(p=>String(p.clave)===r.clave) || {};
     lista.push({id:"p"+(++n), clave:r.clave, acabado:r.acabado, nombre:(r.nombre||base.nombre||r.desc||"").toUpperCase(), prov:base.prov||prov, tramo:r.tramo, precio:r.nuevo, est:"ok", f, por:N.email, mot:mot+" (alta)", hist:[]});
   });
-  if(usar.length && !(await window.CATALOGOS.aplicarMasivo("perfiles", lista, `${mot} (${usar.length} perfiles)`))) return {ok:false};
+  if(usar.length && !(await window.CATALOGOS.aplicarMasivo("perfiles", lista, `${mot} (${usar.length} perfiles)`, meta(l, prov)))) return {ok:false};
   return {ok:true, aplicados:usar.map(r=>({clave:r.clave, acabado:r.acabado, alta:!r.id, antes:r.antes, nuevo:r.nuevo, tramo:r.tramo, var:r.var})), omitidos:omitir.map(r=>({clave:r.clave, acabado:r.acabado, motivo:r.error||r.aviso||"sin precio"}))};
 }
 
@@ -174,7 +176,7 @@ function previsualizarVidrios(l){
 async function aplicarVidrios(l, opc={}){
   const prov = String(l.prov||"").toUpperCase(), filas = previsualizarVidrios(l);
   const omitir = filas.filter(r=>r.error || (r.aviso && r.aviso.startsWith("el catálogo") && !opc.forzar) || !r.nuevo);
-  const usar = filas.filter(r=>!omitir.includes(r)), mot = `Factura ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.map(r=>[String(r.id),r]));
+  const usar = filas.filter(r=>!omitir.includes(r)), mot = `${l.doc||"Factura"} ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.map(r=>[String(r.id),r]));
   const lista = VID().map(v=>{
     const r = porId.get(String(v.id)); if(!r) return v;
     const it = JSON.parse(JSON.stringify(v));
@@ -184,7 +186,7 @@ async function aplicarVidrios(l, opc={}){
     Object.assign(it, {f:l.fecha || window.COT.hoyISO(), por:N.email, est:"ok", mot}); delete it.nota;
     return it;
   });
-  if(usar.length && !(await window.CATALOGOS.aplicarMasivo("vidrios", lista, `${mot} (${usar.length} vidrios)`))) return {ok:false};
+  if(usar.length && !(await window.CATALOGOS.aplicarMasivo("vidrios", lista, `${mot} (${usar.length} vidrios)`, meta(l, prov)))) return {ok:false};
   const A = JSON.parse(JSON.stringify(D.alias||{})); A[prov] = A[prov] || {};
   usar.forEach(r=>{ A[prov][llave(r)] = {id:r.id, tipo:"vidrios", campo:r.porM2?"m2":"lamina", factor:1, txt:r.desc||r.codigo}; });
   if(usar.length){ try{ await N.guardarCat("alias_facturas", A); D.alias = A; }catch(e){ console.warn("Equivalencias no guardadas:", e.message); } }

@@ -119,9 +119,9 @@ function pintar(){
   $("v-cat").innerHTML = `<div class="cat-wrap">
     <div class="cat-head">
       <div class="cat-tabs" role="tablist">${Object.entries(TIPOS).map(([k,n])=>`<button class="chip" role="tab" type="button" data-tab="${k}" aria-pressed="${k===t}">${n} <small>${cs[k].total}</small>${cs[k].pend+cs[k].sin?`<span class="nbadge">${cs[k].pend+cs[k].sin}</span>`:""}</button>`).join("")}</div>
-      ${ADMIN && window.__DATOS.cat.origen==="nube" ? `<span class="fila-btns"><button class="btn" type="button" data-cat="imgs">Imágenes Cuprum</button>${t!=="herrajes"?`<button class="btn" type="button" data-cat="pct">% Actualizar por porcentaje</button>`:""}${t==="herrajes"&&Object.keys(window.__DATOS.alias||{}).length?`<button class="btn" type="button" data-cat="alias">Equivalencias de facturas</button>`:""}<button class="btn pri" type="button" data-cat="nuevo">+ ${t==="perfiles"?"Nuevo perfil":t==="herrajes"?"Nuevo herraje":"Nuevo vidrio"}</button></span>` : ""}
+      ${ADMIN && window.__DATOS.cat.origen==="nube" ? `<span class="fila-btns"><button class="btn" type="button" data-cat="hist">Historial de precios</button><button class="btn" type="button" data-cat="imgs">Imágenes Cuprum</button>${t!=="herrajes"?`<button class="btn" type="button" data-cat="pct">% Actualizar por porcentaje</button>`:""}${t==="herrajes"&&Object.keys(window.__DATOS.alias||{}).length?`<button class="btn" type="button" data-cat="alias">Equivalencias de facturas</button>`:""}<button class="btn pri" type="button" data-cat="nuevo">+ ${t==="perfiles"?"Nuevo perfil":t==="herrajes"?"Nuevo herraje":"Nuevo vidrio"}</button></span>` : ""}
     </div>
-    ${banner}${bannerRespaldo(t)}
+    ${banner}
     <div class="cat-resumen">
       <button type="button" class="res bad${st.estado==="pend"?" on":""}" data-est="pend"><b>${c.pend}</b> por confirmar</button>
       <button type="button" class="res bad${st.estado==="sin"?" on":""}" data-est="sin"><b>${c.sin}</b> sin precio</button>
@@ -153,7 +153,7 @@ $("v-cat").addEventListener("click", async e=>{
   if(b.dataset.cat==="pct") porcentaje();
   if(b.dataset.cat==="imgs" && window.IMG) window.IMG.galeria();
   if(b.dataset.cat==="alias") verAlias();
-  if(b.dataset.cat==="deshacer") deshacer(st.tipo);
+  if(b.dataset.cat==="hist") historial();
   if(b.dataset.cat==="subir"){ b.disabled=true; b.textContent="Subiendo…";
     try{ for(const t of Object.keys(TIPOS)) await N.guardarCat(t, CAT[t]); window.__DATOS.cat.origen="nube"; UI.toast("Catálogo subido a la nube"); }
     catch(err){ UI.toast("No se pudo subir: "+err.message, true); }
@@ -303,38 +303,180 @@ async function guardarItem(tipo, x, q){
     const n = (ids.length?Math.max(...ids):0)+1; it.id = tipo==="perfiles" ? "p"+n : n;
     lista = CAT[tipo].concat([it]);
   }
-  await guardarLista(tipo, lista, x ? "Cambios guardados" : "Dado de alta en el catálogo", it);
+  const reg = cambioPrecio ? prepararRegistro(tipo, lista, `${x?"Captura manual":"Alta"} · ${nombreArt(tipo, it)}`, {origen:"manual"}) : {lista, rec:null};
+  const it2 = reg.lista.find(y=>y.id===it.id) || it;
+  if(await guardarLista(tipo, reg.lista, x ? "Cambios guardados" : "Dado de alta en el catálogo", it2)) await guardarRegistro(reg.rec);
 }
 
-/* ---------- Actualización masiva: respaldo + deshacer ---------- */
-const RESP = {}; let respCargado = false;
-async function cargarRespaldos(){
-  if(respCargado || !ADMIN) return; respCargado = true;
-  try{ for(const t of Object.keys(TIPOS)){ const r = await N.leerDoc("respaldo_"+t); if(r && r.json) RESP[t] = r; } }catch(e){ console.warn("Respaldos:", e.message); }
-  if(Object.keys(RESP).length && !$("v-cat").hidden) pintar();
+/* ---------- Historial de precios ----------
+   Cada actualización (factura, cotización, porcentaje o captura manual) queda en precios_historial/{id}
+   con lo que cambió (antes → después) y sus comprobantes (foto o PDF). Cada artículo guarda en «upd» el
+   registro que le dio su precio actual; desde el detalle de la partida se llega a ese registro. */
+const nombreArt = (t,x) => t==="perfiles" ? `${x.clave} · ${x.nombre} · ${x.acabado}` : x.d;
+const mismoPrecio = (a,b) => { const ks = new Set([...Object.keys(a||{}), ...Object.keys(b||{})]); return [...ks].every(k=>Math.abs((+(a||{})[k]||0)-(+(b||{})[k]||0)) < 0.005); };
+let HIST = null;
+// Compara la lista nueva contra la actual, marca los artículos que cambian con el id del registro y arma el registro
+function prepararRegistro(tipo, lista, txt, meta){
+  const id = "h"+Date.now(), prev = new Map(CAT[tipo].map(x=>[String(x.id), x])), items = [];
+  const nueva = lista.map(x=>{
+    const a = prev.get(String(x.id)), pa = a ? precioDe(tipo, a) : null, pn = precioDe(tipo, x);
+    if(a && mismoPrecio(pa, pn)) return x;
+    items.push({id:String(x.id), d:nombreArt(tipo, x), antes:pa, nuevo:pn, ...(a && a.upd ? {upd0:a.upd} : {})});
+    return {...x, upd:id};
+  });
+  return {lista:nueva, rec:items.length ? {id, f:new Date().toISOString(), tipo, txt, origen:"otro", ...(meta||{}), por:N.email, items, comp:[]} : null};
 }
-function bannerRespaldo(t){
-  cargarRespaldos();
-  const r = RESP[t]; if(!r || !ADMIN) return "";
-  const vig = r.rev === (window.__DATOS.cat.rev[t]||0);
-  return `<div class="cat-aviso">Última actualización masiva: <b>${esc(r.txt)}</b> · ${new Date(r.f).toLocaleString("es-MX",{dateStyle:"medium",timeStyle:"short"})}
-    ${vig ? `<button class="btn mini" type="button" data-cat="deshacer">Deshacer</button>` : `<span class="note">(hubo otros cambios después; ya no se puede deshacer automáticamente)</span>`}</div>`;
+async function guardarRegistro(rec){
+  if(!rec) return;
+  try{ await N.histGuardar(rec.id, rec); if(HIST) HIST.unshift(rec); }
+  catch(e){ UI.toast("Se guardaron los precios, pero no el historial: "+e.message, true); }
 }
-/* Guarda una lista nueva del catálogo y deja respaldo de la anterior para poder deshacer */
-async function aplicarMasivo(tipo, lista, txt){
-  const previa = CAT[tipo];
-  const ok = await guardarLista(tipo, lista, txt);
+/* Guarda una lista nueva del catálogo y deja el registro en el historial (con lo que había antes, para poder deshacer) */
+async function aplicarMasivo(tipo, lista, txt, meta){
+  const {lista:nueva, rec} = prepararRegistro(tipo, lista, txt, meta||{origen:"masivo"});
+  const ok = await guardarLista(tipo, nueva, txt);
   if(!ok) return false;
-  const r = {json:JSON.stringify(previa), txt, f:new Date().toISOString(), rev:window.__DATOS.cat.rev[tipo]};
-  try{ await N.escribirDoc("respaldo_"+tipo, r); RESP[tipo] = r; }catch(e){ UI.toast("Se aplicó, pero no se pudo guardar el respaldo para deshacer: "+e.message, true); }
+  await guardarRegistro(rec); window.CATALOGOS.ultimo = rec;
   pintar(); return true;
 }
-async function deshacer(tipo){
-  const r = RESP[tipo]; if(!r) return;
-  if(r.rev !== (window.__DATOS.cat.rev[tipo]||0)){ UI.toast("Hubo cambios después de esa actualización; ya no se puede deshacer automáticamente", true); return; }
-  if(!(await UI.confirmar(`¿Deshacer «${r.txt}»? Los precios de ${TIPOS[tipo].toLowerCase()} regresan a como estaban antes.`, "Sí, deshacer"))) return;
-  const ok = await guardarLista(tipo, JSON.parse(r.json), "Actualización deshecha");
-  if(ok){ try{ await N.escribirDoc("respaldo_"+tipo, {json:"", txt:"", f:"", rev:-1}); }catch(e){} delete RESP[tipo]; pintar(); }
+async function cargarHist(forzar){
+  if(HIST && !forzar) return HIST;
+  HIST = (await N.histListar()).sort((a,b)=>String(b.f).localeCompare(String(a.f)));
+  return HIST;
+}
+const ORIGEN_TXT = {documento:"Documento", porcentaje:"Porcentaje", manual:"Captura manual", masivo:"Actualización masiva", deshacer:"Deshacer", otro:"Actualización"};
+const fechaHora = f => { const d = new Date(f); return isFinite(d) ? d.toLocaleString("es-MX",{dateStyle:"medium", timeStyle:"short"}) : "—"; };
+const sinAc = s => String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+// Pantalla de historial. filtro: {id} abre ese registro; {q} prellena la búsqueda
+async function historial(filtro){
+  filtro = filtro||{};
+  const b = UI.modal(`<div class="mb-head"><h2>Historial de precios</h2><button class="btn" type="button" id="hi-cerrar">Cerrar</button></div><div class="mb-cuerpo" id="hi-cuerpo"><p class="note">Cargando…</p></div>`, true);
+  b.querySelector("#hi-cerrar").onclick = UI.cerrarModal;
+  try{ await cargarHist(true); }catch(e){ b.querySelector("#hi-cuerpo").innerHTML = `<p class="cat-aviso">No se pudo leer el historial: ${esc(e.message)}</p>`; return; }
+  if(filtro.id && HIST.some(r=>r.id===filtro.id)) return verRegistro(b, HIST.find(r=>r.id===filtro.id), filtro.q||"");
+  listaHist(b, filtro.q||"");
+}
+function listaHist(b, q){
+  const cu = b.querySelector("#hi-cuerpo");
+  const pinta = ()=>{
+    const w = sinAc(q).split(/\s+/).filter(Boolean);
+    const l = HIST.filter(r=>{ const t = sinAc([r.txt, r.folio, r.prov, r.doc, TIPOS[r.tipo], fechaHora(r.f), (r.items||[]).map(i=>i.d).join(" ")].join(" ")); return w.every(x=>t.includes(x)); });
+    cu.querySelector("#hi-lista").innerHTML = l.length ? l.map(r=>`<button type="button" class="hi-fila${r.deshecho?" deshecho":""}" data-hi="${esc(r.id)}">
+        <span class="hi-f">${esc(fechaHora(r.f))}</span>
+        <span class="hi-t"><b>${esc(r.txt||"")}</b><small>${esc(TIPOS[r.tipo]||r.tipo)} · ${esc(ORIGEN_TXT[r.origen]||"")}${r.prov?" · "+esc(r.prov):""} · ${(r.items||[]).length} precio(s)</small></span>
+        <span class="hi-m">${(r.comp||[]).length?`<span class="tg ok">📎 ${(r.comp||[]).length}</span>`:r.origen==="documento"?`<span class="tg est">sin comprobante</span>`:""}${r.deshecho?` <span class="tg bad">deshecho</span>`:""}</span></button>`).join("")
+      : `<p class="note" style="padding:10px">${HIST.length?"Ninguna actualización coincide con la búsqueda.":"Todavía no hay actualizaciones registradas. Se registran a partir de ahora."}</p>`;
+  };
+  cu.innerHTML = `<p class="note">Cada actualización de precios con su fecha, el documento del que salieron y lo que cambió. Busque por folio de factura o cotización, proveedor o artículo.</p>
+    <input id="hi-q" type="search" placeholder="Folio, proveedor o artículo" value="${esc(q)}">
+    <div id="hi-lista" class="hi-lista"></div>`;
+  pinta();
+  const inp = cu.querySelector("#hi-q"); inp.oninput = ()=>{ q = inp.value; pinta(); }; if(!q) inp.focus();
+  cu.querySelector("#hi-lista").onclick = e=>{ const f = e.target.closest("[data-hi]"); if(f) verRegistro(b, HIST.find(r=>r.id===f.dataset.hi), q); };
+}
+function verRegistro(b, r, q){
+  const cu = b.querySelector("#hi-cuerpo"), t = r.tipo, actual = new Map(CAT[t].map(x=>[String(x.id), x]));
+  const vr = (a,n) => { const pa = a && (t==="perfiles"?a.precio:t==="vidrios"?(+a.lamina||+a.m2):(+a.pu||+a.ml||+a.m2)), pn = t==="perfiles"?n.precio:t==="vidrios"?(+n.lamina||+n.m2):(+n.pu||+n.ml||+n.m2); return pa ? `${pn>=pa?"+":""}${((pn/pa-1)*100).toFixed(1)}%` : "alta"; };
+  const filas = (r.items||[]).map(i=>{ const x = actual.get(String(i.id)), sigue = x && mismoPrecio(precioDe(t,x), i.nuevo);
+    return `<tr><td>${esc(i.d)}</td><td class="r">${i.antes?esc(precioTxt(t,i.antes)):"—"}</td><td class="r"><b>${esc(precioTxt(t,i.nuevo))}</b></td><td class="r">${vr(i.antes,i.nuevo)}</td><td>${!x?'<span class="tg bad">ya no existe</span>':sigue?'<span class="tg ok">vigente</span>':'<span class="tg est">cambió después</span>'}</td></tr>`; }).join("");
+  cu.innerHTML = `<div class="fila-btns"><button class="btn" type="button" id="hi-volver">← Todas las actualizaciones</button></div>
+    <h3 class="hi-tit">${esc(r.txt||"")}</h3>
+    <p class="note">${esc(fechaHora(r.f))} · ${esc(TIPOS[t]||t)} · ${esc(ORIGEN_TXT[r.origen]||"")}${r.doc?` · ${esc(r.doc)} ${esc(r.folio||"")}`:""}${r.prov?` · ${esc(r.prov)}`:""}${r.fechaDoc?` · fecha del documento ${esc(fechaTxt(r.fechaDoc))}`:""} · ${esc(r.por||"")}</p>
+    ${r.deshecho?`<p class="cat-aviso">Deshecho el ${esc(fechaHora(r.deshecho.f))}: ${r.deshecho.n} precio(s) regresaron a su valor anterior${r.deshecho.saltados?`; ${r.deshecho.saltados} no se tocaron porque cambiaron después`:""}.</p>`:""}
+    <div class="cat-sub"><b>Factura o cotización</b>
+      <div class="hi-comp" id="hi-comp">${(r.comp||[]).map((c,k)=>`<span class="hi-c"><button class="btn mini" type="button" data-ver="${k}">${c.mime==="application/pdf"?"📄":"🖼️"} ${esc(c.nombre)}</button><button class="btn mini danger" type="button" data-quitar="${k}" title="Quitar este archivo">×</button></span>`).join("") || `<span class="note">Sin archivo adjunto.</span>`}</div>
+      <div class="fila-btns"><label class="btn" for="hi-file">Adjuntar foto o PDF</label><input id="hi-file" type="file" accept="image/*,application/pdf" multiple hidden></div>
+      <div id="hi-visor" class="hi-visor"></div></div>
+    <div class="cat-tabla" style="flex:none;max-height:46vh"><table><thead><tr><th>Artículo</th><th class="r">Antes</th><th class="r">Después</th><th class="r">Variación</th><th>Hoy</th></tr></thead><tbody>${filas}</tbody></table></div>
+    ${!r.deshecho && r.origen!=="deshacer" ? `<div class="fila-btns"><button class="btn danger" type="button" id="hi-deshacer">Deshacer esta actualización</button></div>
+      <p class="note">Al deshacer, cada precio regresa a su valor anterior solo si no ha cambiado después; las altas de artículos nuevos no se borran.</p>` : ""}`;
+  cu.querySelector("#hi-volver").onclick = ()=>listaHist(b, q);
+  cu.querySelector("#hi-file").onchange = async e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) await adjuntar(b, r, fs, q); };
+  cu.querySelectorAll("[data-ver]").forEach(x=>x.onclick = ()=>verComprobante(cu.querySelector("#hi-visor"), r.comp[+x.dataset.ver]));
+  cu.querySelectorAll("[data-quitar]").forEach(x=>x.onclick = ()=>quitarComp(b, r, +x.dataset.quitar, q));
+  if(cu.querySelector("#hi-deshacer")) cu.querySelector("#hi-deshacer").onclick = ()=>deshacerRegistro(b, r, q);
+  if((r.comp||[]).length) verComprobante(cu.querySelector("#hi-visor"), r.comp[0]);
+}
+/* Comprobantes: las fotos se reducen (JPEG ≤ 2000 px, < 850 KB); los PDF se guardan tal cual, en pedazos */
+const PARTE = 850000;
+function leerURL(f){ return new Promise((ok,mal)=>{ const fr = new FileReader(); fr.onload = ()=>ok(fr.result); fr.onerror = ()=>mal(fr.error); fr.readAsDataURL(f); }); }
+async function fotoReducida(f){
+  const img = await new Promise((ok,mal)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ()=>mal(new Error("no se pudo leer la imagen")); leerURL(f).then(u=>i.src=u, mal); });
+  let lado = 2000, q = .78, url = "";
+  for(let k=0;k<8;k++){
+    const s = Math.min(1, lado/Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width*s); c.height = Math.round(img.height*s);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
+    url = c.toDataURL("image/jpeg", q); if(url.length < PARTE) return url;
+    if(q > .55) q -= .08; else lado = Math.round(lado*.8);
+  }
+  return url;
+}
+async function adjuntar(b, r, files, q){
+  const cu = b.querySelector("#hi-cuerpo"), aviso = m => { const v = cu.querySelector("#hi-visor"); if(v) v.innerHTML = `<p class="note">${esc(m)}</p>`; };
+  const nuevos = [];
+  try{
+    for(const f of files){
+      const pdf = f.type==="application/pdf" || /\.pdf$/i.test(f.name);
+      if(!pdf && !/^image\//.test(f.type)){ UI.toast(`«${f.name}» no es imagen ni PDF`, true); continue; }
+      if(pdf && f.size > 12e6){ UI.toast(`«${f.name}» pesa más de 12 MB`, true); continue; }
+      aviso(`Subiendo ${f.name}…`);
+      const url = pdf ? await leerURL(f) : await fotoReducida(f), cid = r.id+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      const partes = Math.ceil(url.length/PARTE);
+      for(let i=0;i<partes;i++) await N.compGuardar(`${cid}_${i}`, {hid:r.id, i, data:url.slice(i*PARTE, (i+1)*PARTE)});
+      nuevos.push({id:cid, nombre:f.name, mime:pdf?"application/pdf":"image/jpeg", partes, kb:Math.round(url.length*.75/1024), f:new Date().toISOString()});
+    }
+    if(!nuevos.length){ aviso(""); return; }
+    r.comp = (r.comp||[]).concat(nuevos);
+    await N.histGuardar(r.id, {comp:r.comp});
+    UI.toast(nuevos.length>1 ? `${nuevos.length} archivos adjuntados` : "Archivo adjuntado");
+  }catch(e){ UI.toast("No se pudo adjuntar: "+e.message, true); }
+  verRegistro(b, r, q);
+}
+const urlCache = new Map();
+async function urlComprobante(c){
+  if(urlCache.has(c.id)) return urlCache.get(c.id);
+  const ps = await Promise.all(Array.from({length:c.partes}, (_,i)=>N.compLeer(`${c.id}_${i}`)));
+  if(ps.some(p=>!p)) throw new Error("faltan partes del archivo");
+  let url = ps.map(p=>p.data).join("");
+  if(c.mime==="application/pdf"){ const bin = atob(url.split(",")[1]), a = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); url = URL.createObjectURL(new Blob([a], {type:"application/pdf"})); }
+  urlCache.set(c.id, url); return url;
+}
+async function verComprobante(v, c){
+  if(!v || !c) return; v.innerHTML = `<p class="note">Abriendo ${esc(c.nombre)}…</p>`;
+  try{ const url = await urlComprobante(c);
+    v.innerHTML = (c.mime==="application/pdf" ? `<iframe src="${url}" title="${esc(c.nombre)}"></iframe>` : `<img src="${url}" alt="${esc(c.nombre)}">`)
+      + `<p class="note"><a href="${url}" target="_blank" rel="noopener" download="${esc(c.nombre.replace(/\.[a-z]+$/i,"")+(c.mime==="application/pdf"?".pdf":".jpg"))}">Abrir o descargar</a> · ${c.kb} KB</p>`; }
+  catch(e){ v.innerHTML = `<p class="cat-aviso">No se pudo abrir: ${esc(e.message)}</p>`; }
+}
+async function quitarComp(b, r, k, q){
+  const c = r.comp[k];
+  if(!(await UI.confirmar(`¿Quitar «${c.nombre}» de esta actualización? El archivo se borra y no se puede recuperar.`, "Sí, quitar"))){ historial({id:r.id, q}); return; }
+  try{ for(let i=0;i<c.partes;i++) await N.compBorrar(`${c.id}_${i}`); r.comp = r.comp.filter((_,j)=>j!==k); await N.histGuardar(r.id, {comp:r.comp}); UI.toast("Archivo quitado"); }
+  catch(e){ UI.toast("No se pudo quitar: "+e.message, true); }
+  historial({id:r.id, q});
+}
+// Deshacer un registro: solo regresan los precios que siguen con el valor de esa actualización
+async function deshacerRegistro(b, r, q){
+  const t = r.tipo, porId = new Map((r.items||[]).filter(i=>i.antes).map(i=>[String(i.id), i]));
+  const vuelven = CAT[t].filter(x=>{ const i = porId.get(String(x.id)); return i && mismoPrecio(precioDe(t,x), i.nuevo); });
+  const saltados = porId.size - vuelven.length, altas = (r.items||[]).filter(i=>!i.antes).length;
+  if(!vuelven.length){ UI.toast("Ningún precio sigue con el valor de esa actualización; no hay nada que deshacer", true); return; }
+  if(!(await UI.confirmar(`¿Deshacer «${r.txt}»? ${vuelven.length} precio(s) regresan a su valor anterior.${saltados?` ${saltados} no se tocan porque cambiaron después.`:""}${altas?` Las ${altas} alta(s) no se borran.`:""}`, "Sí, deshacer"))){ historial({id:r.id, q}); return; }
+  const hoy = C.hoyISO(), mot = "Deshecho: "+r.txt;
+  const lista = CAT[t].map(x=>{
+    if(!vuelven.includes(x)) return x;
+    const i = porId.get(String(x.id)), it = JSON.parse(JSON.stringify(x));
+    it.hist = (it.hist||[]).concat([{...precioDe(t,x), f:x.f, por:x.por||"", ...(x.mot?{mot:x.mot}:{})}]).slice(-20);
+    Object.assign(it, i.antes, {f:hoy, por:N.email, mot}); if(i.upd0) it.upd = i.upd0; else delete it.upd;
+    return it;
+  });
+  try{ await N.guardarCat(t, lista); }catch(e){ UI.toast("No se deshizo: "+e.message, true); return; }
+  CAT[t] = lista; window.__DATOS.cat[t] = lista; USO = null; C.recargarCatalogo(); pintar();
+  r.deshecho = {f:new Date().toISOString(), por:N.email, n:vuelven.length, saltados};
+  try{ await N.histGuardar(r.id, {deshecho:r.deshecho}); }catch(e){ UI.toast("Se deshizo, pero no se marcó en el historial: "+e.message, true); }
+  UI.toast(`${vuelven.length} precio(s) regresaron a su valor anterior`);
+  historial({id:r.id, q});
 }
 
 /* ---------- Actualización por porcentaje (perfiles y vidrios) ---------- */
@@ -383,7 +525,7 @@ function porcentaje(){
   q("pc-ok").onclick = async ()=>{
     const {pct, modo, mot} = leer(), s = `${pct>0?"+":""}${pct}%`;
     const m = new Map(base.map(x=>[x, conPct(t, x, pct, modo, "Masivo "+s+(mot?" · "+mot:""))]));
-    await aplicarMasivo(t, CAT[t].map(x=>m.get(x)||x), `${s} a ${base.length} ${TIPOS[t].toLowerCase()}${mot?" · "+mot:""}`);
+    await aplicarMasivo(t, CAT[t].map(x=>m.get(x)||x), `${s} a ${base.length} ${TIPOS[t].toLowerCase()}${mot?" · "+mot:""}`, {origen:"porcentaje"});
   };
 }
 
@@ -404,6 +546,6 @@ function verAlias(){
 }
 
 if(ADMIN){ pintarBadge(); cargarTalleres(); document.querySelectorAll(".solo-admin").forEach(x=>x.hidden=false); }
-window.CATALOGOS = {vista, pintar, aplicarMasivo, precioDe, fechaTxt};
+window.CATALOGOS = {vista, pintar, aplicarMasivo, precioDe, fechaTxt, historial, prepararRegistro, guardarRegistro, cargarHist};
 
 })();
