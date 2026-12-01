@@ -737,8 +737,147 @@ function perfilHPolicarbonato(r, vid){
   r.perfiles.push({key:"poli-h", clave:"PERHC", desc:"Perfil H p/policarbonato (perímetro de cada hoja)", cortes, m:"x", alt:[],
     formula: ps.map(x=>`${x.n} hoja(s) × (2 × ${(+x.w).toFixed(3)} + 2 × ${(+x.h).toFixed(3)})`).join(" + ")});
 }
+/* Perfiles de n mangetes (escalonado + junquillo + tapa bolsa) de la familia de un fijo; L y H en mm. null si la receta no es fijo. */
+function perfilesMangete(p, cfgName, tv, L, H, n){
+  const W = L/1000;
+  if(p.tipo==="scavi"){
+    const F = fijoFamilia(p, cfgName, tv||"SENCILLO"); if(!F) return null;
+    const ok = cp => !cp.tv || cp.tv===(tv||"SENCILLO"), ps = F.cfg.perfiles.filter(ok);
+    const tapa = ps.find(cp=>/^TAPA BOLSA/.test(up(cp.n))) || p.src.configs.flatMap(c=>c.perfiles).find(cp=>/^TAPA BOLSA/.test(up(cp.n)) && ok(cp)), s = F.hEsc;
+    return {sinTapa:!tapa, filas:[F.esc, F.jun, tapa].filter(Boolean).map(cp=>({clave:cp.clave, desc:cp.n, claveReceta:cp.clave, cortes:[{n:s.n*n, len:W/s.d}]}))};
+  }
+  if(p.tipo!=="fijo") return null;
+  const q = re => p.perfiles.find(x=>re.test(x.desc||"")), fs = p.perfiles.find(x=>/^bolsa/i.test(x.desc||"") && x.m==="sup");
+  if(!q(/^escalonado/i)) return null;
+  const len = (fs ? evalF(fs.corte, L, H) : L)/1000;
+  return {sinTapa:!q(/^tapa/i), filas:[q(/^escalonado/i), q(/^junquillo/i), q(/^tapa/i)].filter(Boolean).map(x=>({clave:x.clave, desc:x.desc, base:x, cortes:[{n, len}]}))};
+}
+/* ---------- Mangetes horizontales en fijos (usuario) ----------
+   Cada mangete = escalonado + junquillo + tapa bolsa de la familia del fijo (perfiles de vidrio sencillo o Duovent).
+   opc.mangH = cantidad; opc.mangAlt = "0.80, 0.85, …" alto de cada sección en m, de abajo hacia arriba (opcional; si no, partes iguales). */
+function seccionesMangete(n, A, alt){
+  const a = String(alt||"").split(/[;,\s]+/).map(x=>parseFloat(x)).filter(x=>x>0);
+  return a.length===n+1 ? a : Array(n+1).fill(A/(n+1));
+}
+function aplicarMangetes(r, p, cfgName, L, H, vid, opc){
+  const n = Math.max(0, Math.min(12, parseInt(opc && opc.mangH)||0));
+  if(!n || !r.fijo || !r.vidrio) return;
+  const A = H/1000, M = perfilesMangete(p, cfgName, vid ? vid.tipo : "SENCILLO", L, H, n); if(!M) return;
+  if(M.sinTapa) r.notas.push("Mangetes: la receta no tiene tapa bolsa para este vidrio; agréguela como extra.");
+  M.filas.forEach((f,i)=>r.perfiles.push({alt:[], ...f, key:p.id+":mang:"+i, m:"f-mang", sufijo:"Mangete", calc:true, formula:`${n} mangete(s) × ancho`}));
+  const v = r.vidrio, ps = v.piezas || [{n:v.pzs, w:v.w, h:v.h}], D = Math.max(0, A - ps[0].h), secs = seccionesMangete(n, A, opc.mangAlt), m = new Map();
+  ps.forEach(pz=>secs.forEach(sh=>{ const h = Math.round((sh-D)*1000)/1000, k = pz.w+"x"+h, x = m.get(k) || {n:0, w:pz.w, h}; x.n += pz.n; m.set(k, x); }));
+  v.piezas = [...m.values()]; v.pzs = v.piezas.reduce((a,x)=>a+x.n,0); v.orden = null; v.calcVidrio = true;
+  v.fL = `${v.fL||"ancho"} · ${n} mangete(s): cada sección − ${Math.round(D*1000)} mm`;
+  r.mang = {n, secs};
+  const suma = secs.reduce((a,b)=>a+b,0);
+  if(Math.abs(suma-A) > 0.005) r.notas.push(`Mangetes: las alturas suman ${suma.toFixed(3)} m y el fijo mide ${A.toFixed(3)} m.`);
+  r.notas.push(`Mangetes horizontales: ${n}; vidrio en ${n+1} secciones (alto de la sección − ${Math.round(D*1000)} mm, por validar).`);
+}
+/* ---------- Intermedios en las hojas (usuario): verticales y horizontales por hoja ----------
+   p.intermedioHoja = {clave, desc, d (mm que ocupa el intermedio entre vidrios)}; opc.intV / opc.intH por hoja. */
+function aplicarIntermedios(r, p, opc){
+  const nv = Math.max(0, Math.min(4, parseInt(opc && opc.intV)||0)), nh = Math.max(0, Math.min(4, parseInt(opc && opc.intH)||0));
+  if(!(nv||nh) || !p.intermedioHoja || !r.vidrio) return;
+  const I = p.intermedioHoja, d = (+I.d||20)/1000, v = r.vidrio, ps = v.piezas || [{n:v.pzs, w:v.w, h:v.h}], cortes = [], m = new Map(), r3 = x=>Math.round(x*1000)/1000;
+  ps.forEach(pz=>{ const w2 = r3((pz.w-nv*d)/(nv+1)), h2 = r3((pz.h-nh*d)/(nh+1));
+    if(nv) cortes.push({n:pz.n*nv, len:pz.h});
+    if(nh) cortes.push({n:pz.n*nh*(nv+1), len:w2});
+    const k = w2+"x"+h2, x = m.get(k) || {n:0, w:w2, h:h2}; x.n += pz.n*(nv+1)*(nh+1); m.set(k, x); });
+  r.perfiles.push({key:p.id+":inthoja", clave:I.clave, desc:I.desc||"Intermedio", cortes, m:"inter", alt:[], base:I, calc:true,
+    formula:`por hoja: ${nv} vertical(es) × alto del vidrio${nh?` + ${nh*(nv+1)} horizontal(es) × ancho de vidrio`:""}`});
+  v.piezas = [...m.values()]; v.pzs = v.piezas.reduce((a,x)=>a+x.n,0); v.orden = null; v.calcVidrio = true;
+  r.grid = {cols:nv+1, rows:nh+1};
+  r.notas.push(`Intermedios por hoja: ${nv} vertical(es) y ${nh} horizontal(es) ${I.clave}; vidrio dividido en ${(nv+1)*(nh+1)} por hoja (${Math.round(d*1000)} mm por intermedio, por validar).`);
+}
+/* ---------- Cancel combinado (usuario): varias recetas en una sola partida ----------
+   pd.secciones = [pd de cada receta + fila] (fila 1 = abajo; misma fila = lado a lado, de izquierda a derecha)
+   pd.uniones = {"1-2": "mangete" | "moldura" | "directa"} entre filas consecutivas.
+   mangete = escalonado + junquillo + tapa bolsa de la sección de abajo (sustituye su lado superior y el inferior de la de arriba);
+   moldura = moldura de unión a lo largo de la unión (Mulión exterior A.D.S-70); directa = cada sección completa (puerta + antepecho).
+   s.incl = {menor (m), lado "izq"|"der"}: la sección se dibuja con el lado superior inclinado (se cotiza rectangular). */
+const MOLDURA_UNION = {clave:"22581", desc:"Mulión exterior A.D.S-70 (moldura de unión)"};
+function filasDe(pd){
+  const m = new Map(); (pd.secciones||[]).forEach((s,i)=>{ const f = +s.fila||1; if(!m.has(f)) m.set(f, []); m.get(f).push({s, i}); });
+  return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(([f,ss])=>({f, ss, w:ss.reduce((a,x)=>a+(+x.s.ancho||0),0), h:Math.max(...ss.map(x=>+x.s.alto||0))}));
+}
+const lineaDe = p => p.src ? p.src.linea : (LINEAS.find(l=>prods(l).some(x=>x.id===p.id))||"");
+function unionDefecto(Rlo, Rhi){ return Rlo.every(r=>r && r.fijo) && Rhi.every(r=>r && r.fijo) ? "mangete" : "directa"; }
+function filaPrecio(x, acab){
+  const cat = perfilCat(x.clave, x.acabadoFijo || acab); x.cat = cat; x.ml = x.cortes.reduce((a,c)=>a+c.n*c.len,0);
+  x.pu = cat ? cat.pml : 0; x.precioFuente = cat ? (cat.est==="pend" ? "pend" : "scavi") : "sin"; x.imp = x.ml*x.pu; return x;
+}
+function buildCombinado(pd){
+  const acab = pd.acabado, filas = filasDe(pd), notas = [], perfiles = [], uniones = [];
+  const Rs = pd.secciones.map(s=>buildPartida0({...s, cantidad:1, acabado:s.acabado||acab}));
+  if(!Rs.length || Rs.some(x=>!x)) return null;
+  for(let k=0;k<filas.length-1;k++){
+    const lo = filas[k], hi = filas[k+1], key = lo.f+"-"+hi.f, Rlo = lo.ss.map(x=>Rs[x.i]), Rhi = hi.ss.map(x=>Rs[x.i]);
+    let t = (pd.uniones||{})[key] || unionDefecto(Rlo, Rhi);
+    if(t==="mangete"){
+      const ms = lo.ss.map(x=>{ const r = Rs[x.i]; return perfilesMangete(r.p, r.cfg, r.vidrio.tipo, (+x.s.ancho)*1000, (+x.s.alto)*1000, 1); });
+      if(ms.some(m=>!m) || !Rhi.every(r=>r.fijo)){ notas.push(`Unión ${key}: el mangete solo aplica entre fijos; se usó moldura de unión.`); t = "moldura"; }
+      else {
+        Rlo.forEach(r=>{ r.perfiles = r.perfiles.filter(x=>x.lado!=="sup"); }); Rhi.forEach(r=>{ r.perfiles = r.perfiles.filter(x=>x.lado!=="inf"); });
+        ms.forEach((m,j)=>m.filas.forEach((x,q)=>perfiles.push(filaPrecio({alt:[], ...x, key:`comb:${key}:${j}:${q}`, m:"f-mang", sufijo:"Mangete de unión", calc:true, formula:"unión: ancho de la sección de abajo"}, acab))));
+        if(ms.some(m=>m.sinTapa)) notas.push(`Unión ${key}: la receta no tiene tapa bolsa para este vidrio.`);
+      }
+    }
+    if(t==="moldura"){ const M = pd.moldura || MOLDURA_UNION;
+      perfiles.push(filaPrecio({key:`comb:${key}:mol`, clave:M.clave, desc:M.desc, cortes:[{n:1, len:Math.min(lo.w, hi.w)}], m:"x", alt:[], calc:true, formula:"unión: ancho común"}, acab)); }
+    uniones.push({key, t});
+  }
+  const herrajes = [], usados = {p:new Set(), h:new Set(), v:new Set()};
+  Rs.forEach((r,i)=>{
+    r.perfiles.forEach(x=>perfiles.push({...x, key:"s"+i+":"+x.key, seccion:i}));
+    r.herrajes.forEach(h=>herrajes.push({...h, seccion:i}));
+    r.notas.forEach(n=>notas.push(`${r.p.nombre}: ${n}`));
+    ["p","h","v"].forEach(k=>r.usados[k].forEach(x=>usados[k].add(x)));
+  });
+  perfiles.forEach(x=>{ if(x.cat) usados.p.add(x.cat._k); });
+  const vs = Rs.map(r=>r.vidrio), v0 = vs.find(v=>!v.sinVidrio) || vs[0];
+  if(new Set(vs.filter(v=>!v.sinVidrio).map(v=>String(v.id))).size > 1) notas.push("Las secciones llevan vidrios distintos; la partida muestra el primero.");
+  const sepMl = vs.reduce((a,v)=>a+(v.sep?v.sep.ml:0),0), sepImp = vs.reduce((a,v)=>a+(v.sepImp||0),0);
+  const V = {...v0, piezas:vs.flatMap(v=>v.sinVidrio ? [] : (v.piezas||[{n:v.pzs, w:v.w, h:v.h}])), orden:null,
+    m2:vs.reduce((a,v)=>a+(v.m2||0),0), imp:vs.reduce((a,v)=>a+(v.imp||0),0), sep: sepMl ? {...(vs.find(v=>v.sep)||{}).sep, ml:sepMl} : null, sepImp,
+    calcVidrio:vs.some(v=>v.calcVidrio), sinVidrio:vs.every(v=>v.sinVidrio), medida:vs.every(v=>v.medida==="ok") ? "ok" : "verificar",
+    motivo:[...new Set(vs.map(v=>v.motivo).filter(Boolean))].join(" · ")};
+  V.pzs = V.piezas.reduce((a,x)=>a+x.n,0);
+  const W = Math.max(...filas.map(f=>f.w)), Ht = filas.reduce((a,f)=>a+f.h,0);
+  const sP = perfiles.reduce((a,x)=>a+x.imp,0), sH = herrajes.reduce((a,x)=>a+x.imp,0), sV = V.imp;
+  const UT = {mangete:"mangete", moldura:"moldura de unión", directa:"unión directa"};
+  const composTxt = filas.map((f,k)=>`${k===0?"abajo":k===filas.length-1?"arriba":"fila "+(k+1)}: ${f.ss.map(x=>`${Rs[x.i].p.nombre} ${pd.secciones[x.i].cfg} ${(+x.s.ancho).toFixed(2)} × ${(+x.s.alto).toFixed(2)} m`).join(" + ")}`).join(" · ")
+    + (uniones.length ? " · " + uniones.map(u=>UT[u.t]).join(", ") : "");
+  return {p:{id:"comb", tipo:"combinado", nombre:pd.nombre||"Cancel combinado", src:{linea:[...new Set(Rs.map(r=>lineaDe(r.p)))].filter(Boolean).join(" + ")}},
+    pd, L:W*1000, H:Ht*1000, q:Math.max(1, parseInt(pd.cantidad)||1), acabado:acab, cfg:pd.cfg||"", draw:{code:"", tipo:"combinado"},
+    perfiles, herrajes, vidrio:V, notas, estado:"combinado", sP, sH, sV, unit:sP+sH+sV, rellenoTxt:"",
+    usados:{p:[...usados.p], h:[...usados.h], v:[...usados.v]}, combinado:{filas, Rs, uniones}, composTxt};
+}
+function combSVG(R, VW, VH, SEL, OPC){
+  const padL=14, padR=48, padT=8, padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
+  let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
+  const x0=padL+(aw-fw)/2, y0=padT+(ah-fh)/2, sc=fw/R.L*1000, {filas, Rs} = R.combinado;
+  let s=`<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Elevación del cancel combinado"><defs>`, cuerpo="", acc=0;
+  filas.forEach((f,k)=>{ let ax=0; const yB = y0+fh-acc*sc;
+    f.ss.forEach(({s:sec,i})=>{ const w=(+sec.ancho)*sc, h=(+sec.alto)*sc, x=x0+ax*sc, y=yB-h;
+      let sub = elevSVG(Rs[i], w, h, null, {sub:true}).replace(/^<svg /, `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
+      const I = sec.incl;
+      if(I && +I.menor>0 && +I.menor<+sec.alto){ const dh=((+sec.alto)-(+I.menor))*sc, id="cl"+(++GV);
+        const pts = I.lado==="izq" ? `${x},${y+dh} ${x+w},${y} ${x+w},${y+h} ${x},${y+h}` : `${x},${y} ${x+w},${y+dh} ${x+w},${y+h} ${x},${y+h}`;
+        s += `<clipPath id="${id}"><polygon points="${pts}"/></clipPath>`;
+        sub = `<g clip-path="url(#${id})">${sub}</g><line class="dimline" style="stroke:currentColor;stroke-width:1.4" x1="${x}" y1="${I.lado==="izq"?y+dh:y}" x2="${x+w}" y2="${I.lado==="izq"?y:y+dh}"/>`; }
+      cuerpo += sub; ax += +sec.ancho; });
+    const yt = yB - f.h*sc, xd = x0+fw+12;
+    cuerpo += `<line class="dimline" x1="${xd}" y1="${yt}" x2="${xd}" y2="${yB}"/><line class="dimline" x1="${xd-4}" y1="${yt}" x2="${xd+4}" y2="${yt}"/><line class="dimline" x1="${xd-4}" y1="${yB}" x2="${xd+4}" y2="${yB}"/><text class="dim" x="${xd+6}" y="${(yt+yB)/2}" transform="rotate(90 ${xd+6} ${(yt+yB)/2})" text-anchor="middle">${m3(f.h)} m</text>`;
+    acc += f.h; });
+  s += "</defs>" + cuerpo;
+  const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
+  if(filas.length>1){ const xd=x0+fw+30; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`; }
+  return s+"</svg>";
+}
 function buildPartida(pd, snap){ return conPrecios(snap===undefined ? SNAP : snap, ()=>buildPartida0(pd)); }
 function buildPartida0(pd){
+  if(pd.secciones) return buildCombinado(pd);
   const p = prodById(pd.prodId); if(!p) return null;
   const L = Math.round((+pd.ancho||0)*1000)||1800, H = Math.round((+pd.alto||0)*1000)||1200, q = Math.max(1, parseInt(pd.cantidad)||1);
   const acab = pd.acabado, vid = VIDRIOS.find(v=>String(v.id)===String(pd.vidrioId)) || VIDRIOS[0];
@@ -748,6 +887,8 @@ function buildPartida0(pd){
   const act = activas(condsMosq(conds, tm));
   const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados, acab) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H, acab) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo, acab);
   r.mosq = tm;
+  aplicarIntermedios(r, p, pd.opc);
+  aplicarMangetes(r, p, cfg, L, H, vid, pd.opc);
   perfilHPolicarbonato(r, vid);
   // Extras (como SCAVi): se recalculan con las medidas actuales
   (pd.extras||[]).forEach((ex,i)=>{
@@ -916,8 +1057,12 @@ function renderConds(p){
   if(p && p.tipo==="espejoOpc"){ $("opt-conds").innerHTML = opcionesEspejoHTML(p); $("opt-conds").hidden = false; return; }
   const cs = p ? condsDeConfig(p, st.cfg) : [], mt = p ? mosqTipos(p, st.cfg) : [], sel = tipoMosq(st.conds, mt);
   const mq = mt.length ? `<div class="mosq-grp" role="radiogroup" aria-label="Mosquitero"><span class="mosq-t">Mosquitero</span>${["sin",...mt].map(t=>`<label class="check"><input type="radio" name="mosq" data-mosq="${t}"${sel===t?" checked":""}> ${MOSQ_TXT[t]}</label>`).join("")}</div>` : "";
-  $("opt-conds").innerHTML = mq + cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
-  $("opt-conds").hidden = !cs.length && !mt.length;
+  const esFijo = p && (fijoFamilia(p, st.cfg, ($("in-vid") && (VIDRIOS.find(v=>String(v.id)===$("in-vid").value)||{}).tipo) || "SENCILLO") || p.tipo==="fijo");
+  const conInt = p && p.intermedioHoja, num = (k, max, val) => `<select data-opc="${k}">${Array.from({length:max+1},(_,i)=>`<option value="${i}"${+val===i?" selected":""}>${i}</option>`).join("")}</select>`;
+  const extra = (esFijo ? `<div class="mosq-grp"><span class="mosq-t">Mangetes horizontales</span>${num("mangH", 8, st.opc.mangH||0)}${+st.opc.mangH>0?`<label class="field full">Alto de cada sección (m, de abajo hacia arriba; vacío = iguales)<input data-opc="mangAlt" value="${esc(st.opc.mangAlt||"")}" placeholder="${Array(+st.opc.mangH+1).fill("0.00").join(", ")}"></label>`:""}</div>` : "")
+    + (conInt ? `<div class="mosq-grp"><span class="mosq-t">Intermedios por hoja</span><label class="check">Verticales ${num("intV", 3, st.opc.intV||0)}</label><label class="check">Horizontales ${num("intH", 3, st.opc.intH||0)}</label></div>` : "");
+  $("opt-conds").innerHTML = mq + extra + cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
+  $("opt-conds").hidden = !cs.length && !mt.length && !extra;
 }
 const rowOn = (R,r) => st.sel && (R.fijo ? r.m===st.sel : R.p.tipo==="scavi" ? [...st.sel].some(ch=>r.m.includes(ch)) : r.m===st.sel);
 function alternativas(R, r){
@@ -988,10 +1133,15 @@ function dibFijo(R, x0, y0, fw, fh, f, SEL){
     return o+"</g>"; };
   let o = lado("sup",L.sup,x0,y0,fw,tS) + lado("inf",L.inf,x0,y0+fh-tI,fw,tI) + lado("izq",L.izq,x0,y0+tS,tL,fh-tS-tI) + lado("der",L.der,x0+fw-tR,y0+tS,tR,fh-tS-tI);
   const ix=x0+tL, iy=y0+tS, iw=fw-tL-tR, ih=fh-tS-tI, pw=iw/n;
+  // mangetes: secciones de abajo hacia arriba, proporcionales a sus alturas
+  const M = R.mang, secs = M ? M.secs : [1], tot = secs.reduce((a,b)=>a+b,0), mt = f*1.15, ys = []; let acc = 0;
+  secs.forEach((s,k)=>{ const yB = iy+ih-(acc/tot)*ih, yT = iy+ih-((acc+s)/tot)*ih; ys.push([yT+(k<secs.length-1?mt/2:0), yB-(k>0?mt/2:0)]); acc += s; });
   for(let i=0;i<n;i++){ const x=ix+i*pw, a=i>0?f/2:0, b=i<n-1?f/2:0;
-    o+=`<rect class="glass" x="${x+a+1}" y="${iy+1}" width="${Math.max(1,pw-a-b-2)}" height="${Math.max(1,ih-2)}"/>`;
+    ys.forEach(([yT,yB])=>{ o+=`<rect class="glass" x="${x+a+1}" y="${yT+1}" width="${Math.max(1,pw-a-b-2)}" height="${Math.max(1,yB-yT-2)}"/>`; });
     if(i>0) o+=`<rect class="mem${SEL==="f-mul"?" on":""}" data-m="f-mul" x="${x-f/2}" y="${iy}" width="${f}" height="${ih}"><title>Intermedio</title></rect>`;
-    if(n<=8) o+=`<text class="dim" x="${x+pw/2}" y="${iy+ih/2+4}" text-anchor="middle">${n>1?"F":"FIJO"}</text>`; }
+    if(n<=8) ys.forEach(([yT,yB])=>{ o+=`<text class="dim" x="${x+pw/2}" y="${(yT+yB)/2+4}" text-anchor="middle">${n>1||M?"F":"FIJO"}</text>`; }); }
+  if(M){ acc = 0; secs.slice(0,-1).forEach(s=>{ acc += s; const y = iy+ih-(acc/tot)*ih-mt/2;
+    o+=`<rect class="mem${SEL==="f-mang"?" on":""}" data-m="f-mang" x="${ix}" y="${y}" width="${iw}" height="${mt}"><title>Mangete</title></rect>`; }); }
   return o;
 }
 function renderElev(R){
@@ -1074,7 +1224,8 @@ function rellenoSVG(RL, mem, x, y, w, h, sc){
 }
 function elevSVG(R, VW, VH, SEL, OPC){
   if(R.espejo) return espejoSVG(R, VW, VH, SEL, OPC);
-  const padL=14,padR=34,padT=8,padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
+  if(R.combinado) return combSVG(R, VW, VH, SEL, OPC);
+  const sub = OPC && OPC.sub, padL=sub?0:14, padR=sub?0:34, padT=sub?0:8, padB=sub?0:30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
   let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
   const x0=padL+(aw-fw)/2, y0=padT+(ah-fh)/2, sc=fw/R.L;
   const f=Math.max(6,Math.min(14,55*sc)), hf=Math.max(5,Math.min(11,45*sc));
@@ -1112,6 +1263,9 @@ function elevSVG(R, VW, VH, SEL, OPC){
     for(let i=0;i<n;i++){
       const L=code[i], x=ix+i*pw, ov=hf*.6, lx=x-(i>0?ov:0), lw=pw+(i>0?ov:0)+(i<n-1?ov:0);
       s+=`<rect class="glass" x="${lx+hf}" y="${iy+hf}" width="${lw-2*hf}" height="${ih-2*hf}"/>`;
+      if(R.grid){ const gx=lx+hf, gy=iy+hf, gw=lw-2*hf, gh=ih-2*hf, it=Math.max(2,hf*.6);
+        for(let c=1;c<R.grid.cols;c++) s+=mem("inter", gx+c*gw/R.grid.cols-it/2, gy, it, gh);
+        for(let q=1;q<R.grid.rows;q++) s+=mem("inter", gx, gy+q*gh/R.grid.rows-it/2, gw, it); }
       s+=mem("hh",lx,iy,lw,hf)+mem("hh",lx,iy+ih-hf,lw,hf);
       const lId=(i===0||!has("ht"))?"hc":"ht", rId=(i===n-1||!has("ht"))?"hc":"ht";
       s+=mem(lId,lx,iy+hf,hf,ih-2*hf)+mem(rId,lx+lw-hf,iy+hf,hf,ih-2*hf);
@@ -1147,8 +1301,8 @@ function elevSVG(R, VW, VH, SEL, OPC){
     }
   }
   }
-  const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
-  const xd=x0+fw+12; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`;
+  if(!sub){ const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
+  const xd=x0+fw+12; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`; }
   return vidriar(s+"</svg>", R.vidrio&&R.vidrio.d, R.vidrio&&/duovent/i.test((R.vidrio.tipo||"")+" "+(R.vidrio.d||"")), OPC&&OPC.etiquetas ? etiquetasVidrio(R, s) : null);
 }
 
@@ -1204,7 +1358,7 @@ document.addEventListener("change", e=>{
   if(e.target.dataset.lado){ st.lados[e.target.dataset.lado]=e.target.value; render(); return; }
   if(e.target.dataset.mosq){ st.conds = condsMosq(st.conds, e.target.dataset.mosq); render(); return; }
   if(e.target.dataset.cond){ st.conds[e.target.dataset.cond]=e.target.checked; render(); return; }
-  if(e.target.dataset.opc){ const k=e.target.dataset.opc; st.opc[k] = e.target.type==="checkbox" ? e.target.checked : (/^(n[HV]|relCaras|relAlt|ranuras)$/.test(k) ? +e.target.value : e.target.value);
+  if(e.target.dataset.opc){ const k=e.target.dataset.opc; st.opc[k] = e.target.type==="checkbox" ? e.target.checked : (/^(n[HV]|relCaras|relAlt|ranuras|mangH|intV|intH)$/.test(k) ? +e.target.value : e.target.value);
     if(k==="rel" || k==="relAlt") st.opc.nH = st.opc.rel==="vidrio" ? OPC_DEF.nH : 0;   // el relleno parcial ya trae su intermedio; los del vidrio se eligen aparte
     render(); return; }
   if(e.target.closest(".side")) render();
@@ -1228,7 +1382,7 @@ window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObser
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
-window.__cot = window.COT = {visible, LETRA, build, buildPartida, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
+window.__cot = window.COT = {visible, LETRA, build, buildPartida, filasDe, unionDefecto, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
   alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },

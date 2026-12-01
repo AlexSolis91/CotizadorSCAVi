@@ -72,6 +72,7 @@ function textoHerrajes(R){
 }
 function textoPerfiles(R){
   const t=[];
+  if(R.composTxt) t.push(R.composTxt);
   if(R.mosq && R.mosq!=="sin") t.push("con mosquitero "+R.mosq);
   if(R.fijo) ["sup","izq","der","inf"].forEach(k=>{ if(R.fijo.lados[k]!==C.LADOS_STD[k]) t.push(`${C.LADO_TXT[k].toLowerCase()} con ${C.TIPO_TXT[R.fijo.lados[k]].toLowerCase()}`); });
   R.perfiles.forEach(x=>{ if(x.extra==null && x.claveOrig && x.clave!==x.claveOrig) t.push(`${x.claveOrig} cambiado por ${x.clave}`); });

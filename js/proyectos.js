@@ -122,10 +122,13 @@ function panelPartidas(){
       <h3>${i+1}. ${esc(nombrePartida(pd,R))}</h3>
       <div class="meta2">${pd.ubicacion?`<span>${esc(pd.ubicacion)}</span>`:""}<span>${(+pd.ancho).toFixed(2)} × ${(+pd.alto).toFixed(2)} m</span><span>${pd.cantidad} pza</span><span>${esc(pd.acabado)}</span>${(pd.extras||[]).length?`<span>${pd.extras.length} extra(s)</span>`:""}</div>
       <div class="meta2"><span>P. unitario ${R?mxn(R.unit):"—"}</span><span class="monto">Subtotal ${R?mxn(R.unit*pd.cantidad):"receta no encontrada"}</span></div>
+      ${pd.secciones?`<div class="meta2"><span>Cancel combinado: ${pd.secciones.length} secciones</span></div>`:""}
       <div class="acc"><button class="btn mini" type="button" data-ed="${i}">Editar</button><button class="btn mini" type="button" data-dup="${i}">Duplicar</button>
+        ${pd.secciones?`<button class="btn mini" type="button" data-sepc="${i}">Separar</button>`:`<label class="check sel-comb"><input type="checkbox" data-selc="${i}"> Combinar</label>`}
         <button class="btn mini" type="button" data-up="${i}" ${i?"":"disabled"} aria-label="Subir">↑</button><button class="btn mini" type="button" data-down="${i}" ${i<rows.length-1?"":"disabled"} aria-label="Bajar">↓</button>
         <button class="btn mini danger" type="button" data-del="${i}">Eliminar</button></div></div>`).join("")
-    : `<p class="empty">Este proyecto no tiene partidas. Configure un cancel y use «Agregar partida».</p>`}</div>
+    : `<p class="empty">Este proyecto no tiene partidas. Configure un cancel y use «Agregar partida».</p>`}
+    ${rows.length>1?`<div class="item"><div class="meta2"><span>Para cotizar un cancel que combina varias recetas (p. ej. puerta + antepecho), marque «Combinar» en sus partidas.</span></div><div class="acc"><button class="btn mini pri" type="button" data-accion="combinar" id="btn-comb" disabled>Combinar en un cancel</button></div></div>`:""}</div>
   ${rows.length && P.precios ? (()=>{ const n=C.preciosCambiados(P.precios); return `<div class="item${n?" aviso":""}"><div class="meta2"><span>Precios guardados el ${esc(P.precios.f||"")}</span>${n?`<span><b>${n} precio(s) cambiaron en el catálogo</b></span>`:"<span>Al día con el catálogo</span>"}</div>
       ${n?`<div class="acc"><button class="btn mini pri" type="button" data-accion="act-precios">Actualizar precios</button></div>`:""}</div>`; })() : ""}
   <div class="dr-foot"><div class="tot-proy"><span>${rows.length} partidas · ${rows.reduce((a,x)=>a+(+x.pd.cantidad||0),0)} piezas · costo sin IVA</span><b>${mxn(total)}</b></div>
@@ -136,10 +139,64 @@ function panelPartidas(){
     <button class="btn" type="button" data-imp="laminas" ${rows.length?"":"disabled"}>Láminas de vidrio</button></div></div>`);
 }
 $("btn-partidas").addEventListener("click", panelPartidas);
+$("drawer").addEventListener("change", e=>{ if(e.target.dataset.selc!=null){ const b=$("btn-comb"); if(b) b.disabled = $("drawer").querySelectorAll("[data-selc]:checked").length<2; } });
+
+/* ---------- Cancel combinado: secciones (filas de abajo hacia arriba) y uniones ---------- */
+function modalCombinado(sel, idx){
+  const base = idx!=null ? JSON.parse(JSON.stringify(P.partidas[idx])) : null;
+  const secs = base ? base.secciones : sel.map(i=>JSON.parse(JSON.stringify(P.partidas[i])));
+  if(!base){ const orden=[...secs].sort((a,b)=>(+b.alto)-(+a.alto)); secs.forEach(s=>{ s.fila = orden.indexOf(s)+1; }); }  // por defecto la más alta abajo
+  const st = {nombre: base ? base.nombre : "Cancel combinado", ubicacion: base ? base.ubicacion||"" : (secs.find(s=>s.ubicacion)||{}).ubicacion||"",
+    cantidad: base ? base.cantidad : Math.max(...secs.map(s=>+s.cantidad||1)), uniones: base ? {...(base.uniones||{})} : {}};
+  const Rde = s => C.buildPartida({...s, cantidad:1});
+  const UT = [["mangete","Mangete (escalonado + junquillo + tapa bolsa)"],["moldura","Moldura de unión (Mulión exterior 22581)"],["directa","Directa (cada sección completa)"]];
+  const pinta = () => {
+    const filas = C.filasDe({secciones:secs}), maxF = secs.length;
+    const uni = filas.slice(0,-1).map((f,k)=>{ const hi=filas[k+1], key=f.f+"-"+hi.f, def=C.unionDefecto(f.ss.map(x=>Rde(x.s)), hi.ss.map(x=>Rde(x.s)));
+      const v = st.uniones[key] || def;
+      return `<label class="field full">Unión entre fila ${f.f} y fila ${hi.f}<select data-cu="${key}">${UT.map(([k,t])=>`<option value="${k}"${v===k?" selected":""}>${esc(t)}${k===def?" · sugerida":""}</option>`).join("")}</select></label>`; }).join("");
+    b.querySelector("#cb-cuerpo").innerHTML = `<div class="kv">
+      <label class="field full">Nombre<input id="cb-nom" value="${esc(st.nombre)}"></label>
+      <label class="field">Ubicación<input id="cb-ubi" value="${esc(st.ubicacion)}"></label><label class="field">Cantidad (canceles completos)<input id="cb-q" type="number" min="1" value="${st.cantidad}"></label></div>
+      <p class="note">Fila 1 = abajo. Las secciones con la misma fila van lado a lado, de izquierda a derecha en el orden de la lista.</p>
+      ${secs.map((s,k)=>{ const R=Rde(s); return `<div class="item"><h3>${esc(R?R.p.nombre:s.prodId)} ${esc(s.cfg)} · ${(+s.ancho).toFixed(2)} × ${(+s.alto).toFixed(2)} m</h3>
+        <div class="kv"><label class="field">Fila<select data-cf="${k}">${Array.from({length:maxF},(_,j)=>`<option value="${j+1}"${+s.fila===j+1?" selected":""}>${j+1}${j===0?" (abajo)":""}</option>`).join("")}</select></label>
+        <label class="field">Lado superior inclinado: alto menor (m)<input data-ci="${k}" type="number" step="0.01" min="0" value="${s.incl&&s.incl.menor||""}" placeholder="recto"></label>
+        <label class="field">Lado más bajo<select data-cl="${k}"><option value="der"${!(s.incl&&s.incl.lado==="izq")?" selected":""}>derecho</option><option value="izq"${s.incl&&s.incl.lado==="izq"?" selected":""}>izquierdo</option></select></label></div></div>`; }).join("")}
+      ${uni}
+      <div class="elev-cb">${(()=>{ try{ return C.elevSVG(C.buildPartida(armar()), 420, 300, null); }catch(e){ return ""; } })()}</div>`;
+  };
+  const armar = () => { const filas = C.filasDe({secciones:secs});
+    return {id: base ? base.id : Date.now(), nombre: st.nombre||"Cancel combinado", ubicacion: st.ubicacion, cantidad: Math.max(1, parseInt(st.cantidad)||1),
+      acabado: secs[0].acabado, vidrioId: secs[0].vidrioId, cfg: `${secs.length} secciones`, ancho: Math.max(...filas.map(f=>f.w)), alto: filas.reduce((a,f)=>a+f.h,0),
+      secciones: secs.map(s=>{ const x={...s}; delete x.id; delete x.cantidad; delete x.ubicacion; return x; }), uniones: {...st.uniones}}; };
+  const b = UI.modal(`<h2>${base?"Cancel combinado":"Combinar en un cancel"}</h2><div id="cb-cuerpo"></div>
+    <div class="fila-btns"><button class="btn pri" type="button" id="cb-ok">${base?"Guardar cambios":"Combinar"}</button><button class="btn" type="button" id="cb-no">Cancelar</button></div>`, true);
+  pinta();
+  b.addEventListener("change", e=>{ const t=e.target, ds=t.dataset;
+    if(ds.cf!=null){ secs[+ds.cf].fila=+t.value; st.uniones={}; }
+    else if(ds.ci!=null){ const v=parseFloat(t.value); const s=secs[+ds.ci]; if(v>0) s.incl={menor:v, lado:(s.incl&&s.incl.lado)||"der"}; else delete s.incl; }
+    else if(ds.cl!=null){ const s=secs[+ds.cl]; if(s.incl) s.incl.lado=t.value; }
+    else if(ds.cu!=null) st.uniones[ds.cu]=t.value;
+    else if(t.id==="cb-nom") st.nombre=t.value; else if(t.id==="cb-ubi") st.ubicacion=t.value; else if(t.id==="cb-q") st.cantidad=t.value;
+    pinta(); });
+  b.querySelector("#cb-no").onclick = () => { UI.cerrarModal(); panelPartidas(); };
+  b.querySelector("#cb-ok").onclick = async () => {
+    const pd = armar(); if(!C.buildPartida(pd)){ UI.toast("No se pudo calcular el cancel combinado", true); return; }
+    if(base) P.partidas[idx] = pd;
+    else { const i0 = Math.min(...sel); P.partidas = P.partidas.filter((x,i)=>!sel.includes(i)); P.partidas.splice(i0, 0, pd); }
+    editIdx = null; UI.cerrarModal(); await guardar(true); pintarBarra(); panelPartidas(); UI.toast(base ? "Cancel combinado actualizado" : "Partidas combinadas en un solo cancel"); };
+}
 $("drawer").addEventListener("click", async e=>{
   const t=e.target.closest("button"); if(!t) return;
   if(t.hasAttribute("data-cerrar")){ UI.cerrarDrawer(); return; }
   const d=t.dataset;
+  if(d.ed!=null && P.partidas[+d.ed].secciones){ modalCombinado(null, +d.ed); return; }
+  if(d.sepc!=null){ const i=+d.sepc, c=P.partidas[i];
+    if(!(await UI.confirmar(`¿Separar «${c.nombre||"Cancel combinado"}» en ${c.secciones.length} partidas independientes?`,"Sí, separar"))){ panelPartidas(); return; }
+    const sueltas=c.secciones.map((s,k)=>{ const x=JSON.parse(JSON.stringify(s)); delete x.fila; delete x.incl; x.id=Date.now()+k; x.cantidad=c.cantidad; x.ubicacion=c.ubicacion||x.ubicacion||""; return x; });
+    P.partidas.splice(i,1,...sueltas); editIdx=null; await guardar(true); pintarBarra(); panelPartidas(); return; }
+  if(d.accion==="combinar"){ const sel=[...$("drawer").querySelectorAll("[data-selc]:checked")].map(x=>+x.dataset.selc); if(sel.length>1) modalCombinado(sel, null); return; }
   if(d.ed!=null){ editIdx=+d.ed; C.cargarEnEditor(P.partidas[editIdx]); UI.cerrarDrawer(); pintarBarra(); UI.toast(`Editando partida ${editIdx+1}: cambie lo necesario y pulse «Actualizar partida»`); return; }
   if(d.dup!=null){ const c=JSON.parse(JSON.stringify(P.partidas[+d.dup])); c.id=Date.now(); P.partidas.splice(+d.dup+1,0,c); await guardar(true); panelPartidas(); return; }
   if(d.up!=null||d.down!=null){ const i=+(d.up??d.down), j=d.up!=null?i-1:i+1; [P.partidas[i],P.partidas[j]]=[P.partidas[j],P.partidas[i]]; if(editIdx===i) editIdx=j; else if(editIdx===j) editIdx=i; await guardar(true); panelPartidas(); return; }
