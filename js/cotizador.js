@@ -500,10 +500,21 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados){
    Opciones de la partida (pd.opc): cerco, zoclo inferior, superior (cabezal o un zoclo), intermedios horizontales y
    verticales (cuadrícula), sello, bisagra (libro o de piso), chapa, cierrapuertas y jaladera.
    Medidas en mm. Hoja = L − dW (individual) o (L − dW − centro) ÷ 2 (doble); alto de hoja = H − dH. */
-const OPC_DEF = {cerco:0, zInf:0, zSup:"cab", nH:1, nV:0, sello:true, bis:null, chapa:null, cierra:false, cierraId:null, jal:false, jalId:null};
+const OPC_DEF = {cerco:0, zInf:0, zSup:"cab", nH:1, nV:0, sello:true, bis:null, chapa:null, cierra:false, cierraId:null, jal:false, jalId:null,
+  rel:"vidrio", relOri:"H", relCaras:1, relAlt:1};
+// Relleno de la hoja (duela o louver): perfiles Cuprum, igual que en la receta SCAVi de la S-50
+const RELLENO_DEF = {duela:{clave:"11670", desc:"Duela lisa ligera 4\"", paso:100}, louver:{clave:"66053", desc:"Celosía fija 3\" louver", paso:50},
+  jamba:{clave:"10197", desc:"Jamba lateral lujo"}, pijasPorCelosia:4};
+const REL_ALT_TXT = {1:"toda la hoja", 0.5:"1/2 inferior", 0.25:"1/4 inferior"};
+function textoRelleno(o){ if(!o || o.rel==="vidrio") return "";
+  return o.rel==="duela" ? `Duela ${o.relOri==="V"?"vertical":"horizontal"} ${o.relCaras} cara${o.relCaras>1?"s":""} · ${REL_ALT_TXT[o.relAlt]}` : `Louver · ${REL_ALT_TXT[o.relAlt]}`; }
 function opcPuerta(p, opc){ const M = p.modelo, o = {...OPC_DEF, ...(opc||{})};
   o.bis = o.bis || M.opciones.bisagra.libro; o.chapa = o.chapa || M.opciones.chapa[0]; o.cierraId = o.cierraId || M.opciones.cierra[0]; o.jalId = o.jalId || M.opciones.jaladera[0];
-  o.nH = Math.max(0, Math.min(4, +o.nH||0)); o.nV = Math.max(0, Math.min(4, +o.nV||0)); return o; }
+  o.nH = Math.max(0, Math.min(4, +o.nH||0)); o.nV = Math.max(0, Math.min(4, +o.nV||0));
+  o.rel = ["duela","louver"].includes(o.rel) ? o.rel : "vidrio"; o.relOri = o.relOri==="V" ? "V" : "H"; o.relCaras = +o.relCaras===2 ? 2 : 1;
+  o.relAlt = [0.5,0.25].includes(+o.relAlt) ? +o.relAlt : 1;
+  if(o.rel!=="vidrio" && o.relAlt===1){ o.nH = 0; o.nV = 0; }   // relleno en toda la hoja: no hay vidrio que dividir
+  return o; }
 function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const M = p.modelo, o = opcPuerta(p, opc), hojas = cfg==="AA" ? 2 : 1, r3 = v => Math.round(v)/1000;
   const out = {perfiles:[], herrajes:[], notas:[], estado:(p.configs.find(c=>c.c===cfg)||p.configs[0]).estado, opc:o};
@@ -513,7 +524,11 @@ function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const Wh = hojas===1 ? L - M.hoja.dW : (L - M.hoja.dW - M.hoja.centro)/2, Hh = H - M.hoja.dH;
   const Pt = Wh - 2*cerco.cara;                       // ancho libre entre cercos (largo de zoclo, cabezal e intermedio sin verticales)
   const Hv = Hh - zInf.cara - zSup.cara;              // alto libre entre zoclo y superior (largo del intermedio vertical)
-  const Pw = (Pt - o.nV*M.intermedio.cara)/(o.nV+1), Ph = (Hv - o.nH*M.intermedio.cara)/(o.nH+1);
+  // Relleno: completo (sin vidrio) o en la parte baja hasta un intermedio con su centro a 1/2 o 1/4 del alto de la hoja
+  const RL = {...RELLENO_DEF, ...(M.relleno||{})}, ic = M.intermedio.cara, conRel = o.rel!=="vidrio", parcial = conRel && o.relAlt<1;
+  const Hr = !conRel ? 0 : parcial ? Math.max(0, o.relAlt*Hh - zInf.cara - ic/2) : Hv;   // alto libre del relleno
+  const Hg = !conRel ? Hv : parcial ? Math.max(0, Hv - Hr - ic) : 0;                     // alto libre de la parte de vidrio
+  const Pw = (Pt - o.nV*ic)/(o.nV+1), Ph = (Hg - o.nH*ic)/(o.nH+1);
   const row = (key, x, n, len, f, m, extra) => out.perfiles.push({key:p.id+":"+key, clave:x.clave, desc:x.desc, cortes:[{n:n*hojas, len:r3(len)}], formula:f, m, calc:true, alt:[], base:x, ...(extra||{})});
   // Marco batiente: se quita con bisagra de piso (la puerta abre hacia adentro y hacia afuera, sin tope)
   if(!piso){ row("marco-sup", M.marco, 1/hojas, L - M.marco.dSup, `L − ${M.marco.dSup}`, "sup"); row("marco-lat", M.marco, 2/hojas, H, "H", "lat"); }
@@ -522,23 +537,41 @@ function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   row("zinf", {...zInf, desc:zInf.desc+" (inferior)"}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hinf", {opcKey:"zInf", opcOps:opsZ, opcVal:String(o.zInf)});
   row("zsup", {...zSup, desc:zSup.desc+(o.zSup==="cab"?"":" (superior)")}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hh",
       {opcKey:"zSup", opcOps:[{clave:M.cabezal.clave, desc:M.cabezal.desc, val:"cab"}].concat(opsZ), opcVal:String(o.zSup)});
-  if(o.nV) row("int-v", {...M.intermedio, desc:M.intermedio.desc+" vertical"}, o.nV, Hv, `entre zoclo y ${o.zSup==="cab"?"cabezal":"zoclo superior"}`, "inter");
+  if(o.nV) row("int-v", {...M.intermedio, desc:M.intermedio.desc+" vertical"}, o.nV, Hg, `entre ${parcial?"intermedio del relleno":"zoclo"} y ${o.zSup==="cab"?"cabezal":"zoclo superior"}`, "inter");
+  if(parcial) row("int-rel", {...M.intermedio, desc:M.intermedio.desc+` horizontal (sobre el ${o.rel})`}, 1, Pt, `hoja − 2 × ${cerco.cara} · centro a ${o.relAlt===0.5?"1/2":"1/4"} del alto`, "inter");
   if(o.nH){ // con verticales, el horizontal va en tramos entre cerco e intermedio (+ inserción en cada intermedio vertical)
     const ins = M.intermedio.insercion||0;
     if(!o.nV) row("int-h", {...M.intermedio, desc:M.intermedio.desc+" horizontal"}, o.nH, Pt, `hoja − 2 × ${cerco.cara}`, "inter");
     else { row("int-h-o", {...M.intermedio, desc:M.intermedio.desc+" horizontal (orilla)"}, o.nH*2, Pw + ins, `tramo + ${ins}`, "inter");
            if(o.nV>1) row("int-h-c", {...M.intermedio, desc:M.intermedio.desc+" horizontal (centro)"}, o.nH*(o.nV-1), Pw + 2*ins, `tramo + ${2*ins}`, "inter"); }
   }
-  const nVid = (o.nH+1)*(o.nV+1), jq = M.junquillo[tv==="DUOVENT"?"DUOVENT":"SENCILLO"] || M.junquillo.SENCILLO;
-  row("jun-h", {...jq, desc:jq.desc+" horizontal"}, 4*nVid, Pw - M.junq.dW, `ancho de vidrio libre − ${M.junq.dW} · 4 por vidrio`, "jun");
-  row("jun-v", {...jq, desc:jq.desc+" vertical"}, 4*nVid, Ph + M.junq.mH, `alto libre + ${M.junq.mH} · 4 por vidrio`, "jun");
+  const nVid = Hg>0 ? (o.nH+1)*(o.nV+1) : 0, jq = M.junquillo[tv==="DUOVENT"?"DUOVENT":"SENCILLO"] || M.junquillo.SENCILLO;
+  if(nVid){ row("jun-h", {...jq, desc:jq.desc+" horizontal"}, 4*nVid, Pw - M.junq.dW, `ancho de vidrio libre − ${M.junq.dW} · 4 por vidrio`, "jun");
+            row("jun-v", {...jq, desc:jq.desc+" vertical"}, 4*nVid, Ph + M.junq.mH, `alto libre + ${M.junq.mH} · 4 por vidrio`, "jun"); }
+  // Duela: va como un vidrio (junquillos y vinil); piezas a cada 10 cm, × 2 si es a 2 caras
+  const dw = Pt - M.vidrio.dW, dh = Hr - M.vidrio.dH;
+  let nRel = 0;
+  if(o.rel==="duela" && Hr>0){
+    row("jun-h-r", {...jq, desc:jq.desc+" horizontal (duela)"}, 4, Pt - M.junq.dW, `ancho libre − ${M.junq.dW} · 4 por relleno`, "jun");
+    row("jun-v-r", {...jq, desc:jq.desc+" vertical (duela)"}, 4, Hr + M.junq.mH, `alto de la duela + ${M.junq.mH} · 4 por relleno`, "jun");
+    const ori = o.relOri==="V", n = Math.ceil((ori ? dw : dh)/RL.duela.paso - 1e-6); nRel = n*o.relCaras;
+    row("duela", {clave:RL.duela.clave, desc:RL.duela.desc+(ori?" vertical":" horizontal")+(o.relCaras>1?" (2 caras)":"")}, nRel, ori ? dh : dw,
+        `${ori?"alto":"ancho"} libre − ${ori?M.vidrio.dH:M.vidrio.dW} · 1 cada ${RL.duela.paso/10} cm${o.relCaras>1?" × 2 caras":""}`, "rel");
+  }
+  // Louver: celosías al ancho libre, una cada 5 cm del alto libre; 2 jambas laterales por hoja; sin junquillos en esa sección
+  if(o.rel==="louver" && Hr>0){
+    nRel = Math.floor(Hr/RL.louver.paso + 1e-6);
+    row("louver", {clave:RL.louver.clave, desc:RL.louver.desc}, nRel, Pt, `ancho libre · ${nRel} en ${(Hr/1000).toFixed(3)} m (1 cada ${RL.louver.paso/10} cm)`, "rel");
+    row("jamba", {clave:RL.jamba.clave, desc:RL.jamba.desc}, 2, Hr, "alto libre del louver", "rel");
+  }
   if(o.sello) row("sello", M.sello, 1, Wh - M.sello.dW, `hoja − ${M.sello.dW}`, "hinf");
   // Vidrio
-  const vw = (Pw - M.vidrio.dW)/1000, vh = (Ph - M.vidrio.dH)/1000;
-  out.vidrio = {pzs:nVid*hojas, w:vw, h:vh, piezas:[{n:nVid*hojas, w:Math.round(vw*1000)/1000, h:Math.round(vh*1000)/1000}], fL:`libre − ${M.vidrio.dW}`, fH:`libre − ${M.vidrio.dH}`};
+  const vw = nVid ? (Pw - M.vidrio.dW)/1000 : 0, vh = nVid ? (Ph - M.vidrio.dH)/1000 : 0;
+  out.vidrio = {pzs:nVid*hojas, w:vw, h:vh, piezas: nVid ? [{n:nVid*hojas, w:Math.round(vw*1000)/1000, h:Math.round(vh*1000)/1000}] : [], fL:`libre − ${M.vidrio.dW}`, fH:`libre − ${M.vidrio.dH}`, sinVidrio:!nVid};
   out.grid = {cols:o.nV+1, rows:o.nH+1};
+  if(conRel) out.relleno = {tipo:o.rel, ori:o.relOri, caras:o.relCaras, alt:o.relAlt, Hr, Hg, Hv, ic, n:nRel, txt:textoRelleno(o)};
   // Herrajes (cantidades de la receta SCAVi; por intermedio = cada pieza de intermedio)
-  const nInt = (o.nH + o.nV)*hojas, perim = 2*nVid*hojas*(vw+vh);
+  const nInt = (o.nH + o.nV + (parcial?1:0))*hojas, perim = 2*nVid*hojas*(vw+vh) + (o.rel==="duela" && Hr>0 ? 2*hojas*(dw+dh)/1000 : 0);
   const hCat = (id, qty, nota, tags) => { const h = HERR.get(String(id)), t = [].concat(tags||[]);
     if(!h){ out.herrajes.push({clave:"", desc:(nota||"Herraje")+" (no encontrado en el catálogo)", cantTxt:"—", puTxt:"—", imp:0, tags:["sin precio"]}); return; }
     const ml = qty.ml||0, pz = qty.pz||0, cant=[], pu=[]; let imp=0;
@@ -549,18 +582,21 @@ function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const cfgH = M.herrajes[hojas===2?"AA":"A"];
   cfgH.forEach(x=>{
     if(x.marco && piso) return;
-    if(x.porVidrio){ hCat(x.id, {ml:perim}, x.nota||"2 × perímetro de cada vidrio"); return; }
+    if(x.porVidrio){ if(perim>0) hCat(x.id, {ml:perim}, x.nota||("2 × perímetro de cada vidrio"+(o.rel==="duela"?" y de la duela":""))); return; }
     if(x.mV || x.mH){ hCat(x.id, {ml:((x.mV||0)*H + (x.mH||0)*L)/1000}, x.nota); return; }
     const q = (x.q||0) + (x.porIntermedio||0)*nInt + (x.porCalza? 0:0); if(q>0) hCat(x.id, {pz:q}, x.nota);
   });
-  hCat(M.opciones.calza, {pz:2*nVid*hojas}, "2 por vidrio");
+  if(nVid) hCat(M.opciones.calza, {pz:2*nVid*hojas}, "2 por vidrio");
+  if(o.rel==="louver" && nRel){ const pija = [...HERR.values()].find(h=>/PIJA CABEZA FIJADORA 10\s*x\s*1\s*$/i.test(h.d||""));
+    if(pija) hCat(pija.id, {pz:RL.pijasPorCelosia*nRel*hojas}, `${RL.pijasPorCelosia} por celosía`);
+    else out.herrajes.push({clave:"", desc:"Pija cabeza fijadora 10x1 (no encontrada en el catálogo)", cantTxt:"—", puTxt:"—", imp:0, tags:["sin precio"]}); }
   // Bisagra: libro según m² de la hoja (2 / 3 / 4); de piso, una por hoja
   if(piso) hCat(o.bis, {pz:hojas}, "1 por hoja · sin marco batiente");
   else { const a = (Wh/1000)*(Hh/1000), nB = a>3?4 : a>2.64?3 : 2; hCat(o.bis, {pz:nB*hojas}, `${nB} por hoja (${a.toFixed(2)} m²)`); }
   hCat(o.chapa, {pz:1});
   if(o.cierra) hCat(o.cierraId, {pz:hojas}, "cierrapuertas aéreo");
   if(o.jal) hCat(o.jalId, {pz:hojas}, "jaladera");
-  out.notas.push(`Hoja ${Math.round(Wh)} × ${Math.round(Hh)} mm · ${nVid*hojas} vidrio(s) · cortes calculados con las cotas del catálogo Cuprum (por validar).`);
+  out.notas.push(`Hoja ${Math.round(Wh)} × ${Math.round(Hh)} mm · ${nVid*hojas} vidrio(s)${conRel?" · "+textoRelleno(o):""} · cortes calculados con las cotas del catálogo Cuprum (por validar).`);
   if(tv==="DUOVENT") out.notas.push("Duovent: junquillo doble vidrio 12603; descuentos de vidrio de vidrio sencillo (por validar).");
   return out;
 }
@@ -627,6 +663,7 @@ function buildPartida0(pd){
   });
   r.herrajes.forEach(x=>{ const h=x.hid && HERR.get(x.hid); if(h && h.est==="pend" && !x.tags.includes("precio por confirmar")) x.tags.push("precio por confirmar"); });
   const v=r.vidrio; v.id=vid.id; v.d=vid.d; v.tipo=vid.tipo; v.pu=vid.m2; v.pend = vid.est==="pend";
+  r.rellenoTxt = r.relleno ? r.relleno.txt : "";
   r.usados = {p:[...new Set(r.perfiles.filter(x=>x.cat).map(x=>x.cat._k))], h:[...new Set(r.herrajes.map(x=>x.hid).filter(Boolean))], v:[String(vid.id)]};
   if(!v.piezas) v.piezas=[{n:v.pzs, w:v.w, h:v.h}];
   v.m2=v.piezas.reduce((a,x)=>a+x.n*x.w*x.h,0); v.imp=v.m2*v.pu;
@@ -741,8 +778,13 @@ function opcionesPuertaHTML(p){
   return `<div class="opc-puerta">
     <span class="mosq-t">Opciones de la puerta</span>
     <p class="note full">Cerco, zoclo inferior y superior: toque el perfil en la elevación o en el detalle de la partida para cambiarlo.</p>
-    <label class="field">Intermedios horizontales${sel("nH", [0,1,2,3,4].map(n=>[n,n]), o.nH)}</label>
-    <label class="field">Intermedios verticales${sel("nV", [0,1,2,3,4].map(n=>[n,n]), o.nV)}</label>
+    <label class="field full">Relleno de la hoja${sel("rel", [["vidrio","Vidrio"],["duela","Duela"],["louver","Louver"]], o.rel)}</label>
+    ${o.rel==="duela"?`<label class="field">Orientación${sel("relOri", [["H","Horizontal"],["V","Vertical"]], o.relOri)}</label>
+    <label class="field">Caras${sel("relCaras", [[1,"1 cara"],[2,"2 caras"]], o.relCaras)}</label>`:""}
+    ${o.rel!=="vidrio"?`<label class="field full">Altura del ${o.rel}${sel("relAlt", [[1,"Toda la hoja (sin vidrio)"],[0.5,"1/2 inferior + intermedio"],[0.25,"1/4 inferior + intermedio"]], o.relAlt)}</label>`:""}
+    ${o.rel!=="vidrio"&&o.relAlt===1 ? `<p class="note full">Sin vidrio: el tipo de vidrio y los intermedios quedan bloqueados.</p>` : `
+    <label class="field">Intermedios horizontales${o.rel!=="vidrio"?" (vidrio)":""}${sel("nH", [0,1,2,3,4].map(n=>[n,n]), o.nH)}</label>
+    <label class="field">Intermedios verticales${o.rel!=="vidrio"?" (vidrio)":""}${sel("nV", [0,1,2,3,4].map(n=>[n,n]), o.nV)}</label>`}
     <label class="check"><input type="checkbox" data-opc="sello"${o.sello?" checked":""}> Sello de hermeticidad ${esc(M.sello.clave)}</label>
     <label class="field full">Bisagra${sel("bis", bis, o.bis)}</label>
     <label class="field full">Cerradura${sel("chapa", M.opciones.chapa.map(id=>[id, nom(id)]), o.chapa)}</label>
@@ -883,6 +925,19 @@ function herrHojaSVG(lista, x, y, w, h, k, izq){
   if(T.has("maroma")) s += `<rect class="hwk" x="${ox-d*3-.8}" y="${y+3}" width="1.6" height="5"/>`;
   return s;
 }
+// Duela (tablas a cada 10 cm, horizontales o verticales) o louver (celosías a cada 5 cm entre dos jambas) a escala
+function rellenoSVG(RL, mem, x, y, w, h, sc){
+  if(!(w>0 && h>0)) return "";
+  let s = mem("rel", x, y, w, h), d = "";
+  if(RL.tipo==="duela"){ const p = Math.max(2.5, 100*sc);
+    if(RL.ori==="V") for(let xx=x+p; xx<x+w-1; xx+=p) d += `M${xx.toFixed(1)} ${y.toFixed(1)}V${(y+h).toFixed(1)}`;
+    else for(let yy=y+p; yy<y+h-1; yy+=p) d += `M${x.toFixed(1)} ${yy.toFixed(1)}H${(x+w).toFixed(1)}`;
+    return s + `<path class="rlin" d="${d}"/>`; }
+  const jw = Math.max(1.5, 15.88*sc), p = Math.max(2, 50*sc);
+  s += mem("rel", x, y, jw, h) + mem("rel", x+w-jw, y, jw, h);
+  for(let yy=y+p*.5; yy<y+h-.5; yy+=p) d += `M${(x+jw).toFixed(1)} ${(yy-p*.3).toFixed(1)}L${(x+w-jw).toFixed(1)} ${(yy-p*.3).toFixed(1)}M${(x+jw).toFixed(1)} ${(yy+p*.25).toFixed(1)}L${(x+w-jw).toFixed(1)} ${(yy+p*.25).toFixed(1)}`;
+  return s + `<path class="rlin lv" d="${d}"/>`;
+}
 function elevSVG(R, VW, VH, SEL, OPC){
   const padL=14,padR=34,padT=8,padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
   let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
@@ -933,7 +988,11 @@ function elevSVG(R, VW, VH, SEL, OPC){
     for(let i=0;i<n;i++){
       const x=ix+i*pw, w=pw;
       if(i>0 && has("inter") && R.p.tipo!=="puertaOpc") s+=mem("inter",x-f/2,iy,f,ih);   // en la Batiente S50 doble no hay parteluz
-      s+=panes(x+hf,iy+hf,w-2*hf,ih-2*hf);
+      if(R.relleno){ // relleno (duela / louver) abajo; vidrio arriba separado por el intermedio
+        const RLL=R.relleno, ax=x+hf, aw=w-2*hf, ph=ih-2*hf, rh=ph*RLL.Hr/RLL.Hv, ip=RLL.Hg>0?Math.max(2,ph*RLL.ic/RLL.Hv):0, gh=RLL.Hg>0?ph-rh-ip:0;
+        if(gh>0){ s+=panes(ax,iy+hf,aw,gh); s+=mem("inter",ax,iy+hf+gh,aw,ip); }
+        s+=rellenoSVG(RLL, mem, ax, iy+hf+gh+ip, aw, rh, sc);
+      } else s+=panes(x+hf,iy+hf,w-2*hf,ih-2*hf);
       s+=mem("hh",x,iy,w,hf)+mem(has("hinf")?"hinf":"hh",x,iy+ih-hf,w,hf)+mem("hc",x,iy+hf,hf,ih-2*hf)+mem("hc",x+w-hf,iy+hf,hf,ih-2*hf);
       const L=code[i];
       if(L==="P") s+=`<path class="glyph" stroke-dasharray="5 4" d="M${x+hf} ${iy+hf}L${x+w/2} ${iy+ih-hf}L${x+w-hf} ${iy+hf}"/>`;
@@ -959,6 +1018,7 @@ function render(){
   const p=prodById(st.prod), ok = p && prods(st.linea).includes(p);
   renderCfgs(ok?p:null); renderConds(ok?p:null);
   R = ok ? build() : null;
+  $("in-vid").disabled = !!(R && R.vidrio && R.vidrio.sinVidrio);   // puerta con duela/louver en toda la hoja: no lleva vidrio
   if(R){
     const conf=p.configs.find(c=>c.c===st.cfg);
     const fuente = p.fuente==="scavi" ? `precios del catálogo SCAVi (exportado ${SC.exportado})` : `${p.fuente==="classic"?"Manual Eurovent Classic":"Manual Eurovent Premium"}, pág. PDF ${p.pdf} · precios SCAVi donde existe la clave`;
@@ -1001,7 +1061,9 @@ document.addEventListener("change", e=>{
   if(e.target.dataset.lado){ st.lados[e.target.dataset.lado]=e.target.value; render(); return; }
   if(e.target.dataset.mosq){ st.conds = condsMosq(st.conds, e.target.dataset.mosq); render(); return; }
   if(e.target.dataset.cond){ st.conds[e.target.dataset.cond]=e.target.checked; render(); return; }
-  if(e.target.dataset.opc){ const k=e.target.dataset.opc; st.opc[k] = e.target.type==="checkbox" ? e.target.checked : (/^n[HV]$/.test(k) ? +e.target.value : e.target.value); render(); return; }
+  if(e.target.dataset.opc){ const k=e.target.dataset.opc; st.opc[k] = e.target.type==="checkbox" ? e.target.checked : (/^(n[HV]|relCaras|relAlt)$/.test(k) ? +e.target.value : e.target.value);
+    if(k==="rel" || k==="relAlt") st.opc.nH = st.opc.rel==="vidrio" ? OPC_DEF.nH : 0;   // el relleno parcial ya trae su intermedio; los del vidrio se eligen aparte
+    render(); return; }
   if(e.target.closest(".side")) render();
 });
 document.addEventListener("input", e=>{ if(e.target.matches(".side input[type=number]")) render(); });

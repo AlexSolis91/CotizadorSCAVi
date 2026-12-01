@@ -40,8 +40,9 @@ function recopilar(rows){
     R.herrajes.forEach(h=>{ if(!h.qty) return; const k=h.hid||h.clave||h.desc;
       if(!herr.has(k)) herr.set(k,{hid:h.hid, clave:h.clave, desc:h.desc.split(" → ").pop().replace(/ · \d+ por hoja.*$/,""), ml:0, pz:0, m2:0, cart:0});
       const H=herr.get(k); ["ml","pz","m2","cart"].forEach(u=>{ if(h.qty[u]) H[u]+=h.qty[u]*q; }); });
-    const v=R.vidrio; const kv=v.d; if(!vid.has(kv)) vid.set(kv,{d:v.d, tipo:v.tipo, m2:0, piezas:0, cortes:[]}); const V=vid.get(kv); V.m2+=v.m2*q; V.piezas+=v.pzs*q;
-    (v.piezas||[{n:v.pzs,w:v.w,h:v.h}]).forEach(x=>V.cortes.push({ref:ubi, n:x.n*q, w:x.w, h:x.h, calc:!!v.calcVidrio}));
+    const v=R.vidrio; const kv=v.d;
+    if(v.pzs>0){ if(!vid.has(kv)) vid.set(kv,{d:v.d, tipo:v.tipo, m2:0, piezas:0, cortes:[]}); const V=vid.get(kv); V.m2+=v.m2*q; V.piezas+=v.pzs*q;
+    (v.piezas||[{n:v.pzs,w:v.w,h:v.h}]).forEach(x=>V.cortes.push({ref:ubi, n:x.n*q, w:x.w, h:x.h, calc:!!v.calcVidrio})); }   // puerta sin vidrio (duela/louver): no entra a la lista
   });
   return {perf:[...perf.values()], herr:[...herr.values()], vid:[...vid.values()]};
 }
@@ -151,7 +152,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;color:#14212b;font-size:9.6pt;line-
 .contact{display:flex;gap:20pt;font-size:9pt}.contact .lbl{display:block;font-size:7.5pt;letter-spacing:.1em;text-transform:uppercase;color:#5b6a76}
 .footer{position:absolute;bottom:0;left:0;right:0;padding:9pt .6in;border-top:1px solid #d9e1e7;display:flex;justify-content:space-between;font-size:8pt;color:#5b6a76}.footer b{color:#0f2a3d}
 /* elevación */
-.mem{fill:#b9c3c8;stroke:#0f2a3d;stroke-width:.6}.glass{fill:#d7ebf3;stroke:#8fb7c9;stroke-width:.6}.glyph{stroke:#0f2a3d;stroke-width:1.2;fill:none;opacity:.6}.hw{fill:#7b8a96;stroke:#0f2a3d;stroke-width:.5}.hwk{fill:#0f2a3d}.hwl{stroke:#0f2a3d;stroke-width:1;fill:none}
+.mem{fill:#b9c3c8;stroke:#0f2a3d;stroke-width:.6}.glass{fill:#d7ebf3;stroke:#8fb7c9;stroke-width:.6}.glyph{stroke:#0f2a3d;stroke-width:1.2;fill:none;opacity:.6}.hw{fill:#7b8a96;stroke:#0f2a3d;stroke-width:.5}.rlin{stroke:#0f2a3d;stroke-width:.5;fill:none;opacity:.45}.rlin.lv{stroke-width:.8;opacity:.6}.hwk{fill:#0f2a3d}.hwl{stroke:#0f2a3d;stroke-width:1;fill:none}
 .dim{font:500 9px "Segoe UI",Arial,sans-serif;fill:#5b6a76}.dimline{stroke:#5b6a76;stroke-width:.6}.jq{fill:#2f8fb5}.lado-zoclo .mem{fill:#d3dae0}`;
 const CSS_COT=`.thead,.partida{display:grid;grid-template-columns:24pt 1fr 34pt 74pt 80pt 1.55in;gap:0 8pt}
 .thead{margin-top:12pt;border-bottom:1.5pt solid #0f2a3d;padding:0 0 3pt;font-size:7.6pt;letter-spacing:.08em;text-transform:uppercase;color:#5b6a76}
@@ -223,7 +224,7 @@ function cotizacion(venta, medios){
     const esp=[R.p.src?R.p.src.linea:pd.linea, "Acabado "+R.acabado].join(" · ");
     return `<div class="partida"><div><div class="n">${i+1}</div></div>
       <div>${pd.ubicacion?`<div class="ubi">${E(pd.ubicacion)}</div>`:""}<div class="desc">${E(R.p.nombre)} ${E(pd.cfg)}</div>
-        <div class="esp">${E(esp)}</div><div class="esp"><b>Vidrio:</b> ${E(R.vidrio.d)}</div>${herr?`<div class="esp"><b>Herrajes:</b> ${E(herr)}</div>`:""}${perf?`<div class="esp"><b>Perfiles:</b> ${E(perf)}</div>`:""}
+        <div class="esp">${E(esp)}</div><div class="esp"><b>Vidrio:</b> ${R.vidrio.sinVidrio?"Sin vidrio":E(R.vidrio.d)+(R.rellenoTxt?" (parte superior)":"")}</div>${R.rellenoTxt?`<div class="esp"><b>Relleno:</b> ${E(R.rellenoTxt)}</div>`:""}${herr?`<div class="esp"><b>Herrajes:</b> ${E(herr)}</div>`:""}${perf?`<div class="esp"><b>Perfiles:</b> ${E(perf)}</div>`:""}
         <span class="med">${n2(pd.ancho)} × ${n2(pd.alto)} m</span></div>
       <div class="c cant">${cant}</div><div class="r pu">${fmt(pu)}</div><div class="r st">${fmt(st)}</div>
       <div class="img">${C.elevSVG(R, 300, 215, null)}</div></div>`;
