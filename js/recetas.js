@@ -111,8 +111,24 @@ function defSCAVi(p){
     <p class="note">Separador Duovent ${esc(p.src.sep||"—")}: ${mxn(p.src.sepPrecio||0)}/ml · ${c.sepV||0}×alto + ${c.sepH||0}×ancho ${editable()?`<button class="btn mini" type="button" data-ed="sg" data-i="0">Editar</button>`:""}</p></section>`;
 }
 
+/* ---------- Puerta con opciones: resumen de solo consulta (cambios por chat) ---------- */
+function defPuertaOpc(p){
+  const M=p.modelo, hn=id=>{ const h=C.HERR.get(String(id)); return h?h.d:"#"+id; }, pf=x=>`${esc(x.clave)} ${esc(x.desc)} (cara ${x.cara} mm)`;
+  return `<section class="rec-sec"><div class="rec-sh"><h3>Puerta con opciones</h3></div>
+    <p class="note">Los perfiles, cortes, vidrios y herrajes se calculan según las opciones que se eligen en la partida. Las cotas salen del catálogo Cuprum (por validar). Cambios a esta receta: por el chat.</p>
+    <ul class="hist"><li><b>Marco:</b> ${esc(M.marco.clave)} ${esc(M.marco.desc)} · L − ${M.marco.dSup} arriba, H a los lados · se quita con bisagra de piso</li>
+      <li><b>Hoja:</b> L − ${M.hoja.dW} (doble: (L − ${M.hoja.dW} − ${M.hoja.centro}) ÷ 2) × H − ${M.hoja.dH}</li>
+      <li><b>Cercos:</b> ${M.cercos.map(pf).join(" · ")}</li><li><b>Zoclos:</b> ${M.zoclos.map(pf).join(" · ")}</li>
+      <li><b>Cabezal:</b> ${pf(M.cabezal)} · <b>Intermedio:</b> ${pf(M.intermedio)}</li>
+      <li><b>Junquillo:</b> sencillo ${esc(M.junquillo.SENCILLO.clave)} · Duovent ${esc(M.junquillo.DUOVENT.clave)} · 4 horizontales y 4 verticales por vidrio</li>
+      <li><b>Vidrio:</b> espacio libre − ${M.vidrio.dW} × espacio libre − ${M.vidrio.dH} mm · <b>Sello:</b> ${esc(M.sello.clave)} hoja − ${M.sello.dW}</li>
+      <li><b>Bisagra:</b> ${esc(hn(M.opciones.bisagra.libro))} (2/3/4 por hoja según m²) · de piso: ${M.opciones.bisagra.piso.map(hn).map(esc).join(", ")}</li>
+      <li><b>Cerradura:</b> ${M.opciones.chapa.map(hn).map(esc).join(", ")}</li><li><b>Cierrapuertas:</b> ${M.opciones.cierra.map(hn).map(esc).join(", ")}</li>
+      <li><b>Jaladera:</b> ${M.opciones.jaladera.map(hn).map(esc).join(", ")}</li></ul></section>`;
+}
 /* ---------- Definición Cuprum (por producto; las cantidades por hoja se escalan solas) ---------- */
 function defCuprum(p){
+  if(p.tipo==="puertaOpc") return defPuertaOpc(p);
   const cor = p.tipo==="corrediza";
   return `<section class="rec-sec"><div class="rec-sh"><h3>Perfiles</h3>${btnAdd("cp","perfil")}</div>
     ${cor?`<p class="note">Fórmulas de la tabla XX del manual. Para ${esc(st.cfg)} las piezas de hoja, traslape y mosquitero se calculan según el número de hojas (traslape t = ${p.corrediza.t} mm ${editable()?`<button class="btn mini" type="button" data-ed="ct" data-i="0">Editar t</button>`:""}).</p>`:""}

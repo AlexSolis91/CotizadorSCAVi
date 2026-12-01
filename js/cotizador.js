@@ -88,9 +88,9 @@ function preciosCambiados(snap){
 /* ---------- Productos ---------- */
 const SCP = SC.recetas.map(r=>({id:r.id, nombre:r.nombre, tipo:"scavi", fuente:"scavi", src:r, configs:r.configs.map(c=>({c:c.tipo, estado:"scavi"}))}));
 const REEMPLAZADOS = new Set(["cl-f35","cl-f70","cl-f140"]); // ahora vienen de SCAVi (módulos, Duovent, zoclos)
-const prods = l => l.startsWith("Eurovent") ? SCP.filter(p=>p.src.linea===l).concat((DB.lineas[l]||[]).filter(p=>!REEMPLAZADOS.has(p.id))) : SCP.filter(p=>p.src.linea===l);
+const prods = l => l.startsWith("Eurovent") ? SCP.filter(p=>p.src.linea===l).concat((DB.lineas[l]||[]).filter(p=>!REEMPLAZADOS.has(p.id) && !p.oculto)) : SCP.filter(p=>p.src.linea===l);
 const prodById = id => Object.values(DB.lineas).flat().concat(SCP).find(p=>p.id===id);
-const st = {linea:"Panorama", prod:null, cfg:null, sel:null, selRow:null, subs:{}, conds:{}, lados:{}, extras:[]};
+const st = {linea:"Panorama", prod:null, cfg:null, sel:null, selRow:null, subs:{}, conds:{}, lados:{}, extras:[], opc:{}};
 
 /* ---------- Dibujo de una configuración ---------- */
 function dib(p, cfg){
@@ -124,6 +124,7 @@ function condsSCAVi(c){
 }
 const esPuerta = p => /puerta/i.test(p.tipo==="scavi" ? p.src.nombre : p.nombre);
 function mosqTipos(p, cfg){
+  if(p.tipo==="puertaOpc") return [];
   const d = dib(p, cfg), corr = p.tipo==="scavi" ? d.tipo==="corrediza" : p.tipo==="corrediza";
   let t = [];
   if(p.tipo==="scavi"){
@@ -243,7 +244,9 @@ function lineal(expr){ const c = evalF(expr,0,0); return {c, a:evalF(expr,1,0)-c
 /* Consumibles generales de toda receta Cuprum (regla del usuario, igual que en SCAVi):
    recetas_cuprum.consumibles = [{id (herraje del catálogo), desc, mV (×alto), mH (×ancho)}] → metros lineales */
 function recetaCuprum(p, code, L, H, tm, lados, tv){
-  const out = recetaCuprum0(p, code, L, H, tm, lados, tv);
+  return consumibles(recetaCuprum0(p, code, L, H, tm, lados, tv), L, H);
+}
+function consumibles(out, L, H){
   (DB.consumibles||[]).forEach(c=>{
     const sh = HERR.get(String(c.id)), ml = ((c.mV||0)*H + (c.mH||0)*L)/1000;
     if(!(ml>0)) return;
@@ -492,9 +495,77 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados){
   return out;
 }
 
+/* ---------- Puerta con opciones (p. ej. Puerta Batiente S50) ----------
+   Receta: p.tipo "puertaOpc" con p.modelo (cotas de perfiles, herrajes y listas de opciones).
+   Opciones de la partida (pd.opc): cerco, zoclo inferior, superior (cabezal o un zoclo), intermedios horizontales y
+   verticales (cuadrícula), sello, bisagra (libro o de piso), chapa, cierrapuertas y jaladera.
+   Medidas en mm. Hoja = L − dW (individual) o (L − dW − centro) ÷ 2 (doble); alto de hoja = H − dH. */
+const OPC_DEF = {cerco:0, zInf:0, zSup:"cab", nH:1, nV:0, sello:true, bis:null, chapa:null, cierra:false, cierraId:null, jal:false, jalId:null};
+function opcPuerta(p, opc){ const M = p.modelo, o = {...OPC_DEF, ...(opc||{})};
+  o.bis = o.bis || M.opciones.bisagra.libro; o.chapa = o.chapa || M.opciones.chapa[0]; o.cierraId = o.cierraId || M.opciones.cierra[0]; o.jalId = o.jalId || M.opciones.jaladera[0];
+  o.nH = Math.max(0, Math.min(4, +o.nH||0)); o.nV = Math.max(0, Math.min(4, +o.nV||0)); return o; }
+function recetaPuertaOpc(p, cfg, L, H, opc, tv){
+  const M = p.modelo, o = opcPuerta(p, opc), hojas = cfg==="AA" ? 2 : 1, r3 = v => Math.round(v)/1000;
+  const out = {perfiles:[], herrajes:[], notas:[], estado:(p.configs.find(c=>c.c===cfg)||p.configs[0]).estado, opc:o};
+  const piso = (M.opciones.bisagra.piso||[]).map(String).includes(String(o.bis));
+  const cerco = M.cercos[+o.cerco] || M.cercos[0], zInf = M.zoclos[+o.zInf] || M.zoclos[0];
+  const zSup = o.zSup==="cab" ? M.cabezal : (M.zoclos[+o.zSup] || M.cabezal);
+  const Wh = hojas===1 ? L - M.hoja.dW : (L - M.hoja.dW - M.hoja.centro)/2, Hh = H - M.hoja.dH;
+  const Pt = Wh - 2*cerco.cara;                       // ancho libre entre cercos (largo de zoclo, cabezal e intermedio sin verticales)
+  const Hv = Hh - zInf.cara - zSup.cara;              // alto libre entre zoclo y superior (largo del intermedio vertical)
+  const Pw = (Pt - o.nV*M.intermedio.cara)/(o.nV+1), Ph = (Hv - o.nH*M.intermedio.cara)/(o.nH+1);
+  const row = (key, x, n, len, f, m, extra) => out.perfiles.push({key:p.id+":"+key, clave:x.clave, desc:x.desc, cortes:[{n:n*hojas, len:r3(len)}], formula:f, m, calc:true, alt:[], base:x, ...(extra||{})});
+  // Marco batiente: se quita con bisagra de piso (la puerta abre hacia adentro y hacia afuera, sin tope)
+  if(!piso){ row("marco-sup", M.marco, 1/hojas, L - M.marco.dSup, `L − ${M.marco.dSup}`, "sup"); row("marco-lat", M.marco, 2/hojas, H, "H", "lat"); }
+  row("cerco", cerco, 2, Hh, `H − ${M.hoja.dH}`, "hc");
+  row("zinf", {...zInf, desc:zInf.desc+" (inferior)"}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hinf");
+  row("zsup", {...zSup, desc:zSup.desc+(o.zSup==="cab"?"":" (superior)")}, 1, Pt, `hoja − 2 × ${cerco.cara}`, "hh");
+  if(o.nV) row("int-v", {...M.intermedio, desc:M.intermedio.desc+" vertical"}, o.nV, Hv, `entre zoclo y ${o.zSup==="cab"?"cabezal":"zoclo superior"}`, "inter");
+  if(o.nH){ // con verticales, el horizontal va en tramos entre cerco e intermedio (+ inserción en cada intermedio vertical)
+    const ins = M.intermedio.insercion||0;
+    if(!o.nV) row("int-h", {...M.intermedio, desc:M.intermedio.desc+" horizontal"}, o.nH, Pt, `hoja − 2 × ${cerco.cara}`, "inter");
+    else { row("int-h-o", {...M.intermedio, desc:M.intermedio.desc+" horizontal (orilla)"}, o.nH*2, Pw + ins, `tramo + ${ins}`, "inter");
+           if(o.nV>1) row("int-h-c", {...M.intermedio, desc:M.intermedio.desc+" horizontal (centro)"}, o.nH*(o.nV-1), Pw + 2*ins, `tramo + ${2*ins}`, "inter"); }
+  }
+  const nVid = (o.nH+1)*(o.nV+1), jq = M.junquillo[tv==="DUOVENT"?"DUOVENT":"SENCILLO"] || M.junquillo.SENCILLO;
+  row("jun-h", {...jq, desc:jq.desc+" horizontal"}, 4*nVid, Pw - M.junq.dW, `ancho de vidrio libre − ${M.junq.dW} · 4 por vidrio`, "jun");
+  row("jun-v", {...jq, desc:jq.desc+" vertical"}, 4*nVid, Ph + M.junq.mH, `alto libre + ${M.junq.mH} · 4 por vidrio`, "jun");
+  if(o.sello) row("sello", M.sello, 1, Wh - M.sello.dW, `hoja − ${M.sello.dW}`, "hinf");
+  // Vidrio
+  const vw = (Pw - M.vidrio.dW)/1000, vh = (Ph - M.vidrio.dH)/1000;
+  out.vidrio = {pzs:nVid*hojas, w:vw, h:vh, piezas:[{n:nVid*hojas, w:Math.round(vw*1000)/1000, h:Math.round(vh*1000)/1000}], fL:`libre − ${M.vidrio.dW}`, fH:`libre − ${M.vidrio.dH}`};
+  out.grid = {cols:o.nV+1, rows:o.nH+1};
+  // Herrajes (cantidades de la receta SCAVi; por intermedio = cada pieza de intermedio)
+  const nInt = (o.nH + o.nV)*hojas, perim = 2*nVid*hojas*(vw+vh);
+  const hCat = (id, qty, nota, tags) => { const h = HERR.get(String(id)), t = [].concat(tags||[]);
+    if(!h){ out.herrajes.push({clave:"", desc:(nota||"Herraje")+" (no encontrado en el catálogo)", cantTxt:"—", puTxt:"—", imp:0, tags:["sin precio"]}); return; }
+    const ml = qty.ml||0, pz = qty.pz||0, cant=[], pu=[]; let imp=0;
+    if(ml>0){ imp += (h.ml||0)*ml; cant.push(ml.toFixed(2)+" m"); pu.push(mxn(h.ml)+"/m"); }
+    if(pz>0){ imp += (h.pu||0)*pz; cant.push(pz+" pza"); pu.push(mxn(h.pu)+"/pza"); }
+    if(!(+h.pu||+h.ml) && !t.includes("sin precio")) t.push("sin precio");
+    out.herrajes.push({hid:String(h.id), qty:ml>0?{ml}:{pz}, clave:h.clave||"", desc:h.d+(nota?" · "+nota:""), cantTxt:cant.join(" + ")||"—", puTxt:pu.join(" + ")||"—", imp, tags:t}); };
+  const cfgH = M.herrajes[hojas===2?"AA":"A"];
+  cfgH.forEach(x=>{
+    if(x.marco && piso) return;
+    if(x.porVidrio){ hCat(x.id, {ml:perim}, x.nota||"2 × perímetro de cada vidrio"); return; }
+    if(x.mV || x.mH){ hCat(x.id, {ml:((x.mV||0)*H + (x.mH||0)*L)/1000}, x.nota); return; }
+    const q = (x.q||0) + (x.porIntermedio||0)*nInt + (x.porCalza? 0:0); if(q>0) hCat(x.id, {pz:q}, x.nota);
+  });
+  hCat(M.opciones.calza, {pz:2*nVid*hojas}, "2 por vidrio");
+  // Bisagra: libro según m² de la hoja (2 / 3 / 4); de piso, una por hoja
+  if(piso) hCat(o.bis, {pz:hojas}, "1 por hoja · sin marco batiente");
+  else { const a = (Wh/1000)*(Hh/1000), nB = a>3?4 : a>2.64?3 : 2; hCat(o.bis, {pz:nB*hojas}, `${nB} por hoja (${a.toFixed(2)} m²)`); }
+  hCat(o.chapa, {pz:1});
+  if(o.cierra) hCat(o.cierraId, {pz:hojas}, "cierrapuertas aéreo");
+  if(o.jal) hCat(o.jalId, {pz:hojas}, "jaladera");
+  out.notas.push(`Hoja ${Math.round(Wh)} × ${Math.round(Hh)} mm · ${nVid*hojas} vidrio(s) · cortes calculados con las cotas del catálogo Cuprum (por validar).`);
+  if(tv==="DUOVENT") out.notas.push("Duovent: junquillo doble vidrio 12603; descuentos de vidrio de vidrio sencillo (por validar).");
+  return out;
+}
+
 /* ---------- Partida completa ----------
    pd (datos de una partida, lo que se guarda en el proyecto):
-   {linea, prodId, cfg, ancho, alto (m), cantidad, acabado, vidrioId, ubicacion, conds, lados, subs, extras}
+   {linea, prodId, cfg, ancho, alto (m), cantidad, acabado, vidrioId, ubicacion, conds, lados, subs, extras, opc}
    extras: {tipo:"perfil", clave, v, lv, h, lh} | {tipo:"herraje", herrajeId, cant, v, lv, h, lh}
    (v/h = número de cortes verticales/horizontales; lv/lh = largo en m, 0 = alto/ancho de la partida) */
 function leerEditor(){
@@ -502,11 +573,11 @@ function leerEditor(){
   return {linea:st.linea, prodId:st.prod, cfg:st.cfg, ancho:L/1000, alto:H/1000,
     cantidad:Math.max(1, parseInt($("in-q").value)||1), acabado:$("in-acab").value, vidrioId:$("in-vid").value,
     ubicacion:($("in-ubi")&&$("in-ubi").value||"").trim(),
-    conds:{...st.conds}, lados:{...st.lados}, subs:JSON.parse(JSON.stringify(st.subs)), extras:JSON.parse(JSON.stringify(st.extras||[]))};
+    conds:{...st.conds}, lados:{...st.lados}, subs:JSON.parse(JSON.stringify(st.subs)), extras:JSON.parse(JSON.stringify(st.extras||[])), opc:{...st.opc}};
 }
 function cargarEnEditor(pd){
   st.linea = pd.linea; st.prod = pd.prodId; st.cfg = ESPEJO[pd.cfg] || pd.cfg; st.sel = null; st.selRow = null;
-  st.conds = {...(pd.conds||{})}; st.lados = {...LADOS_STD, ...(pd.lados||{})}; st.subs = JSON.parse(JSON.stringify(pd.subs||{})); st.extras = JSON.parse(JSON.stringify(pd.extras||[]));
+  st.conds = {...(pd.conds||{})}; st.opc = {...(pd.opc||{})}; st.lados = {...LADOS_STD, ...(pd.lados||{})}; st.subs = JSON.parse(JSON.stringify(pd.subs||{})); st.extras = JSON.parse(JSON.stringify(pd.extras||[]));
   $("in-w").value = (+pd.ancho).toFixed(2); $("in-h").value = (+pd.alto).toFixed(2); $("in-q").value = pd.cantidad||1;
   if(ACABADOS.includes(pd.acabado)) $("in-acab").value = pd.acabado;
   if(VIDRIOS.some(v=>String(v.id)===String(pd.vidrioId))){ $("in-vid").value = String(pd.vidrioId); if($("in-vid").value!==String(pd.vidrioId)){ $("in-vid").insertAdjacentHTML("beforeend", `<option value="${esc(pd.vidrioId)}">${esc(VIDRIOS.find(v=>String(v.id)===String(pd.vidrioId)).d)}</option>`); $("in-vid").value=String(pd.vidrioId); } }
@@ -523,7 +594,7 @@ function buildPartida0(pd){
   const cfg0 = ESPEJO[pd.cfg] || pd.cfg, cfg = p.configs.some(c=>c.c===cfg0) ? cfg0 : p.configs[0].c;
   const tm = tipoMosq(conds, mosqTipos(p, cfg));
   const act = activas(condsMosq(conds, tm));
-  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo);
+  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo);
   r.mosq = tm;
   // Extras (como SCAVi): se recalculan con las medidas actuales
   (pd.extras||[]).forEach((ex,i)=>{
@@ -661,7 +732,28 @@ function renderCfgs(p){
   $("cfgs").innerHTML = p.configs.map((c,i)=>{ const d=dib(p,c.c); const lab=c.c.length>9?c.c.replace(/MODULOS?/i,"MÓD."):c.c;
     return `<button class="cfg" type="button" aria-pressed="${c.c===st.cfg}" data-ci="${i}" title="${esc(c.c)} · ${esc(ESTADO[c.estado])}">${thumb(d.code)}<span>${esc(lab)}</span><i class="dot-${c.estado}"></i></button>`; }).join("");
 }
+function opcionesPuertaHTML(p){
+  const M = p.modelo, o = opcPuerta(p, st.opc), nom = id => { const h = HERR.get(String(id)); return h ? h.d+((+h.pu||+h.ml)?"":" (sin precio)") : "#"+id; };
+  const sel = (k, ops, val) => `<select data-opc="${k}">${ops.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(val)?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
+  const bis = [[M.opciones.bisagra.libro, nom(M.opciones.bisagra.libro)]].concat((M.opciones.bisagra.piso||[]).map(id=>[id, nom(id)]));
+  return `<div class="opc-puerta">
+    <span class="mosq-t">Opciones de la puerta</span>
+    <label class="field">Cerco${sel("cerco", M.cercos.map((c,i)=>[i, c.desc+" "+c.clave]), o.cerco)}</label>
+    <label class="field">Zoclo inferior${sel("zInf", M.zoclos.map((z,i)=>[i, z.desc+" "+z.clave]), o.zInf)}</label>
+    <label class="field">Superior${sel("zSup", [["cab", M.cabezal.desc+" "+M.cabezal.clave]].concat(M.zoclos.map((z,i)=>[i, z.desc+" "+z.clave])), o.zSup)}</label>
+    <label class="field">Intermedios horizontales${sel("nH", [0,1,2,3,4].map(n=>[n,n]), o.nH)}</label>
+    <label class="field">Intermedios verticales${sel("nV", [0,1,2,3,4].map(n=>[n,n]), o.nV)}</label>
+    <label class="check"><input type="checkbox" data-opc="sello"${o.sello?" checked":""}> Sello de hermeticidad ${esc(M.sello.clave)}</label>
+    <label class="field full">Bisagra${sel("bis", bis, o.bis)}</label>
+    <label class="field full">Cerradura${sel("chapa", M.opciones.chapa.map(id=>[id, nom(id)]), o.chapa)}</label>
+    <label class="check full"><input type="checkbox" data-opc="cierra"${o.cierra?" checked":""}> Cierrapuertas aéreo</label>
+    ${o.cierra?`<label class="field full">${sel("cierraId", M.opciones.cierra.map(id=>[id, nom(id)]), o.cierraId)}</label>`:""}
+    <label class="check full"><input type="checkbox" data-opc="jal"${o.jal?" checked":""}> Jaladera</label>
+    ${o.jal?`<label class="field full">${sel("jalId", M.opciones.jaladera.map(id=>[id, nom(id)]), o.jalId)}</label>`:""}
+  </div>`;
+}
 function renderConds(p){
+  if(p && p.tipo==="puertaOpc"){ $("opt-conds").innerHTML = opcionesPuertaHTML(p); $("opt-conds").hidden = false; return; }
   const cs = p ? condsDeConfig(p, st.cfg) : [], mt = p ? mosqTipos(p, st.cfg) : [], sel = tipoMosq(st.conds, mt);
   const mq = mt.length ? `<div class="mosq-grp" role="radiogroup" aria-label="Mosquitero"><span class="mosq-t">Mosquitero</span>${["sin",...mt].map(t=>`<label class="check"><input type="radio" name="mosq" data-mosq="${t}"${sel===t?" checked":""}> ${MOSQ_TXT[t]}</label>`).join("")}</div>` : "";
   $("opt-conds").innerHTML = mq + cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
@@ -750,7 +842,7 @@ function elevSVG(R, VW, VH, SEL, OPC){
   s+=mem("lat",x0,y0+(top?f:0),f,fh-(top?f:0)-(bot?f:0))+mem("lat",x0+fw-f,y0+(top?f:0),f,fh-(top?f:0)-(bot?f:0));
   const ix=x0+f, iy=y0+(top?f:0), iw=fw-2*f, ih=fh-(top?f:0)-(bot?f:0);
   const {code,tipo}=R.draw, n=code.length, v=R.p.vidrio||{L:"",H:""};
-  const cols = /L\/2/.test(v.L)&&tipo!=="corrediza"&&n===1?2:1, rows=/H\/4/.test(v.H)?4:/H\/2/.test(v.H)?2:1;
+  const cols = R.grid ? R.grid.cols : /L\/2/.test(v.L)&&tipo!=="corrediza"&&n===1?2:1, rows = R.grid ? R.grid.rows : /H\/4/.test(v.H)?4:/H\/2/.test(v.H)?2:1;
   function panes(x,y,w,h){ let o=""; const cw=w/cols, rh=h/rows;
     for(let c=0;c<cols;c++) for(let r=0;r<rows;r++) o+=`<rect class="glass" x="${x+c*cw+1}" y="${y+r*rh+1}" width="${Math.max(1,cw-2)}" height="${Math.max(1,rh-2)}"/>`;
     for(let c=1;c<cols;c++) o+=mem(has("inter")?"inter":"jun",x+c*cw-hf/3,y,hf/1.5,h);
@@ -816,11 +908,11 @@ function render(){
 function medidasTipicas(id){
   const p=prodById(id); if(!p) return; const nm=(p.nombre+" "+(p.src?p.src.linea:"")).toLowerCase(); const d=dib(p,p.configs[0].c);
   const m = /fachada/.test(nm)?[3.00,3.00] : /domo/.test(nm)?[2.00,1.50] : /espejo|sifon/.test(nm)?[1.00,1.00]
-          : d.tipo==="puerta"||p.tipo==="puerta" ? [0.90,2.10] : d.tipo==="corrediza" ? (nm.includes("puerta")?[1.80,2.10]:/baño|bano/.test(nm)?[1.40,1.90]:[1.80,1.20])
+          : d.tipo==="puerta"||p.tipo==="puerta"||p.tipo==="puertaOpc" ? [0.90,2.10] : d.tipo==="corrediza" ? (nm.includes("puerta")?[1.80,2.10]:/baño|bano/.test(nm)?[1.40,1.90]:[1.80,1.20])
           : p.tipo==="batiente" && p.configs[0].c==="AA" ? [1.20,1.00] : (p.tipo==="batiente"||p.tipo==="proyectable") ? [0.80,0.60] : [1.20,1.20];
   $("in-w").value=m[0].toFixed(2); $("in-h").value=m[1].toFixed(2);
 }
-function elegirProducto(id){ st.prod=id; st.cfg=null; st.sel=null; st.selRow=null; st.subs={}; st.conds={}; st.lados={...LADOS_STD}; st.extras=[]; medidasTipicas(id); }
+function elegirProducto(id){ st.prod=id; st.cfg=null; st.sel=null; st.selRow=null; st.subs={}; st.conds={}; st.opc={}; st.lados={...LADOS_STD}; st.extras=[]; medidasTipicas(id); }
 function select(m, key){
   if(key){ st.selRow = st.selRow===key?null:key; st.sel = st.selRow ? m : null; }
   else { st.sel = st.sel===m?null:m; st.selRow = null;
@@ -842,6 +934,7 @@ document.addEventListener("change", e=>{
   if(e.target.dataset.lado){ st.lados[e.target.dataset.lado]=e.target.value; render(); return; }
   if(e.target.dataset.mosq){ st.conds = condsMosq(st.conds, e.target.dataset.mosq); render(); return; }
   if(e.target.dataset.cond){ st.conds[e.target.dataset.cond]=e.target.checked; render(); return; }
+  if(e.target.dataset.opc){ const k=e.target.dataset.opc; st.opc[k] = e.target.type==="checkbox" ? e.target.checked : (/^n[HV]$/.test(k) ? +e.target.value : e.target.value); render(); return; }
   if(e.target.closest(".side")) render();
 });
 document.addEventListener("input", e=>{ if(e.target.matches(".side input[type=number]")) render(); });

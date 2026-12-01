@@ -33,6 +33,8 @@ function indiceUso(){
       if(o.scaviId) add(u.h,o.scaviId,n);
       Object.values(o).forEach(walk); } };
     walk(p.perfiles); walk(p.herrajes); walk(p.duovent); walk(p.adaptador);
+    if(p.modelo){ const M=p.modelo; [M.marco, M.cabezal, M.intermedio, M.sello, ...(M.cercos||[]), ...(M.zoclos||[]), ...Object.values(M.junquillo||{})].forEach(x=>x&&add(u.p,x.clave,n));
+      Object.values(M.herrajes||{}).flat().forEach(h=>add(u.h,h.id,n)); const op=M.opciones||{}; [op.calza, op.bisagra&&op.bisagra.libro, ...((op.bisagra||{}).piso||[]), ...(op.chapa||[]), ...(op.cierra||[]), ...(op.jaladera||[])].forEach(id=>id&&add(u.h,id,n)); }
   });
   const MQ = C.DB.mosquiteros||{kits:{}};
   Object.values(MQ.kits).forEach(k=>Object.values(k).forEach(t=>{
