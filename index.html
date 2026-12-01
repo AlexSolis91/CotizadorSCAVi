@@ -208,6 +208,9 @@ td.r.cort{white-space:normal;max-width:96px;overflow-wrap:anywhere}
 .login-box h1{font-size:1.3rem}
 .login-brand{font-family:var(--f-display);font-weight:800;letter-spacing:-.01em;color:var(--accent)}
 .login-box .field input{font-family:var(--f-body)}
+.aviso-ver{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:95;display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  max-width:calc(100vw - 24px);background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.3);font-size:.86rem}
+.aviso-ver .btn:not(.pri){background:transparent;color:var(--bg);border-color:rgba(255,255,255,.4)}
 .ayuda-inst{position:fixed;inset:0;z-index:80;background:rgba(10,20,24,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 .ayuda-inst ol{margin:0 0 0 18px;display:grid;gap:6px;font-size:.9rem}
 .btn.instalar{white-space:nowrap}
@@ -394,6 +397,8 @@ fieldset.kv .check input{width:auto}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
+<div class="aviso-ver" id="aviso-ver" role="status" hidden><span><b>Hay una versión nueva del cotizador.</b> <span id="aviso-ver-n"></span></span>
+  <button class="btn pri mini" type="button" id="aviso-ver-ok">Actualizar</button><button class="btn mini" type="button" id="aviso-ver-x" aria-label="Recordar después">Después</button></div>
 <div class="ayuda-inst" id="ayuda-instalar" hidden><div class="login-box" role="dialog" aria-label="Instalar en iPhone o iPad">
   <div class="login-brand">Instalar SCAVi · Cotizador</div>
   <p><b>En iPhone o iPad (Safari):</b></p>
@@ -509,6 +514,32 @@ fieldset.kv .check input{width:auto}
     var m=document.getElementById("ayuda-instalar"); m.hidden=false;
   });
   document.addEventListener("click", function(e){ if(e.target.id==="ayuda-instalar" || e.target.closest("[data-cerrar-ayuda]")) document.getElementById("ayuda-instalar").hidden=true; });
+})();
+</script>
+<script>
+/* Aviso de versión nueva: compara version.json (se actualiza en cada publicación) con la que se cargó.
+   Revisa al abrir, cada 3 minutos y al volver a la pestaña; «Actualizar» recarga con la versión nueva. */
+(function(){
+  var cargada=null, nueva=null, posponer=0, a=document.getElementById("aviso-ver");
+  function leer(){ return fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; }); }
+  function revisar(){
+    if(document.hidden) return;
+    leer().then(function(v){
+      if(!v || !v.v) return;
+      if(cargada===null){ cargada=v.v; return; }
+      if(v.v!==cargada && Date.now()>posponer){ nueva=v; document.getElementById("aviso-ver-n").textContent=v.notas?("Novedad: "+v.notas+"."):""; a.hidden=false; }
+    });
+  }
+  document.getElementById("aviso-ver-ok").onclick=function(){
+    var b=this; b.disabled=true; b.textContent="Actualizando…";
+    var fin=function(){ location.reload(); };
+    if("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(function(r){ return r && r.update(); }).then(fin, fin); else fin();
+  };
+  document.getElementById("aviso-ver-x").onclick=function(){ a.hidden=true; posponer=Date.now()+30*60*1000; };
+  revisar(); setInterval(revisar, 3*60*1000);
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) revisar(); });
+  addEventListener("focus", revisar);
+  window.__revisarVersion = revisar;
 })();
 </script>
 <script type="module" src="js/arranque.js"></script>
