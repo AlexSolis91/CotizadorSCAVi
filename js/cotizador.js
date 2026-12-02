@@ -813,6 +813,10 @@ function buildCombinado(pd){
   const acab = pd.acabado, filas = filasDe(pd), notas = [], perfiles = [], uniones = [];
   const Rs = pd.secciones.map(s=>buildPartida0({...s, cantidad:1, acabado:s.acabado||acab}));
   if(!Rs.length || Rs.some(x=>!x)) return null;
+  // Pijas de instalación de los fijos: solo en el perímetro exterior del cancel (sin los lados que se unen con otra sección)
+  filas.forEach((f,k)=>f.ss.forEach((x,j)=>{ const w = +x.s.ancho||0, h = +x.s.alto||0;
+    const comp = (k>0 ? w : 0) + (k<filas.length-1 ? w : 0) + (j>0 ? h : 0) + (j<f.ss.length-1 ? h : 0);
+    fijacionFijo(Rs[x.i], Math.max(0, 2*(w+h) - comp)); }));
   for(let k=0;k<filas.length-1;k++){
     const lo = filas[k], hi = filas[k+1], key = lo.f+"-"+hi.f, Rlo = lo.ss.map(x=>Rs[x.i]), Rhi = hi.ss.map(x=>Rs[x.i]);
     let t = (pd.uniones||{})[key] || unionDefecto(Rlo, Rhi);
@@ -895,6 +899,37 @@ function vinilPorVidrio(r, per0){
     h.desc += ` · perímetro de cada vidrio (${per1.toFixed(2)} m)`;
   });
 }
+/* Reglas generales del usuario (2026-12-01)
+   · Calzas de neopreno: 2 por cada vidrio sentado sobre perfil de aluminio (cualquier cancel con vidrio).
+   · Fijos: pija de instalación 10x3 = 1 cada 40 cm del perímetro del cancel (redondeado hacia arriba);
+     taquetes de plástico = suma de pijas de instalación 10x2 + 10x3 + 10x4. */
+const H_CALZA = "3", H_PIJA_INST = "4", H_TAQUETE = "5";
+const esPijaInst = h => /PIJA DE INSTALACI[OÓ]N\s*10\s*x\s*[234]\b/i.test(h.desc||"") || ["27", H_PIJA_INST].includes(String(h.hid));
+function ponerPz(r, hid, pz, nota){
+  const rows = r.herrajes.filter(h=>String(h.hid)===hid), sh = HERR.get(hid);
+  if(!rows.length){ if(!sh || !(pz>0)) return;
+    r.herrajes.push({hid, clave:sh.clave||"", desc:sh.d+(nota?" · "+nota:""), qty:{pz}, cantTxt:pz+" pza", puTxt:mxn(sh.pu)+"/pza", imp:pz*(+sh.pu||0), tags:[]}); return; }
+  const h = rows[0], pu = (h.qty && h.qty.pz>0) ? (+h.imp||0)/h.qty.pz : (+(sh&&sh.pu)||0);
+  Object.assign(h, {qty:{pz}, cantTxt:pz+" pza", imp:pz*pu}); if(nota && !h.desc.includes(nota)) h.desc = h.desc.replace(/ · 2 por vidrio$/,"")+" · "+nota;
+  r.herrajes = r.herrajes.filter(x=>!(String(x.hid)===hid && x!==h));
+}
+const SIN_CALZA_LINEAS = new Set(["Canceles Templados","Espejos","Barandales"]);
+function vidriosSentados(r, p, cfgName, L){
+  const v = r.vidrio; if(!v || v.sinVidrio || /policarbonato/i.test(v.d||"")) return 0;
+  const ps = v.piezas || [{n:v.pzs, w:v.w, h:v.h}], m = parseInt((String(cfgName).match(/(\d+)\s*M[OÓ]DULO/i)||[])[1])||1;
+  // SCAVi cotiza el vidrio del fijo en bruto (una pieza del ancho total): cada módulo es un vidrio
+  return ps.reduce((a,x)=>a + (+x.n||0)*(m>1 && +x.w >= L/1000-0.001 ? m : 1), 0);
+}
+function calzasPorVidrio(r, p, cfgName, L){
+  if(["espejoOpc","puertaOpc"].includes(p.tipo) || SIN_CALZA_LINEAS.has(lineaDe(p))) return;
+  const n = vidriosSentados(r, p, cfgName, L); if(n>0) ponerPz(r, H_CALZA, 2*n, "2 por vidrio");
+}
+function fijacionFijo(r, perimM){
+  if(!r.fijo || !r.herrajes.some(h=>String(h.hid)===H_PIJA_INST)) return;
+  ponerPz(r, H_PIJA_INST, Math.ceil(perimM/0.40 - 1e-9), "1 cada 40 cm del perímetro");
+  const t = r.herrajes.filter(esPijaInst).reduce((a,h)=>a+(+(h.qty&&h.qty.pz)||0),0);
+  if(t>0) ponerPz(r, H_TAQUETE, t, "uno por pija de instalación");
+}
 function buildPartida(pd, snap){ return conPrecios(snap===undefined ? SNAP : snap, ()=>buildPartida0(pd)); }
 function buildPartida0(pd){
   if(pd.secciones) return buildCombinado(pd);
@@ -911,6 +946,8 @@ function buildPartida0(pd){
   aplicarIntermedios(r, p, pd.opc);
   aplicarMangetes(r, p, cfg, L, H, vid, pd.opc);
   vinilPorVidrio(r, per0);
+  calzasPorVidrio(r, p, cfg, L);
+  fijacionFijo(r, 2*(L+H)/1000);
   perfilHPolicarbonato(r, vid);
   // Extras (como SCAVi): se recalculan con las medidas actuales
   (pd.extras||[]).forEach((ex,i)=>{
