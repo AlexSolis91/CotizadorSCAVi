@@ -482,15 +482,24 @@ function abrirVidrio(tipo){
     await prepararDatos();
     const html = tipo==="pedido" ? pedidoVidrio(espejoFab, elev) : laminasVidrio(espejoFab, frac);
     if(P.id) await PROY.guardar(true);
-    vistaPrevia(titulo+" · "+(P.folio||""), html);
+    vistaPrevia(titulo+" "+(P.folio||"sin guardar"), html);
   };
 }
 
 /* ---------- Vista previa e impresión ---------- */
+/* El navegador propone como nombre del PDF el título de la página principal (no el del iframe): se cambia mientras se imprime. */
+function imprimirCon(fr, titulo){
+  const w=fr.contentWindow, antes=document.title, nombre=titulo.replace(/[\/:*?"<>|]/g,"-").trim();
+  const volver=()=>{ if(document.title===nombre) document.title=antes; };
+  w.document.title=nombre; document.title=nombre;
+  w.addEventListener("afterprint", ()=>setTimeout(volver,300), {once:true});
+  const obs=new MutationObserver(()=>{ if(!fr.isConnected){ obs.disconnect(); volver(); } }); obs.observe(document.body,{childList:true,subtree:true});
+  w.focus(); w.print();
+}
 function vistaPrevia(titulo, html){
   const b=UI.modal(`<div class="mb-head"><h2>${E(titulo)}</h2><button class="btn pri" type="button" id="vp-print">Imprimir / Guardar PDF</button><button class="btn" type="button" id="vp-cerrar">Cerrar</button></div><iframe id="vp-frame" title="${E(titulo)}"></iframe>`, true);
   const fr=b.querySelector("#vp-frame"); fr.srcdoc=html;
-  b.querySelector("#vp-print").onclick=()=>{ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){ UI.toast("No se pudo abrir la impresión: "+e.message, true); } };
+  b.querySelector("#vp-print").onclick=()=>{ try{ imprimirCon(fr, titulo); }catch(e){ UI.toast("No se pudo abrir la impresión: "+e.message, true); } };
   b.querySelector("#vp-cerrar").onclick=UI.cerrarModal;
 }
 function abrir(tipo){
@@ -526,7 +535,7 @@ function abrir(tipo){
     else if(tipo==="costo") html=cotizacion(null, medios);
     else html=listaMaterial(medios);
     if(P.id) await PROY.guardar(true);
-    vistaPrevia(titulo+" · "+(P.folio||""), html);
+    vistaPrevia(({costo:"Cotizacion de materiales", venta:"Cotizacion", lista:"Lista de material"}[tipo]+" "+(P.folio||"sin guardar")), html);
   };
 }
 window.IMPR={abrir, cotizacion, listaMaterial, ffd, recopilar, pedidoVidrio, laminasVidrio, calcLaminas, optimizar, piezasProyecto, destino};
