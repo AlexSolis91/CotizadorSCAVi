@@ -877,6 +877,24 @@ function combSVG(R, VW, VH, SEL, OPC){
   if(filas.length>1){ const xd=x0+fw+30; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`; }
   return s+"</svg>";
 }
+/* Vinil de vidrio (usuario): va en todo el perímetro de cada vidrio. Si mangetes o intermedios dividen el vidrio,
+   el vinil de la receta (EP-2609, cuña EP-2610) crece en la misma proporción que la suma de perímetros de los vidrios. */
+const VINIL_VIDRIO = /EP-?2609|EP-?2610|vinil cu[ñn]a|empaque cu[ñn]a/i;
+function perimVidrio(r){
+  const v = r.vidrio; if(!v) return 0;
+  return (v.piezas || [{n:v.pzs, w:v.w, h:v.h}]).reduce((a,x)=>a + (+x.n||0)*2*((+x.w||0)+(+x.h||0)), 0);
+}
+function vinilPorVidrio(r, per0){
+  const per1 = perimVidrio(r); if(!(per0>0) || !(per1>per0+1e-6)) return;
+  const k = per1/per0;
+  r.herrajes.forEach(h=>{
+    if(!(h.qty && h.qty.ml>0) || !VINIL_VIDRIO.test(h.desc||"")) return;
+    const ml = h.qty.ml*k;
+    h.cantTxt = String(h.cantTxt||"").replace(/\d+(?:\.\d+)?\s*ml?\b/, ml.toFixed(2)+" ml");
+    h.qty = {...h.qty, ml}; h.imp = (+h.imp||0)*k;
+    h.desc += ` · perímetro de cada vidrio (${per1.toFixed(2)} m)`;
+  });
+}
 function buildPartida(pd, snap){ return conPrecios(snap===undefined ? SNAP : snap, ()=>buildPartida0(pd)); }
 function buildPartida0(pd){
   if(pd.secciones) return buildCombinado(pd);
@@ -889,8 +907,10 @@ function buildPartida0(pd){
   const act = activas(condsMosq(conds, tm));
   const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados, acab) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H, acab) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo, acab);
   r.mosq = tm;
+  const per0 = perimVidrio(r);
   aplicarIntermedios(r, p, pd.opc);
   aplicarMangetes(r, p, cfg, L, H, vid, pd.opc);
+  vinilPorVidrio(r, per0);
   perfilHPolicarbonato(r, vid);
   // Extras (como SCAVi): se recalculan con las medidas actuales
   (pd.extras||[]).forEach((ex,i)=>{
