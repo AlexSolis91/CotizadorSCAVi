@@ -159,6 +159,11 @@ function elegirBrazo(h, L, H, hojas){
   const b = bs.find(b=>b.n*25.4 >= need) || bs[bs.length-1];
   return {...h, hid:String(b.x.id), clave:b.x.clave||"", desc:`Brazo de fricción ${b.n}" (${h.brazo==="W"?"ancho de hoja":"alto"} ${Math.round(med)} mm)`};
 }
+/* Ancho de cada hoja (usuario, 2026-12-02): en XOX las dos corredizas se ocultan detrás del fijo central,
+   así que cada corrediza mide 1/4 y el fijo 1/2. En las demás configuraciones todas las hojas miden lo mismo. */
+const fracHojas = code => code==="XOX" ? [1/4, 1/2, 1/4] : [...code].map(()=>1/code.length);
+const posHojas = code => fracHojas(code).reduce((a,f)=>a.concat(a[a.length-1]+f), [0]);
+const anchoMosq = (code, suma) => suma*fracHojas(code)[Math.max(0, code.indexOf("X"))];   // hoja mosquitera = hoja corrediza
 function nCierres(code){
   const c = String(code||"").toUpperCase().replace(/[^XO]/g,""); let tot = 0;
   c.replace(/X+/g, (run, i)=>{ const fi = i>0, fd = i+run.length < c.length; tot += run.length===1 ? 1 : (fi!==fd ? 1 : 2); return run; });
@@ -303,7 +308,7 @@ function recetaCuprum0(p, code, L, H, tm, lados, tv){
     out.herrajes.push({clave:(sh&&sh.clave)||h.clave, desc:h.desc+(sh?" → "+sh.d:""), hid:sh?String(sh.id):"dv:"+h.clave, qty:h.u==="m"?{ml:cant}:{pz:cant},
       cantTxt:(h.u==="m"?cant.toFixed(2):cant)+" "+h.u, formula:h.porVidrio?`${h.porVidrio} por vidrio`:h.cant, puTxt:mxn(pu)+"/"+h.u, imp:cant*pu, tags:["duovent"].concat(sh?[]:["sin precio"])});
   });
-  const ml = v.pzs * 2 * (v.w + v.h);
+  const ml = (v.piezas || [{n:v.pzs, w:v.w, h:v.h}]).reduce((a,x)=>a + x.n*2*(x.w + x.h), 0);
   out.herrajes.push({clave:"SEP "+dv.sep.tipo, desc:`Separador Duovent ${dv.sep.tipo}`, hid:"sep:"+dv.sep.tipo, qty:{ml}, cantTxt:ml.toFixed(2)+" m",
     formula:`${v.pzs} vidrio(s) × 2 × (ancho + alto)`, puTxt:mxn(dv.sep.pu)+"/m", imp:ml*dv.sep.pu, tags:["duovent"]});
   return out;
@@ -311,7 +316,7 @@ function recetaCuprum0(p, code, L, H, tm, lados, tv){
 /* Kit de mosquitero (data/mosquiteros.json): lo de la hoja se multiplica por las hojas mosquiteras; lo del cancel va una vez */
 function kitMosquitero(out, p, code, L, H, tm){
   const k = ((MQ.kits||{})[p.id]||{})[tm]; if(!k) return;
-  const n = code.length, hojas = mosqHojas(code), t = (p.corrediza && p.corrediza.t) || 0, wH = (L + (n-2)*t)/n;
+  const n = code.length, hojas = mosqHojas(code), t = (p.corrediza && p.corrediza.t) || 0, wH = anchoMosq(code, L + (n-2)*t);
   (k.cambios||[]).forEach(c=>out.perfiles.forEach(r=>{ if(r.clave===c.de){ r.clave=c.a; r.desc=c.desc+" (lleva mosquitero)"; } }));
   const perfil = (x, i, donde) => {
     const cortes=[], f=[];
@@ -376,7 +381,9 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   const juntas=n-1-meet, t=p.corrediza.t;
   const rowH = p.perfiles.find(r=>r.rol==="hojaH"), aOff = evalF(rowH.corte,0,0), esXX = n===2;
   // hoja = (L − 2 jambas + (n−1) traslapes) ÷ n; de la tabla XX: 2 jambas = t − 2·aOff  →  (L + (n−2)·t + 2·aOff) ÷ n
-  const W = (L + (n-2)*t + 2*aOff)/n;
+  const suma = L + (n-2)*t + 2*aOff, esXOX = code==="XOX", fr = fracHojas(code);
+  const W = suma/n, wX = suma*fr[0], wF = suma*(fr[1]||0);   // en XOX: wX corrediza, wF fijo central
+  const fSuma = `(L+${n-2}·t${aOff? (aOff>0?"+":"")+2*aOff : ""})`;
   const fW = esXX ? rowH.corte : `(L+${n-2}·t${aOff? (aOff>0?"+":"")+2*aOff : ""})/${n}`;
   const nMosq = mosqHojas(code);
   p.perfiles.forEach((r,i)=>{
@@ -386,9 +393,11 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
     else if(r.rol==="hojaV"){ pzs=2*n; calc=!esXX; }
     else if(r.rol==="cerco"){ pzs=2+2*meet; calc=!!meet; }
     else if(r.rol==="traslape"){ pzs=2*juntas; calc=!esXX; }
-    else if(r.rol==="mosqH"){ pzs=2*nMosq; mm=W-aOff+evalF(r.corte,0,0); calc=!esXX; f=esXX?r.corte:"hoja + ("+(evalF(r.corte,0,0)-aOff)+")"; }
+    else if(r.rol==="mosqH"){ pzs=2*nMosq; mm=anchoMosq(code,suma)-aOff+evalF(r.corte,0,0); calc=!esXX; f=esXX?r.corte:"hoja + ("+(evalF(r.corte,0,0)-aOff)+")"; }
     else if(r.rol==="mosqV"){ pzs=2*nMosq; calc=!esXX; }
-    out.perfiles.push(fila(r,i,pzs,mm,f,calc));
+    const row = fila(r,i,pzs,mm,f,calc);
+    if(esXOX && r.rol==="hojaH"){ row.cortes = [{n:4, len:wX/1000}, {n:2, len:wF/1000}]; row.formula = "corredizas "+fSuma+"/4 · fijo "+fSuma+"/2"; }
+    out.perfiles.push(row);
   });
   if(meet && p.corrediza.adaptadorO){
     const ad=p.corrediza.adaptadorO, vert=p.perfiles.find(r=>r.rol==="cerco"||r.rol==="hojaV");
@@ -396,6 +405,7 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   }
   const v=p.vidrio, gOff=evalF(v.L,0,0);
   out.vidrio={pzs:n, w:(W-aOff+gOff)/1000, h:evalF(v.H,L,H)/1000, fL:esXX?v.L:"hoja + ("+(gOff-aOff)+")", fH:v.H};
+  if(esXOX){ const g = x=>(x-aOff+gOff)/1000; out.vidrio.w = g(wX); out.vidrio.piezas = [{n:2, w:g(wX), h:out.vidrio.h}, {n:1, w:g(wF), h:out.vidrio.h}]; out.vidrio.orden = [0,1,0]; }
   // Cambios de perfil propios de la configuración (p. ej. OXX: riel doble → riel triple)
   (conf.cambios||[]).forEach(c=>out.perfiles.forEach(r=>{ if(String(r.clave)===String(c.de)){ r.clave=c.a; r.desc=(c.desc||r.desc)+" · "+(r.desc||""); r.calc=true; } }));
   const cierres = nCierres(code);
@@ -403,7 +413,8 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   const reem = conf.herrajes || {};  // cantidades propias de la configuración (p. ej. felpa de SCAVi)
   p.herrajes.filter(usar).forEach(h0=>{ const h = reem[h0.clave] ? {...h0, ...reem[h0.clave]} : h0;
     out.herrajes.push(herrajeCuprum(h,L,H,fac[h.base||"fija"]??1, h.base==="hoja"?n/2:1, !esXX && h.base && !["fija","cierre"].includes(h.base))); });
-  if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t${aOff?(aOff>0?" + ":" − ")+Math.abs(2*aOff):""}) ÷ ${n}, con t = ${t} mm (por validar).`);
+  if(esXOX) out.notas.push(`Cada corrediza = ${fSuma.replace("·t","×t")} ÷ 4 y fijo central ÷ 2, con t = ${t} mm: las dos corredizas caben detrás del fijo (por validar).`);
+  else if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t${aOff?(aOff>0?" + ":" − ")+Math.abs(2*aOff):""}) ÷ ${n}, con t = ${t} mm (por validar).`);
   if(conf.nota) out.notas.push(conf.nota);
   return out;
 }
@@ -447,17 +458,17 @@ function piezasVidrio(p, cfgName, W, H, tv, lados){
   }
   // Corrediza: ancho de hoja con jambas y encimes; alto según el riel (fijos al exterior, corredizas alternando)
   const c = d.code, jL = c[0]==="O" ? T.jambaFijo : T.jamba, jR = c[n-1]==="O" ? T.jambaFijo : T.jamba;
-  const w = (L - jL - jR + (n-1)*T.encime)/n, mapa = new Map(), orden = []; let prev = null;
+  const sumaW = L - jL - jR + (n-1)*T.encime, fr = fracHojas(c), mapa = new Map(), orden = []; let prev = null;
   for(let i=0;i<n;i++){
     const izq = i===0 ? (c[i]==="O" ? T.fijo : T.cerco) : T.traslape, der = i===n-1 ? (c[i]==="O" ? T.fijo : T.cerco) : T.traslape;
-    const riel = c[i]==="O" ? "ext" : (prev && prev.l==="X" && prev.t==="int" ? "ext" : "int");
+    const w = sumaW*fr[i], riel = c[i]==="O" ? "ext" : (prev && prev.l==="X" && prev.t==="int" ? "ext" : "int");
     prev = {l:c[i], t:riel};
     const k = r(w-izq-der)+"x"+r(A-T.alto[riel]);
     const x = mapa.get(k) || {n:0, w:r(w-izq-der), h:r(A-T.alto[riel])}; x.n++; mapa.set(k, x);
     orden.push([...mapa.keys()].indexOf(k));
   }
   return {piezas:[...mapa.values()], orden, validado:!!D.validadoF, aviso:[aviso, /XX/.test(c)&&n>2 ? "encuentro central calculado como traslape" : ""].filter(Boolean).join(" · "),
-    formula:`hoja = (L − ${jL} − ${jR} + ${n-1}×${T.encime}) ÷ ${n}; vidrio = hoja − cerco/traslape (${T.cerco}/${T.traslape}) × (H − ${T.alto.int} riel interior / ${T.alto.ext} exterior) mm`};
+    formula:`hoja = (L − ${jL} − ${jR} + ${n-1}×${T.encime}) ÷ ${c==="XOX"?"4 corredizas y ÷ 2 fijo":n}; vidrio = hoja − cerco/traslape (${T.cerco}/${T.traslape}) × (H − ${T.alto.int} riel interior / ${T.alto.ext} exterior) mm`};
 }
 function evalGrupos(gs, W, H, act){
   const cortes=[], ori=new Set();
@@ -1100,8 +1111,8 @@ function etiquetasVidrio(R, svg){
 /* ---------- Pantalla ---------- */
 function dirOf(i,n){ return n===1?1:(i===0?1:i===n-1?-1:(i%2?1:-1)); }
 function thumb(code){
-  const W=88,H=56,n=code.length,pw=(W-8)/n; let s=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="2" y="2" width="${W-4}" height="${H-4}" fill="none" stroke="currentColor" stroke-width="2"/>`;
-  for(let i=0;i<n;i++){const x=4+i*pw, cx=x+pw/2, cy=H/2, L=code[i];
+  const W=88,H=56,n=code.length,fr=fracHojas(code),ps=posHojas(code); let s=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="2" y="2" width="${W-4}" height="${H-4}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+  for(let i=0;i<n;i++){const pw=(W-8)*fr[i], x=4+(W-8)*ps[i], cx=x+pw/2, cy=H/2, L=code[i];
     s+=`<rect class="glass" x="${x+.5}" y="5" width="${Math.max(1,pw-1)}" height="${H-10}"/>`+`<rect x="${x+.5}" y="5" width="${Math.max(1,pw-1)}" height="${H-10}" fill="none" stroke="currentColor" stroke-width=".8"/>`;
     if(L==="X"){const d=dirOf(i,n); s+=`<path d="M${cx-8} ${cy}h16 M${cx+8*d} ${cy} l${-4*d} -4 M${cx+8*d} ${cy} l${-4*d} 4" fill="none" stroke="currentColor" stroke-width="1.4"/>`;}
     else if(L==="A"){const r=(n>1&&i===0); s+=`<path d="M${r?x+3:x+pw-2} 6L${r?x+pw-2:x+3} ${cy}L${r?x+3:x+pw-2} ${H-6}" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2"/>`;}
@@ -1359,9 +1370,9 @@ function elevSVG(R, VW, VH, SEL, OPC){
       if(n<=8) s+=`<text class="dim" x="${x+pw/2}" y="${iy+ih/2+4}" text-anchor="middle">${n>1?"F":"FIJO"}</text>`; }
     const j=Math.max(3,hf*.45); if(has("jun")) s+=mem("jun",ix+2,iy+2,iw-4,j)+mem("jun",ix+2,iy+ih-2-j,iw-4,j)+mem("jun",ix+2,iy+2+j,j,ih-4-2*j)+mem("jun",ix+iw-2-j,iy+2+j,j,ih-4-2*j);
   } else if(tipo==="corrediza"){
-    const pw=iw/n;
+    const fr=fracHojas(code), ps=posHojas(code);
     for(let i=0;i<n;i++){
-      const L=code[i], x=ix+i*pw, ov=hf*.6, lx=x-(i>0?ov:0), lw=pw+(i>0?ov:0)+(i<n-1?ov:0);
+      const L=code[i], pw=iw*fr[i], x=ix+iw*ps[i], ov=hf*.6, lx=x-(i>0?ov:0), lw=pw+(i>0?ov:0)+(i<n-1?ov:0);
       s+=`<rect class="glass" x="${lx+hf}" y="${iy+hf}" width="${lw-2*hf}" height="${ih-2*hf}"/>`;
       if(R.grid){ const gx=lx+hf, gy=iy+hf, gw=lw-2*hf, gh=ih-2*hf, it=Math.max(2,hf*.6);
         for(let c=1;c<R.grid.cols;c++) s+=mem("inter", gx+c*gw/R.grid.cols-it/2, gy, it, gh);
@@ -1482,7 +1493,7 @@ window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObser
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
-window.__cot = window.COT = {visible, LETRA, build, buildPartida, filasDe, unionDefecto, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
+window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
   alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },

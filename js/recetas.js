@@ -66,7 +66,7 @@ function detalle(p){
     ${kitMosq(p)}
     ${historial(p)}`;
 }
-function miniatura(p, code){ try{ const d=C.dib(p,code); const n=(d.code||code).length||1, w=60/n; return Array.from({length:n},(_,i)=>`<rect x="${3+i*w}" y="4" width="${w-1}" height="32" rx="1" fill="var(--glass)" stroke="var(--metal)"/>${(d.code||code)[i]==="X"?`<path d="M${3+i*w+w*.3} 20h${w*.4}" stroke="var(--ink)" stroke-width="1.2"/>`:""}`).join(""); }catch(e){ return ""; } }
+function miniatura(p, code){ try{ const d=C.dib(p,code); const cc=d.code||code, n=cc.length||1, fr=C.fracHojas(cc), ps=C.posHojas(cc); return Array.from({length:n},(_,i)=>{ const w=60*fr[i], x0=3+60*ps[i]; return `<rect x="${x0}" y="4" width="${w-1}" height="32" rx="1" fill="var(--glass)" stroke="var(--metal)"/>${(d.code||code)[i]==="X"?`<path d="M${x0+w*.3} 20h${w*.4}" stroke="var(--ink)" stroke-width="1.2"/>`:""}`; }).join(""); }catch(e){ return ""; } }
 
 /* Cálculo de ejemplo con las medidas elegidas */
 function ejemplo(p){
