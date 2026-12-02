@@ -149,6 +149,16 @@ function mosqTipos(p, cfg){
    1 hoja → 1 (XOX, XOOX) · junto a un fijo por un solo lado → 1: la hoja que cierra arrastra a las traslapadas (OXX, XXO, OXXX)
    de muro a muro → 2, la primera y la última (XX, XXX, XXXX) · entre dos fijos → 2, abren en direcciones distintas (OXXO, OOXXXXOO).
    La contra y gancho va 1 por cierre. */
+/* Brazo de fricción según la medida (usuario, 2026-12-01): hay de 10" a 48". Proyección: por el alto de la ventana;
+   batiente: por el ancho de la hoja. Se usa el más chico que mida al menos 55% de esa medida (regla de fabricantes:
+   un brazo de 410 mm sirve hasta ~750 mm). Receta: {brazo:"H"|"W", cant}. */
+function elegirBrazo(h, L, H, hojas){
+  const med = h.brazo==="W" ? L/(hojas||1) : H, need = 0.55*med;
+  const bs = [...HERR.values()].filter(x=>!x.inactivo).map(x=>({x, n:parseInt((String(x.d).match(/^BRAZO DE FRICCI[OÓ]N\s+(\d+)\s*"/i)||[])[1])})).filter(b=>b.n>0).sort((a,b)=>a.n-b.n);
+  if(!bs.length) return h;
+  const b = bs.find(b=>b.n*25.4 >= need) || bs[bs.length-1];
+  return {...h, hid:String(b.x.id), clave:b.x.clave||"", desc:`Brazo de fricción ${b.n}" (${h.brazo==="W"?"ancho de hoja":"alto"} ${Math.round(med)} mm)`};
+}
 function nCierres(code){
   const c = String(code||"").toUpperCase().replace(/[^XO]/g,""); let tot = 0;
   c.replace(/X+/g, (run, i)=>{ const fi = i>0, fd = i+run.length < c.length; tot += run.length===1 ? 1 : (fi!==fd ? 1 : 2); return run; });
@@ -353,7 +363,8 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
     const v=p.vidrio; out.vidrio={pzs:v.pzs, w:evalF(v.L,L,H)/1000, h:evalF(v.H,L,H)/1000, fL:v.L, fH:v.H};
     // Regla de bisagras (usuario): por hoja, 2 hasta 2.64 m², 3 si supera 2.64 m², 4 si supera 3 m²
     const hojas=code.length, areaHoja=(L/1000/hojas)*(H/1000), nBis = areaHoja>3?4 : areaHoja>2.64?3 : 2;
-    p.herrajes.filter(usar).forEach(h=>{
+    p.herrajes.filter(usar).forEach(h0=>{
+      const h = h0.brazo ? elegirBrazo(h0, L, H, hojas) : h0;
       const bis = p.tipo==="puerta" && /bisagra/i.test(h.desc);
       out.herrajes.push(herrajeCuprum(bis ? {...h, cant:String(nBis*hojas), estimado:false, desc:`${h.desc} · ${nBis} por hoja (${areaHoja.toFixed(2)} m²)`} : h, L,H,1,1,false));
     });
@@ -938,6 +949,27 @@ function fijacionFijo(r, perimM){
   const t = r.herrajes.filter(esPijaInst).reduce((a,h)=>a+(+(h.qty&&h.qty.pz)||0),0);
   if(t>0) ponerPz(r, H_TAQUETE, t, "uno por pija de instalación");
 }
+/* Cortes más largos que el tramo (usuario, 2026-12-01): se parten con empalme. Si el corte es del ancho de un cancel
+   con módulos u hojas, se parte en los parteluces más cercanos a partes iguales; si no, en partes iguales. */
+function partirLargos(x, cat, cfgName, L, r){
+  const tramo = cat && +cat.tramo; if(!(tramo>0) || !x.cortes.some(c=>+c.len > tramo+1e-6)) return;
+  const nm = String(cfgName||""), m = parseInt((nm.match(/(\d+)\s*M[OÓ]DULO/i)||[])[1]) || (/^[XO]+$/i.test(nm) ? nm.length : 1), W = L/1000;
+  const r3 = v => Math.round(v*1000)/1000, avisos = [];
+  x.cortes = x.cortes.flatMap(c=>{
+    const len = +c.len; if(len <= tramo+1e-6) return [c];
+    const k = Math.ceil(len/tramo - 1e-9); let piezas = null;
+    if(m>1 && Math.abs(len-W) < 0.06*W && m>=k){
+      const g = Array.from({length:k}, (_,i)=>Math.floor(m*(i+1)/k) - Math.floor(m*i/k));   // módulos por pieza, lo más parejo posible
+      piezas = g.map(q=>r3(len*q/m)); if(piezas.some(pz=>pz > tramo+1e-6)) piezas = null;
+    }
+    const sobreParteluz = !!piezas;
+    if(!piezas) piezas = Array(k).fill(r3(len/k));
+    avisos.push(`${(x.clave||"")} ${len.toFixed(2)} m → ${piezas.map(v=>v.toFixed(3)).join(" + ")} m${sobreParteluz?" (empalme sobre parteluz)":" (empalme)"}`);
+    return piezas.map(len=>({...c, len}));
+  });
+  x.empalme = true; x.formula = (x.formula ? x.formula+" · " : "") + "partido por ser más largo que el tramo";
+  r.notas.push("Cortes más largos que el tramo, partidos con empalme: " + avisos.join("; ") + ".");
+}
 function buildPartida(pd, snap){ return conPrecios(snap===undefined ? SNAP : snap, ()=>buildPartida0(pd)); }
 function buildPartida0(pd){
   if(pd.secciones) return buildCombinado(pd);
@@ -979,6 +1011,7 @@ function buildPartida0(pd){
     const cat = perfilCat(x.clave, x.acabadoFijo || acab);
     if(cat && (p.tipo==="scavi" || x.extra!=null)) x.desc = cat.nombre;
     x.cat = cat;
+    partirLargos(x, cat, cfg, L, r);
     x.ml = x.cortes.reduce((a,c)=>a+c.n*c.len,0);
     x.pu = cat ? cat.pml : (p.tipo==="scavi" || x.extra!=null ? 0 : 58+(hash(x.clave)%90));
     x.precioFuente = cat ? (cat.est==="pend" ? "pend" : "scavi") : (p.tipo==="scavi" || x.extra!=null ? "sin" : "ejemplo");
