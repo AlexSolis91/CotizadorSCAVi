@@ -718,7 +718,9 @@ function leerEditor(){
     conds:{...st.conds}, lados:{...st.lados}, subs:JSON.parse(JSON.stringify(st.subs)), extras:JSON.parse(JSON.stringify(st.extras||[])), opc:{...st.opc}};
 }
 function cargarEnEditor(pd){
-  st.linea = pd.linea; st.prod = pd.prodId; st.cfg = ESPEJO[pd.cfg] || pd.cfg; st.sel = null; st.selRow = null;
+  // la línea se deduce del producto si la partida no la trae (o trae otra): sin ella el editor no muestra la receta
+  const lin = pd.prodId && !prods(pd.linea||"").some(x=>x.id===pd.prodId) ? LINEAS.find(l=>prods(l).some(x=>x.id===pd.prodId)) : null;
+  st.linea = lin || pd.linea; st.prod = pd.prodId; st.cfg = ESPEJO[pd.cfg] || pd.cfg; st.sel = null; st.selRow = null;
   st.conds = {...(pd.conds||{})}; st.opc = {...(pd.opc||{})}; st.lados = {...LADOS_STD, ...(pd.lados||{})}; st.subs = JSON.parse(JSON.stringify(pd.subs||{})); st.extras = JSON.parse(JSON.stringify(pd.extras||[]));
   $("in-w").value = (+pd.ancho).toFixed(2); $("in-h").value = (+pd.alto).toFixed(2); $("in-q").value = pd.cantidad||1;
   if(ACABADOS.includes(pd.acabado)) $("in-acab").value = pd.acabado;
