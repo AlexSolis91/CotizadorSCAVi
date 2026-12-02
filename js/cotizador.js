@@ -904,7 +904,7 @@ function vinilPorVidrio(r, per0){
    · Fijos: pija de instalación 10x3 = 1 cada 40 cm del perímetro del cancel (redondeado hacia arriba);
      taquetes de plástico = suma de pijas de instalación 10x2 + 10x3 + 10x4. */
 const H_CALZA = "3", H_PIJA_INST = "4", H_TAQUETE = "5";
-const esPijaInst = h => /PIJA DE INSTALACI[OÓ]N\s*10\s*x\s*[234]\b/i.test(h.desc||"") || ["27", H_PIJA_INST].includes(String(h.hid));
+const esPijaInst = h => String(h.hid)!==H_TAQUETE && (/^(?:[^·]*→\s*)?PIJA\s+(DE\s+)?INSTALACI[OÓ]N/i.test(h.desc||"") || ["27", H_PIJA_INST].includes(String(h.hid)));
 function ponerPz(r, hid, pz, nota){
   const rows = r.herrajes.filter(h=>String(h.hid)===hid), sh = HERR.get(hid);
   if(!rows.length){ if(!sh || !(pz>0)) return;
@@ -925,8 +925,8 @@ function calzasPorVidrio(r, p, cfgName, L){
   const n = vidriosSentados(r, p, cfgName, L); if(n>0) ponerPz(r, H_CALZA, 2*n, "2 por vidrio");
 }
 function fijacionFijo(r, perimM){
-  if(!r.fijo || !r.herrajes.some(h=>String(h.hid)===H_PIJA_INST)) return;
-  ponerPz(r, H_PIJA_INST, Math.ceil(perimM/0.40 - 1e-9), "1 cada 40 cm del perímetro");
+  if(r.fijo && r.herrajes.some(h=>String(h.hid)===H_PIJA_INST)) ponerPz(r, H_PIJA_INST, Math.ceil(perimM/0.40 - 1e-9), "1 cada 40 cm del perímetro");
+  // cualquier cancel: 1 taquete de plástico por cada pija de instalación (de cualquier medida)
   const t = r.herrajes.filter(esPijaInst).reduce((a,h)=>a+(+(h.qty&&h.qty.pz)||0),0);
   if(t>0) ponerPz(r, H_TAQUETE, t, "uno por pija de instalación");
 }
