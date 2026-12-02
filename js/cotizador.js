@@ -887,7 +887,7 @@ function combSVG(R, VW, VH, SEL, OPC){
     f.ss.forEach(({s:sec,i})=>{ const w=(+sec.ancho)*sc, h=(+sec.alto)*sc, x=x0+ax*sc, y=yB-h;
       let sub = elevSVG(Rs[i], w, h, null, {sub:true}).replace(/^<svg /, `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
       const I = sec.incl;
-      if(I && +I.menor>0 && +I.menor<+sec.alto){ const dh=((+sec.alto)-(+I.menor))*sc, id="cl"+(++GV);
+      if(I && +I.menor>=0 && +I.menor<+sec.alto){ const dh=((+sec.alto)-(+I.menor))*sc, id="cl"+(++GV);
         const pts = I.lado==="izq" ? `${x},${y+dh} ${x+w},${y} ${x+w},${y+h} ${x},${y+h}` : `${x},${y} ${x+w},${y+dh} ${x+w},${y+h} ${x},${y+h}`;
         s += `<clipPath id="${id}"><polygon points="${pts}"/></clipPath>`;
         sub = `<g clip-path="url(#${id})">${sub}</g><line class="dimline" style="stroke:currentColor;stroke-width:1.4" x1="${x}" y1="${I.lado==="izq"?y+dh:y}" x2="${x+w}" y2="${I.lado==="izq"?y:y+dh}"/>`; }

@@ -161,7 +161,7 @@ function modalCombinado(sel, idx){
       <p class="note">Fila 1 = abajo. Las secciones con la misma fila van lado a lado, de izquierda a derecha en el orden de la lista.</p>
       ${secs.map((s,k)=>{ const R=Rde(s); return `<div class="item"><h3>${esc(R?R.p.nombre:s.prodId)} ${esc(s.cfg)} · ${(+s.ancho).toFixed(2)} × ${(+s.alto).toFixed(2)} m</h3>
         <div class="kv"><label class="field">Fila<select data-cf="${k}">${Array.from({length:maxF},(_,j)=>`<option value="${j+1}"${+s.fila===j+1?" selected":""}>${j+1}${j===0?" (abajo)":""}</option>`).join("")}</select></label>
-        <label class="field">Lado superior inclinado: alto menor (m)<input data-ci="${k}" type="number" step="0.01" min="0" value="${s.incl&&s.incl.menor||""}" placeholder="recto"></label>
+        <label class="field">Lado superior inclinado: alto menor (m)<input data-ci="${k}" type="number" step="0.01" min="0" value="${s.incl?s.incl.menor:""}" placeholder="recto (0 = triángulo)"></label>
         <label class="field">Lado más bajo<select data-cl="${k}"><option value="der"${!(s.incl&&s.incl.lado==="izq")?" selected":""}>derecho</option><option value="izq"${s.incl&&s.incl.lado==="izq"?" selected":""}>izquierdo</option></select></label></div></div>`; }).join("")}
       ${uni}
       <div class="elev-cb">${(()=>{ try{ return C.elevSVG(C.buildPartida(armar()), 420, 300, null); }catch(e){ return ""; } })()}</div>`;
@@ -175,7 +175,7 @@ function modalCombinado(sel, idx){
   pinta();
   b.addEventListener("change", e=>{ const t=e.target, ds=t.dataset;
     if(ds.cf!=null){ secs[+ds.cf].fila=+t.value; st.uniones={}; }
-    else if(ds.ci!=null){ const v=parseFloat(t.value); const s=secs[+ds.ci]; if(v>0) s.incl={menor:v, lado:(s.incl&&s.incl.lado)||"der"}; else delete s.incl; }
+    else if(ds.ci!=null){ const v=parseFloat(t.value); const s=secs[+ds.ci]; if(v>=0) s.incl={menor:v, lado:(s.incl&&s.incl.lado)||"der"}; else delete s.incl; }
     else if(ds.cl!=null){ const s=secs[+ds.cl]; if(s.incl) s.incl.lado=t.value; }
     else if(ds.cu!=null) st.uniones[ds.cu]=t.value;
     else if(t.id==="cb-nom") st.nombre=t.value; else if(t.id==="cb-ubi") st.ubicacion=t.value; else if(t.id==="cb-q") st.cantidad=t.value;
