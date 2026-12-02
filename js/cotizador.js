@@ -145,6 +145,15 @@ function mosqTipos(p, cfg){
   if(esPuerta(p) || d.code==="XX") t = t.filter(x=>x!=="fijo");
   return t;
 }
+/* Cierres embutidos (usuario, 2026-12-01), por grupo de hojas corredizas juntas:
+   1 hoja → 1 (XOX, XOOX) · junto a un fijo por un solo lado → 1: la hoja que cierra arrastra a las traslapadas (OXX, XXO, OXXX)
+   de muro a muro → 2, la primera y la última (XX, XXX, XXXX) · entre dos fijos → 2, abren en direcciones distintas (OXXO, OOXXXXOO).
+   La contra y gancho va 1 por cierre. */
+function nCierres(code){
+  const c = String(code||"").toUpperCase().replace(/[^XO]/g,""); let tot = 0;
+  c.replace(/X+/g, (run, i)=>{ const fi = i>0, fd = i+run.length < c.length; tot += run.length===1 ? 1 : (fi!==fd ? 1 : 2); return run; });
+  return tot || 1;
+}
 function tipoMosq(conds, mt){
   const t = conds.CON_MOSQUITERO_FIJO ? "fijo" : conds.CON_MOSQUITERO_CORREDIZO ? "corredizo" : conds.CON_MOSQUITERO ? (mt.includes("corredizo") ? "corredizo" : mt[0]) : "sin";
   return mt.includes(t) ? t : "sin";
@@ -378,8 +387,7 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   out.vidrio={pzs:n, w:(W-aOff+gOff)/1000, h:evalF(v.H,L,H)/1000, fL:esXX?v.L:"hoja + ("+(gOff-aOff)+")", fH:v.H};
   // Cambios de perfil propios de la configuración (p. ej. OXX: riel doble → riel triple)
   (conf.cambios||[]).forEach(c=>out.perfiles.forEach(r=>{ if(String(r.clave)===String(c.de)){ r.clave=c.a; r.desc=(c.desc||r.desc)+" · "+(r.desc||""); r.calc=true; } }));
-  // Cierres (usuario): uno por cada pared donde cierra una hoja corrediza; si no cierra en pared, uno al centro
-  const cierres = ((code[0]==="X")+(code[n-1]==="X")) || meet || 1;
+  const cierres = nCierres(code);
   const fac = {hoja:n/2, movil:nX/2, junta:juntas, fija:1, cierre:cierres};
   const reem = conf.herrajes || {};  // cantidades propias de la configuración (p. ej. felpa de SCAVi)
   p.herrajes.filter(usar).forEach(h0=>{ const h = reem[h0.clave] ? {...h0, ...reem[h0.clave]} : h0;
