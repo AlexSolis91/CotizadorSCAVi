@@ -122,7 +122,7 @@ function defPuertaOpc(p){
       <li><b>Cabezal:</b> ${pf(M.cabezal)} · <b>Intermedio:</b> ${pf(M.intermedio)}</li>
       <li><b>Junquillo:</b> sencillo ${esc(M.junquillo.SENCILLO.clave)} · Duovent ${esc(M.junquillo.DUOVENT.clave)} · 4 horizontales y 4 verticales por vidrio</li>
       <li><b>Vidrio:</b> espacio libre − ${M.vidrio.dW} × espacio libre − ${M.vidrio.dH} mm · <b>Sello:</b> ${esc(M.sello.clave)} hoja − ${M.sello.dW}</li>
-      <li><b>Bisagra:</b> ${esc(hn(M.opciones.bisagra.libro))} (2/3/4 por hoja según m²) · de piso: ${M.opciones.bisagra.piso.map(hn).map(esc).join(", ")}</li>
+      <li><b>Bisagra:</b> ${esc(hn(M.opciones.bisagra.libro))} (2/3/4 por hoja según m²) ${(M.opciones.bisagra.pivote||[]).length?" · pivote: "+M.opciones.bisagra.pivote.map(hn).map(esc).join(", "):""} · de piso: ${M.opciones.bisagra.piso.map(hn).map(esc).join(", ")}</li>
       <li><b>Cerradura:</b> ${M.opciones.chapa.map(hn).map(esc).join(", ")}</li><li><b>Cierrapuertas:</b> ${M.opciones.cierra.map(hn).map(esc).join(", ")}</li>
       <li><b>Jaladera:</b> ${M.opciones.jaladera.map(hn).map(esc).join(", ")}</li></ul></section>`;
 }

@@ -541,6 +541,34 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados, acab){
   return out;
 }
 
+/* ---------- Cerradura y bisagra a elegir en las demás puertas batientes (S50, S45 y Panorama) ----------
+   La lista de chapas es la misma de la Puerta Batiente S50 (cl-pb50); pd.opc.chapaP / pd.opc.bisP guardan lo elegido.
+   Sin elegir, queda lo que trae la receta. Panorama no trae chapa en su receta: ahí se agrega una por puerta. */
+const CHAPA_REC = ["CHAPA","CERRADURA","184/6R"], LIBRO_REC = "B2177000NE";
+function opcHerrPuerta(p){
+  const M = (prodById("cl-pb50")||{}).modelo; if(!M || !p) return null;
+  const pan = p.id==="sc-27", hs = p.tipo==="puerta" ? (p.herrajes||[]) : [];
+  const chapa = pan ? "" : (hs.find(h=>CHAPA_REC.includes(h.clave))||{}).clave, libro = hs.some(h=>h.clave===LIBRO_REC);
+  if(chapa===undefined && !libro) return null;
+  const baseId = chapa ? String(((DB.equivHerrajes||{})[chapa]||{}).id||"") : "";
+  return {pan, chapa, libro, baseId, chapas: chapa===undefined ? [] : M.opciones.chapa.filter(id=>String(id)!==baseId && HERR.has(String(id))),
+    pivotes: libro ? (M.opciones.bisagra.pivote||[]).filter(id=>HERR.has(String(id))) : []};
+}
+function aplicarHerrPuerta(r, p, opc, cfg){
+  const O = opcHerrPuerta(p); if(!O || !opc) return;
+  const fila = (id, pz, nota) => { const h = HERR.get(String(id)); return {hid:String(h.id), qty:{pz}, clave:h.clave||"", desc:h.d+(nota?" · "+nota:""), cantTxt:pz+" pza", puTxt:mxn(h.pu)+"/pza", imp:(+h.pu||0)*pz, tags:+h.pu?[]:["sin precio"]}; };
+  const poner = (clave, f) => { const i = r.herrajes.findIndex(x=>x.clave===clave || x.base===clave); if(i>=0) r.herrajes[i] = f(r.herrajes[i]); };
+  if(opc.chapaP && O.chapas.map(String).includes(String(opc.chapaP))){
+    if(O.pan) r.herrajes.push(fila(opc.chapaP, 1)); else poner(O.chapa, x=>fila(opc.chapaP, (x.qty&&x.qty.pz)||1)); }
+  if(opc.bisP && O.pivotes.map(String).includes(String(opc.bisP))) poner(LIBRO_REC, ()=>fila(opc.bisP, String(cfg||"A").length, "1 por hoja"));
+}
+function opcHerrPuertaHTML(p){
+  const O = opcHerrPuerta(p); if(!O) return "";
+  const nom = id => { const h = HERR.get(String(id)); return h ? h.d+(+h.pu?"":" (sin precio)") : "#"+id; };
+  const sel = (k, vacio, ids) => `<select data-opc="${k}"><option value="">${esc(vacio)}</option>${ids.map(id=>`<option value="${esc(id)}"${String(id)===String(st.opc[k]||"")?" selected":""}>${esc(nom(id))}</option>`).join("")}</select>`;
+  return `<div class="opc-puerta">${O.pivotes.length?`<label class="field full">Bisagra${sel("bisP", "Bisagra de libro (receta)", O.pivotes)}</label>`:""}${O.chapas.length?`<label class="field full">Cerradura${sel("chapaP", O.pan?"Sin chapa":(O.baseId?nom(O.baseId):"La de la receta"), O.chapas)}</label>`:""}</div>`;
+}
+
 /* ---------- Puerta con opciones (p. ej. Puerta Batiente S50) ----------
    Receta: p.tipo "puertaOpc" con p.modelo (cotas de perfiles, herrajes y listas de opciones).
    Opciones de la partida (pd.opc): cerco, zoclo inferior, superior (cabezal o un zoclo), intermedios horizontales y
@@ -726,6 +754,7 @@ function recetaPuertaOpc(p, cfg, L, H, opc, tv){
     else out.herrajes.push({clave:"", desc:"Pija cabeza fijadora 10x1 (no encontrada en el catálogo)", cantTxt:"—", puTxt:"—", imp:0, tags:["sin precio"]}); }
   // Bisagra: libro según m² de la hoja (2 / 3 / 4); de piso, una por hoja
   if(piso) hCat(o.bis, {pz:hojas}, "1 por hoja · sin marco batiente");
+  else if((M.opciones.bisagra.pivote||[]).map(String).includes(String(o.bis))) hCat(o.bis, {pz:hojas}, "1 por hoja");
   else { const a = (Wh/1000)*(Hh/1000), nB = a>3?4 : a>2.64?3 : 2; hCat(o.bis, {pz:nB*hojas}, `${nB} por hoja (${a.toFixed(2)} m²)`); }
   hCat(o.chapa, {pz:1});
   if(o.cierra) hCat(o.cierraId, {pz:hojas}, "cierrapuertas aéreo");
@@ -994,6 +1023,7 @@ function buildPartida0(pd){
   const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados, acab) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H, acab) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo, acab);
   r.mosq = tm;
   const per0 = perimVidrio(r);
+  aplicarHerrPuerta(r, p, pd.opc, cfg);
   aplicarIntermedios(r, p, pd.opc);
   aplicarMangetes(r, p, cfg, L, H, vid, pd.opc);
   vinilPorVidrio(r, per0);
@@ -1142,7 +1172,7 @@ function renderCfgs(p){
 function opcionesPuertaHTML(p){
   const M = p.modelo, o = opcPuerta(p, st.opc), nom = id => { const h = HERR.get(String(id)); return h ? h.d+((+h.pu||+h.ml)?"":" (sin precio)") : "#"+id; };
   const sel = (k, ops, val) => `<select data-opc="${k}">${ops.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(val)?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
-  const bis = [[M.opciones.bisagra.libro, nom(M.opciones.bisagra.libro)]].concat((M.opciones.bisagra.piso||[]).map(id=>[id, nom(id)]));
+  const bis = [[M.opciones.bisagra.libro, nom(M.opciones.bisagra.libro)]].concat((M.opciones.bisagra.pivote||[]).concat(M.opciones.bisagra.piso||[]).map(id=>[id, nom(id)]));
   return `<div class="opc-puerta">
     <span class="mosq-t">Opciones de la puerta</span>
     <p class="note full">Cerco, zoclo inferior y superior: toque el perfil en la elevación o en el detalle de la partida para cambiarlo.</p>
@@ -1172,8 +1202,9 @@ function renderConds(p){
   const conInt = p && p.intermedioHoja, num = (k, max, val) => `<select data-opc="${k}">${Array.from({length:max+1},(_,i)=>`<option value="${i}"${+val===i?" selected":""}>${i}</option>`).join("")}</select>`;
   const extra = (esFijo ? `<div class="mosq-grp"><span class="mosq-t">Mangetes horizontales</span>${num("mangH", 8, st.opc.mangH||0)}${+st.opc.mangH>0?`<label class="field full">Alto de cada sección (m, de abajo hacia arriba; vacío = iguales)<input data-opc="mangAlt" value="${esc(st.opc.mangAlt||"")}" placeholder="${Array(+st.opc.mangH+1).fill("0.00").join(", ")}"></label>`:""}</div>` : "")
     + (conInt ? `<div class="mosq-grp"><span class="mosq-t">Intermedios por hoja</span><label class="check">Verticales ${num("intV", 3, st.opc.intV||0)}</label><label class="check">Horizontales ${num("intH", 3, st.opc.intH||0)}</label></div>` : "");
-  $("opt-conds").innerHTML = mq + extra + cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
-  $("opt-conds").hidden = !cs.length && !mt.length && !extra;
+  const hp = opcHerrPuertaHTML(p);
+  $("opt-conds").innerHTML = mq + extra + hp + cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
+  $("opt-conds").hidden = !cs.length && !mt.length && !extra && !hp;
 }
 const rowOn = (R,r) => st.sel && (R.fijo ? r.m===st.sel : R.p.tipo==="scavi" ? [...st.sel].some(ch=>r.m.includes(ch)) : r.m===st.sel);
 function alternativas(R, r){
@@ -1269,7 +1300,7 @@ const HERR_DIB = [
   [/CIERRAPUERTA/,"cierra"],
   [/BISAGRA.*HIDR|HIDR.*PISO/,"piso_h"], [/BISAGRA DE PISO/,"piso"], [/BISAGRA DE LIBRO|BISAGRA LIBRO/,"libro"], [/PIVOTE/,"pivote"],
   [/BARRA DE EMPUJE/,"barra"], [/CHIVAS/,"jal_chiv"], [/TIPO\s*H\b/,"jal_h"], [/TIPO\s*C\b/,"jal_c"], [/TROMPA/,"jal_trompa"], [/CONCHA/,"concha"],
-  [/CHAPA.*SIN MANIJA|TETRA/,"chapa_sin"], [/CHAPA DE PISO/,"chapa_piso"], [/CHAPA.*(MANIJA|PALETA|585)/,"chapa_man"],
+  [/CHAPA.*(SIN MANIJA|GANCHO)|TETRA/,"chapa_sin"], [/CHAPA DE PISO/,"chapa_piso"], [/CHAPA.*(MANIJA|PALETA|585)/,"chapa_man"],
   [/CERRADURA CILINDRICA/,"cilindrica"], [/PASADOR DE MAROMA/,"maroma"]
 ];
 function medidaJal(t){ const m = t.match(/(\d+(?:\.\d+)?)\s*(MTS?\b|M\b|CM)/); return m ? (/CM/.test(m[2]) ? +m[1]/100 : +m[1]) : 0; }
