@@ -119,6 +119,8 @@ function analizarPerfiles(f){
     return {...r, clave:cl, acabado, tramo, existe:!!it, nombre:(it||misma[0]||{}).nombre||"", otrosAcabados:misma.map(p=>p.acabado)};
   });
 }
+// Regla del usuario: los precios en tramo de 4.60 m no se toman si ese acabado ya tiene precio verificado en tramo largo (6.10 m)
+const tramoCorto = (it, tramo) => tramo<=4.6 && +it.tramo>4.6 && +it.precio>0 && it.est!=="pend" && !/^Copia/i.test(it.mot||"");
 function previsualizarPerfiles(l){
   return analizarPerfiles(l).map(r=>{
     const it = PERF().find(p=>String(p.clave)===r.clave && mismoAcab(p.acabado, r.acabado));
@@ -128,12 +130,12 @@ function previsualizarPerfiles(l){
     const masNuevo = it.est!=="pend" && it.f && l.fecha && it.f > l.fecha;
     return {...r, id:it.id, nombre:it.nombre, tramoAntes:+it.tramo, tramo, antes:+it.precio||0, nuevo, pmlAntes:pmlA, nuevoPml:pmlN,
       var: pmlA ? Math.round((pmlN/pmlA-1)*1000)/10 : null,
-      aviso: masNuevo ? "el catálogo ya tiene un precio más reciente ("+it.f+")" : !nuevo ? "precio en cero" : pmlA && Math.abs(pmlN/pmlA-1)>0.3 ? "variación mayor a 30%" : ""};
+      aviso: tramoCorto(it, tramo) ? "tramo de 4.60 m: se conserva el precio verificado de "+(+it.tramo).toFixed(2)+" m" : masNuevo ? "el catálogo ya tiene un precio más reciente ("+it.f+")" : !nuevo ? "precio en cero" : pmlA && Math.abs(pmlN/pmlA-1)>0.3 ? "variación mayor a 30%" : ""};
   });
 }
 async function aplicarPerfiles(l, opc={}){
   const prov = String(l.prov||"").toUpperCase(), filas = previsualizarPerfiles(l);
-  const omitir = filas.filter(r=>r.error || (r.aviso && r.aviso.startsWith("el catálogo") && !opc.forzar) || !r.nuevo);
+  const omitir = filas.filter(r=>r.error || (r.aviso && /^(el catálogo|tramo de)/.test(r.aviso) && !opc.forzar) || !r.nuevo);
   const usar = filas.filter(r=>!omitir.includes(r)), f = l.fecha || window.COT.hoyISO();
   const mot = `${l.doc||"Factura"} ${l.folio||"s/f"} · ${prov}`, porId = new Map(usar.filter(r=>r.id).map(r=>[String(r.id),r]));
   const lista = PERF().map(p=>{
