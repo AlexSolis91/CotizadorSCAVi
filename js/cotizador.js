@@ -744,6 +744,12 @@ function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const cfgH = M.herrajes[hojas===2?"AA":"A"];
   cfgH.forEach(x=>{
     if(x.marco && piso) return;
+    // Felpa por corte (usuario): x.felpa = {marco:2, cerco:2, sello:2} → piezas de felpa por cada corte de ese perfil
+    if(x.felpa){ const g = {marco:["marco-sup","marco-lat"], cerco:["cerco"], sello:["sello"]}, txt = {marco:"batiente", cerco:"cerco", sello:"sello"};
+      let ml = 0; const det = [];
+      Object.entries(x.felpa).forEach(([k,n])=>{ out.perfiles.filter(r=>(g[k]||[]).some(s=>r.key===p.id+":"+s)).forEach(r=>r.cortes.forEach(c=>{ ml += n*c.n*c.len; }));
+        if(out.perfiles.some(r=>(g[k]||[]).some(s=>r.key===p.id+":"+s))) det.push(`${n} por corte de ${txt[k]}`); });
+      if(ml>0) hCat(x.id, {ml}, det.join(", ")); return; }
     if(x.porVidrio){ if(perim>0) hCat(x.id, {ml:perim}, x.nota||("2 × perímetro de cada vidrio"+(o.rel==="duela"?" y de la duela":""))); return; }
     if(x.mV || x.mH){ hCat(x.id, {ml:((x.mV||0)*H + (x.mH||0)*L)/1000}, x.nota); return; }
     const q = (x.q||0) + (x.porIntermedio||0)*nInt + (x.porCalza? 0:0); if(q>0) hCat(x.id, {pz:q}, x.nota);
