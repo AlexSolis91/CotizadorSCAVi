@@ -225,7 +225,7 @@ function cotizacion(venta, medios){
     const esp=[R.p.src?R.p.src.linea:pd.linea, "Acabado "+R.acabado].join(" · ");
     return `<div class="partida"><div><div class="n">${i+1}</div></div>
       <div>${pd.ubicacion?`<div class="ubi">${E(pd.ubicacion)}</div>`:""}<div class="desc">${E(R.p.nombre)} ${E(pd.cfg)}</div>
-        <div class="esp">${E(esp)}</div><div class="esp"><b>Vidrio:</b> ${R.vidrio.sinVidrio?"Sin vidrio":E(R.vidrio.d)+(R.rellenoTxt?" (parte superior)":"")}</div>${R.rellenoTxt?`<div class="esp"><b>Relleno:</b> ${E(R.rellenoTxt)}</div>`:""}${herr?`<div class="esp"><b>Herrajes:</b> ${E(herr)}</div>`:""}${perf?`<div class="esp"><b>Perfiles:</b> ${E(perf)}</div>`:""}
+        <div class="esp">${E(esp)}</div><div class="esp"><b>Vidrio:</b> ${R.vidrio.sinVidrio?"Sin vidrio":E(R.vidrio.d)+(R.rellenoTxt?" (parte superior)":"")+(R.vidrio.noCosto?" · <b>no incluido en el precio</b>":"")}</div>${R.rellenoTxt?`<div class="esp"><b>Relleno:</b> ${E(R.rellenoTxt)}</div>`:""}${herr?`<div class="esp"><b>Herrajes:</b> ${E(herr)}</div>`:""}${perf?`<div class="esp"><b>Perfiles:</b> ${E(perf)}</div>`:""}
         <span class="med">${n2(pd.ancho)} × ${n2(pd.alto)} m</span></div>
       <div class="c cant">${cant}</div><div class="r pu">${fmt(pu)}</div><div class="r st">${fmt(st)}</div>
       <div class="img">${C.elevSVG(R, 300, 215, null)}</div></div>`;
@@ -380,7 +380,7 @@ const txtLaminas = (g) => { const c=g.cuenta, mW=(g.W/1000).toFixed(2), mH=(g.H/
   if(g.rollo) return h(c.completa, `rollo${c.completa>1?"s":""} de ${mW} × ${mH}`) || "—";
   return [h(c.completa, `de ${mW} × ${mH}`), h(c.media, "media"+(c.media>1?"s":"")), h(c.cuarto, "cuarto"+(c.cuarto>1?"s":""))].filter(Boolean).join(" + ") || "—"; };
 /* Sobrante de vidrio para las cotizaciones (mismo trato que el sobrante de perfil) */
-function sobranteVidrio(rows, P){ return calcLaminas(rows, !!(P&&P.espejoFab), true).filter(g=>!g.sinMedida && g.costo>0.005); }
+function sobranteVidrio(rows, P){ return calcLaminas(rows.filter(r=>!(r.R&&r.R.vidrio&&r.R.vidrio.noCosto)), !!(P&&P.espejoFab), true).filter(g=>!g.sinMedida && g.costo>0.005); }
 
 /* ---------- Dibujo de una lámina ---------- */
 function svgLamina(l, ancho){

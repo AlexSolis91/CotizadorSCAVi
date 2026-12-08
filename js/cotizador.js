@@ -779,7 +779,7 @@ function leerEditor(){
   const L = toMM($("in-w").value)||1800, H = toMM($("in-h").value)||1200;
   return {linea:st.linea, prodId:st.prod, cfg:st.cfg, ancho:L/1000, alto:H/1000,
     cantidad:Math.max(1, parseInt($("in-q").value)||1), acabado:$("in-acab").value, vidrioId:$("in-vid").value,
-    ubicacion:($("in-ubi")&&$("in-ubi").value||"").trim(),
+    ubicacion:($("in-ubi")&&$("in-ubi").value||"").trim(), noVid:!!($("in-novid")&&$("in-novid").checked),
     conds:{...st.conds}, lados:{...st.lados}, subs:JSON.parse(JSON.stringify(st.subs)), extras:JSON.parse(JSON.stringify(st.extras||[])), opc:{...st.opc}};
 }
 function cargarEnEditor(pd){
@@ -791,6 +791,7 @@ function cargarEnEditor(pd){
   if(ACABADOS.includes(pd.acabado)) $("in-acab").value = pd.acabado;
   if(VIDRIOS.some(v=>String(v.id)===String(pd.vidrioId))){ $("in-vid").value = String(pd.vidrioId); if($("in-vid").value!==String(pd.vidrioId)){ $("in-vid").insertAdjacentHTML("beforeend", `<option value="${esc(pd.vidrioId)}">${esc(VIDRIOS.find(v=>String(v.id)===String(pd.vidrioId)).d)}</option>`); $("in-vid").value=String(pd.vidrioId); } }
   if($("in-ubi")) $("in-ubi").value = pd.ubicacion||"";
+  if($("in-novid")) $("in-novid").checked = !!pd.noVid;
   render();
 }
 /* snap: precios guardados del proyecto (undefined = los del proyecto abierto, null = vigentes) */
@@ -1016,7 +1017,13 @@ function partirLargos(x, cat, cfgName, L, r){
   x.empalme = true; x.formula = (x.formula ? x.formula+" · " : "") + "partido por ser más largo que el tramo";
   r.notas.push("Cortes más largos que el tramo, partidos con empalme: " + avisos.join("; ") + ".");
 }
-function buildPartida(pd, snap){ return conPrecios(snap===undefined ? SNAP : snap, ()=>buildPartida0(pd)); }
+function buildPartida(pd, snap){ const R = conPrecios(snap===undefined ? SNAP : snap, ()=>buildPartida0(pd)); return sinCostoVidrio(R, pd); }
+/* Opción de la partida (pd.noVid): el vidrio se elige igual (define perfiles Duovent, junquillos, piezas) pero su costo no se cobra */
+function sinCostoVidrio(R, pd){
+  if(!R || !pd || !pd.noVid) return R;
+  R.vidrio.impReal = R.vidrio.imp; R.vidrio.imp = 0; R.vidrio.noCosto = true;
+  R.sV = 0; R.unit = R.sP + R.sH; return R;
+}
 function buildPartida0(pd){
   if(pd.secciones) return buildCombinado(pd);
   const p = prodById(pd.prodId); if(!p) return null;
@@ -1255,7 +1262,7 @@ function renderDetail(R){
   R.herrajes.forEach(x=>{ const tags=x.tags.map(t=>`<span class="tg ${t==="calculado"||t==="duovent"?"calc":t==="sin precio"||t==="precio por confirmar"?"bad":t==="extra"?"ext":"est"}">${t}</span>`).join(" ")+(x.extra!=null?`<button class="del-ex" type="button" data-del-extra="${x.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>`:"");
     h+=`<tr${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}${window.IMG?window.IMG.marca(x.clave, x.desc):""}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}</td><td class="r cort">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${origenPrecio("herrajes", x.hid && HERR.get(String(x.hid)), esc(x.puTxt))}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
   const v=R.vidrio;
-  h+=`<tr class="grp"><td colspan="5">Vidrio</td><td class="r">${mxn(R.sV)}</td></tr>`;
+  h+=`<tr class="grp"><td colspan="5">Vidrio${v.noCosto?` <span class="tg est">no incluido en el precio · costo ${mxn(v.impReal)}</span>`:""}</td><td class="r">${mxn(R.sV)}</td></tr>`;
   h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.calcVidrio?' <span class="tg est">calculado · por validar</span>':""}${v.pend?' <span class="tg bad">precio por confirmar</span>':""}${v.calcVidrio?`<span class="pos" style="display:block">${esc(v.fL)}</span>`:""}${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r cort">${v.piezas.map(x=>`<span class="ct">${x.n} ×</span> <span class="ct">${m3(x.w)} × ${m3(x.h)}</span>`).join(" + ")}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${origenPrecio("vidrios", VIDRIOS.find(z=>String(z.id)===String(v.id)), `${mxn(v.pu)}<span class="u">/m²</span>`)}</td><td class="r">${mxn(v.imp)}</td></tr>`;
   $("rec").innerHTML=h;
   $("det-note").textContent=`Por pieza · ${R.perfiles.length} perfiles, ${R.herrajes.length} herrajes`;

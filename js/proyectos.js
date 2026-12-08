@@ -168,7 +168,7 @@ function modalCombinado(sel, idx){
   };
   const armar = () => { const filas = C.filasDe({secciones:secs});
     return {id: base ? base.id : Date.now(), nombre: st.nombre||"Cancel combinado", ubicacion: st.ubicacion, cantidad: Math.max(1, parseInt(st.cantidad)||1),
-      acabado: secs[0].acabado, vidrioId: secs[0].vidrioId, cfg: `${secs.length} secciones`, ancho: Math.max(...filas.map(f=>f.w)), alto: filas.reduce((a,f)=>a+f.h,0),
+      acabado: secs[0].acabado, vidrioId: secs[0].vidrioId, noVid: secs.every(s=>s.noVid), cfg: `${secs.length} secciones`, ancho: Math.max(...filas.map(f=>f.w)), alto: filas.reduce((a,f)=>a+f.h,0),
       secciones: secs.map(s=>{ const x={...s}; delete x.id; delete x.cantidad; delete x.ubicacion; return x; }), uniones: {...st.uniones}}; };
   const b = UI.modal(`<h2>${base?"Cancel combinado":"Combinar en un cancel"}</h2><div id="cb-cuerpo"></div>
     <div class="fila-btns"><button class="btn pri" type="button" id="cb-ok">${base?"Guardar cambios":"Combinar"}</button><button class="btn" type="button" id="cb-no">Cancelar</button></div>`, true);
