@@ -196,7 +196,8 @@ function condsDeConfig(p, cfg){
    Los perfiles cambian con el vidrio (sencillo / Duovent) según la receta SCAVi. Intermedios y tapas se respetan. */
 const LADOS = ["sup","izq","der","inf"];
 const LADO_TXT = {sup:"Superior", inf:"Inferior", izq:"Lateral izquierdo", der:"Lateral derecho"};
-const TIPO_TXT = {bolsa:"Bolsa", escalonado:"Escalonado + junquillo", zoclo:"Zoclo + 2 junquillos"};
+// "ninguno": el lado no lleva perfil propio porque lo da otro elemento (p. ej. el barco de bolsa que rodea fijo + hojas)
+const TIPO_TXT = {bolsa:"Bolsa", escalonado:"Escalonado + junquillo", zoclo:"Zoclo + 2 junquillos", ninguno:"Sin perfil (lo da el barco)"};
 const LADOS_STD = {sup:"bolsa", izq:"bolsa", der:"bolsa", inf:"escalonado"};
 const up = s => String(s||"").toUpperCase().trim();
 const gc = g => (g.c||[]).map(up);
