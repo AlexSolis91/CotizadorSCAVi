@@ -479,7 +479,8 @@ function evalGrupos(gs, W, H, act){
   gs.forEach(g=>{
     if(g.c && !g.c.some(c=>act.has(String(c).toUpperCase()))) return;
     const n = g.auto ? (g.t==="horizontal"?H:W)>0 ? Math.ceil((g.t==="horizontal"?H:W)/g.auto-1e-6) : 0 : (g.n||0);
-    const len = g.t==="fijo" ? (g.l||0) : g.t==="vertical" ? H/(g.d||1) : W/(g.d||1);
+    // g.mm (opcional): mm que se suman (+) o descuentan (−) a cada corte, p. ej. zoclo entre cercos = ancho de hoja − 2 × 101.6
+    const len = (g.t==="fijo" ? (g.l||0) : g.t==="vertical" ? H/(g.d||1) : W/(g.d||1)) + (+g.mm||0)/1000;
     if(!n || !len) return;
     cortes.push({n,len}); ori.add(g.t==="vertical"?"v":"h");
   });
@@ -511,7 +512,7 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados, acab){
     const {cortes, ori} = evalGrupos(cp.g, W, H, act);
     if(!cortes.length) return;
     out.perfiles.push({key:p.id+":"+pi, clave:cp.clave, desc:cp.n, cortes, m:F?"f-mul":([...ori].join("")||"h"), claveReceta:cp.clave,
-      alt:(cp.g.flatMap(g=>g.op||[])).map(([clave,desc])=>({clave,desc})), formula:cp.g.map(g=>`${g.n}×${g.t==="vertical"?"alto":g.t==="fijo"?g.l+"m":"ancho"}${g.d>1?"/"+g.d:""}`).join(" + ")});
+      alt:(cp.g.flatMap(g=>g.op||[])).map(([clave,desc])=>({clave,desc})), formula:cp.g.map(g=>`${g.n}×(${g.t==="vertical"?"alto":g.t==="fijo"?g.l+"m":"ancho"}${g.d>1?"/"+g.d:""}${+g.mm?(g.mm>0?" + ":" − ")+Math.abs(g.mm)+" mm":""})`).join(" + ")});
   });
   // Regla del usuario: el silicón transparente de SCAVi (2 perímetros) se reparte en silicón por fuera
   // y sellador acrílico por dentro según el acabado (consumible con porAcabado); sin sellador del acabado, silicón.
