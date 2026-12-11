@@ -57,14 +57,25 @@ function detalle(p){
   const S = p.tipo==="scavi";
   const fuente = S ? `Receta SCAVi · ${esc(p.src.linea)}` : p.fuente==="propia" ? "Receta con las reglas del taller" : `Manual ${p.fuente==="classic"?"Eurovent Classic":"Eurovent Premium"} · pág. PDF ${esc(p.pdf)}`;
   const conf = p.configs.find(c=>c.c===st.cfg);
-  return `<div class="rec-head"><div><h2>${esc(p.nombre)}</h2><p class="note">${fuente} · ${esc(C.ESTADO[conf.estado]||"")}</p></div>
+  return `<div class="rec-head"><div><h2>${esc(p.nombre)}</h2><p class="note">${fuente} · ${esc(C.ESTADO[C.estadoConf(conf)]||"")}</p></div>
       <button class="btn" type="button" data-r="cotizar">Abrir en Cotizar</button></div>
-    <div class="cfgs rec-cfgs">${p.configs.map((c,i)=>`<button class="cfg" type="button" data-rc="${esc(c.c)}" aria-pressed="${c.c===st.cfg}" title="${esc(C.ESTADO[c.estado]||"")}"><i class="dot-${c.estado}"></i><svg viewBox="0 0 66 40" aria-hidden="true">${miniatura(p,c.c)}</svg><span>${esc(c.c)}</span></button>`).join("")}</div>
+    <div class="cfgs rec-cfgs">${p.configs.map((c,i)=>`<button class="cfg" type="button" data-rc="${esc(c.c)}" aria-pressed="${c.c===st.cfg}" title="${esc(C.ESTADO[C.estadoConf(c)]||"")}"><i class="dot-${C.estadoConf(c)}"></i><svg viewBox="0 0 66 40" aria-hidden="true">${miniatura(p,c.c)}</svg><span>${esc(c.c)}</span></button>`).join("")}</div>
+    ${S ? "" : validacionCfg(p, conf)}
     ${ejemplo(p)}
     ${S ? defSCAVi(p) : defCuprum(p)}
     ${descVidrio(p)}
     ${kitMosq(p)}
     ${historial(p)}`;
+}
+/* Validación de una configuración derivada o solución típica con un cancel real (cortes, hojas, vidrio y herrajes) */
+function validacionCfg(p, conf){
+  if(!conf || !["derivada","solucion"].includes(conf.estado)) return "";
+  const fv = conf.validadoF ? new Date(conf.validadoF).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}) : "";
+  return `<section class="rec-sec"><div class="rec-sh"><h3>Validación de ${esc(conf.c)}</h3>${editable()?`<button class="btn mini${conf.validadoF?"":" pri"}" type="button" data-cfgval="1">${conf.validadoF?"Quitar validación":"Marcar configuración como validada"}</button>`:""}</div>
+    <p class="note">${conf.validadoF
+      ? `<b>Validada con un cancel real</b> el ${esc(fv)} (${esc(conf.validadoPor||"")}). Sus vidrios salen sin «verificar» en el pedido de vidrio.`
+      : `${conf.estado==="derivada"?"Configuración derivada":"Solución típica"}: cortes, ancho de hojas, vidrio y cantidades de herrajes calculados, <b>por validar</b> con un cancel real. Revíselos con el cálculo de ejemplo de abajo (ponga las medidas de un cancel que haya fabricado) y márquela como validada cuando coincidan.`}</p>
+    ${conf.nota?`<p class="note">${esc(conf.nota)}</p>`:""}</section>`;
 }
 function miniatura(p, code){ try{ const d=C.dib(p,code); const cc=d.code||code, n=cc.length||1, fr=C.fracHojas(cc), ps=C.posHojas(cc); return Array.from({length:n},(_,i)=>{ const w=60*fr[i], x0=3+60*ps[i]; return `<rect x="${x0}" y="4" width="${w-1}" height="32" rx="1" fill="var(--glass)" stroke="var(--metal)"/>${(d.code||code)[i]==="X"?`<path d="M${x0+w*.3} 20h${w*.4}" stroke="var(--ink)" stroke-width="1.2"/>`:""}`; }).join(""); }catch(e){ return ""; } }
 
@@ -352,6 +363,13 @@ $("v-rec").addEventListener("click", async e=>{
   const p=e.target.closest("[data-rp]"); if(p){ st.prod=p.dataset.rp; st.cfg=null; st.ancho=null; pintar(); return; }
   const c=e.target.closest("[data-rc]"); if(c){ st.cfg=c.dataset.rc; pintar(); return; }
   const ed=e.target.closest("[data-ed]"); if(ed){ editar(ed.dataset.ed, +ed.dataset.i); return; }
+  if(e.target.closest("[data-cfgval]")){ const p=C.prodById(st.prod), cfg=st.cfg, conf=p.configs.find(c=>c.c===cfg), ya=!!(conf&&conf.validadoF);
+    if(!conf) return;
+    if(!(await UI.confirmar(ya ? `¿Quitar la validación de ${p.nombre} ${cfg}? Volverá a salir como «por validar» y sus vidrios con «verificar».` : `¿Confirma que revisó ${p.nombre} ${cfg} contra un cancel real (cortes, ancho de hojas, vidrio y herrajes) y todo coincide?`, ya?"Sí, quitar":"Sí, está validada"))) return;
+    const f=new Date().toISOString();
+    guardar("cp", p, x=>{ const c=(x.configs||[]).find(c=>c.c===cfg); if(!c) throw new Error("No se encontró la configuración "+cfg+" en la receta");
+      if(ya){ delete c.validadoF; delete c.validadoPor; } else { c.validadoF=f; c.validadoPor=N.email; } }, ya?`${cfg}: se quitó la validación`:`${cfg}: configuración validada con un cancel real`);
+    return; }
   if(e.target.closest("[data-dvval]")){ const p=C.prodById(st.prod), d=C.DB.descVidrio[p.id], ya=!!d.validadoF;
     if(!(await UI.confirmar(ya ? `¿Quitar la validación de los descuentos de vidrio de ${p.nombre}? Sus piezas volverán a salir con «verificar» en el pedido de vidrio.` : `¿Confirma que midió un cancel real de ${p.nombre} y los descuentos de vidrio son correctos? Sus piezas saldrán sin «verificar» en el pedido de vidrio.`, ya?"Sí, quitar":"Sí, están validados"))) return;
     const f=new Date().toISOString();

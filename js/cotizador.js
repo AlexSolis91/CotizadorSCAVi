@@ -16,7 +16,9 @@ const MQ = DB.mosquiteros || {hojasPorConfig:{}, kits:{}};
 const mosqHojas = code => (MQ.hojasPorConfig||{})[code] || 0;
 const MOSQ_TXT = {sin:"Sin mosquitero", corredizo:"Mosquitero corredizo", fijo:"Mosquitero fijo"};
 const LINEAS = ["Panorama","Eurovent Classic","Eurovent Premium","Canceles de Baño","Fachadas","Domos","Barandales","Canceles Templados","Espejos"];
-const ESTADO = {oficial:"Tabla oficial Cuprum", solucion:"Solución típica Cuprum · cortes calculados", derivada:"Configuración derivada · por validar", scavi:"Receta SCAVi"};
+const ESTADO = {oficial:"Tabla oficial Cuprum", solucion:"Solución típica Cuprum · cortes calculados", derivada:"Configuración derivada · por validar", validada:"Configuración validada con un cancel real", scavi:"Receta SCAVi"};
+/* Estado de una configuración: la solución típica o derivada que el admin validó con un cancel real cuenta como «validada» */
+const estadoConf = c => !c ? "" : (c.validadoF && c.estado!=="oficial" && c.estado!=="scavi") ? "validada" : c.estado;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const mxn = v => "$" + (v||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -344,7 +346,7 @@ function kitMosquitero(out, p, code, L, H, tm){
 function recetaCuprumBase(p, code, L, H, mosq, lados){
   const out = {perfiles:[], herrajes:[], notas:[]};
   const conf = p.configs.find(c=>c.c===code) || p.configs[0];
-  out.estado = conf.estado;
+  out.estado = estadoConf(conf);
   const usar = r => (!r.opcional || (r.opcional==="mosquitero" && mosq)) && cumpleSi(r.si, L, H);
   const fila = (r,i,pzs,mm,f,calc)=>({...r, key:p.id+":"+i, cortes:[{n:pzs,len:mm/1000}], formula:f, calc, base:r});
   if(p.tipo!=="corrediza"){
@@ -413,8 +415,9 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   const reem = conf.herrajes || {};  // cantidades propias de la configuración (p. ej. felpa de SCAVi)
   p.herrajes.filter(usar).forEach(h0=>{ const h = reem[h0.clave] ? {...h0, ...reem[h0.clave]} : h0;
     out.herrajes.push(herrajeCuprum(h,L,H,fac[h.base||"fija"]??1, h.base==="hoja"?n/2:1, !esXX && h.base && !["fija","cierre"].includes(h.base))); });
-  if(esXOX) out.notas.push(`Cada corrediza = ${fSuma.replace("·t","×t")} ÷ 4 y fijo central ÷ 2, con t = ${t} mm: las dos corredizas caben detrás del fijo (por validar).`);
-  else if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t${aOff?(aOff>0?" + ":" − ")+Math.abs(2*aOff):""}) ÷ ${n}, con t = ${t} mm (por validar).`);
+  const pv = out.estado==="validada" ? " (validado con un cancel real)" : " (por validar)";
+  if(esXOX) out.notas.push(`Cada corrediza = ${fSuma.replace("·t","×t")} ÷ 4 y fijo central ÷ 2, con t = ${t} mm: las dos corredizas caben detrás del fijo${pv}.`);
+  else if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t${aOff?(aOff>0?" + ":" − ")+Math.abs(2*aOff):""}) ÷ ${n}, con t = ${t} mm${pv}.`);
   if(conf.nota) out.notas.push(conf.nota);
   return out;
 }
@@ -676,7 +679,7 @@ function espejoSVG(R, VW, VH, SEL, OPC){
 }
 function recetaPuertaOpc(p, cfg, L, H, opc, tv){
   const M = p.modelo, o = opcPuerta(p, opc), hojas = cfg==="AA" ? 2 : 1, r3 = v => Math.round(v)/1000;
-  const out = {perfiles:[], herrajes:[], notas:[], estado:(p.configs.find(c=>c.c===cfg)||p.configs[0]).estado, opc:o};
+  const out = {perfiles:[], herrajes:[], notas:[], estado:estadoConf(p.configs.find(c=>c.c===cfg)||p.configs[0]), opc:o};
   const piso = (M.opciones.bisagra.piso||[]).map(String).includes(String(o.bis));
   const cerco = M.cercos[+o.cerco] || M.cercos[0], zInf = M.zoclos[+o.zInf] || M.zoclos[0];
   const zSup = o.zSup==="cab" ? M.cabezal : (M.zoclos[+o.zSup] || M.cabezal);
@@ -1093,7 +1096,7 @@ function buildPartida0(pd){
   v.m2=v.piezas.reduce((a,x)=>a+x.n*x.w*x.h,0); v.imp=v.m2*v.pu;
   // ¿La medida sirve para mandar a fabricar? (templados no se pueden recortar)
   if(v.calcVidrio){ v.medida = v.validado ? "ok" : "verificar"; v.motivo = v.validado ? "" : "descuentos calculados, por validar"; }
-  else if(p.tipo!=="scavi"){ v.medida = r.estado==="oficial" ? "ok" : "verificar"; v.motivo = r.estado==="oficial" ? "" : "fórmula de vidrio derivada (por validar)"; }
+  else if(p.tipo!=="scavi"){ const ok = r.estado==="oficial" || r.estado==="validada"; v.medida = ok ? "ok" : "verificar"; v.motivo = ok ? "" : "fórmula de vidrio derivada (por validar)"; }
   else { v.medida = "verificar"; v.motivo = "sin descuentos de vidrio: es la medida del cancel"; }
   if(v.sep){ v.sepImp=v.sep.ml*v.sep.pu; v.imp+=v.sepImp; }
   r.sP = r.perfiles.reduce((a,x)=>a+x.imp,0); r.sH = r.herrajes.reduce((a,x)=>a+x.imp,0); r.sV=v.imp;
@@ -1194,7 +1197,7 @@ function renderCfgs(p){
   if(!p.configs.some(c=>c.c===st.cfg)) st.cfg=p.configs[0].c;
   $("cfg-count").textContent=`· ${p.configs.length} disponibles`;
   $("cfgs").innerHTML = p.configs.map((c,i)=>{ const d=dib(p,c.c); const lab=c.c.length>9?c.c.replace(/MODULOS?/i,"MÓD."):c.c;
-    return `<button class="cfg" type="button" aria-pressed="${c.c===st.cfg}" data-ci="${i}" title="${esc(c.c)} · ${esc(ESTADO[c.estado])}">${thumb(d.code)}<span>${esc(lab)}</span><i class="dot-${c.estado}"></i></button>`; }).join("");
+    return `<button class="cfg" type="button" aria-pressed="${c.c===st.cfg}" data-ci="${i}" title="${esc(c.c)} · ${esc(ESTADO[estadoConf(c)])}">${thumb(d.code)}<span>${esc(lab)}</span><i class="dot-${estadoConf(c)}"></i></button>`; }).join("");
 }
 function opcionesPuertaHTML(p){
   const M = p.modelo, o = opcPuerta(p, st.opc), nom = id => { const h = HERR.get(String(id)); return h ? h.d+((+h.pu||+h.ml)?"":" (sin precio)") : "#"+id; };
@@ -1490,8 +1493,8 @@ function render(){
   if(R){
     const conf=p.configs.find(c=>c.c===st.cfg);
     const fuente = p.fuente==="scavi" ? `precios del catálogo SCAVi (exportado ${SC.exportado})` : p.fuente==="propia" ? "receta con las reglas del taller · precios del catálogo" : `${p.fuente==="classic"?"Manual Eurovent Classic":"Manual Eurovent Premium"}, pág. PDF ${p.pdf} · precios SCAVi donde existe la clave`;
-    $("ai-text").innerHTML = `<b>${esc(p.nombre)} · ${esc(st.cfg)}</b> · ${esc(ESTADO[conf.estado])} · ${esc(fuente)}${R.notas.length?" · "+esc(R.notas[0]):""}`;
-    $("ai-strip").className = "ai-strip st-"+conf.estado;
+    $("ai-text").innerHTML = `<b>${esc(p.nombre)} · ${esc(st.cfg)}</b> · ${esc(ESTADO[estadoConf(conf)])} · ${esc(fuente)}${R.notas.length?" · "+esc(R.notas[0]):""}`;
+    $("ai-strip").className = "ai-strip st-"+estadoConf(conf);
     $("crumbs").textContent = `${p.nombre} · ${st.cfg}`;
   } else {
     $("ai-text").textContent = `Sin recetas para ${st.linea}.`;
@@ -1553,7 +1556,7 @@ window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObser
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
-window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById, medidasPd,
+window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById, medidasPd, estadoConf,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
   alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },
