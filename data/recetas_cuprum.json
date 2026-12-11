@@ -2438,7 +2438,7 @@
       "alt": [
        {
         "clave": "87734",
-        "desc": "Fijo 4\""
+        "desc": "Fijo 4\" · escalonado 3 vías (junto a riel triple)"
        }
       ]
      },
@@ -2451,7 +2451,7 @@
       "alt": [
        {
         "clave": "87734",
-        "desc": "Fijo 4\""
+        "desc": "Fijo 4\" · escalonado 3 vías (junto a riel triple)"
        }
       ]
      },
@@ -2533,6 +2533,12 @@
       "tipo": "1/2\"",
       "pu": 92
      }
+    },
+    "intermedioHoja": {
+     "clave": "62047",
+     "desc": "Intermedio S-80",
+     "d": 40,
+     "junquillos": true
     }
    },
    {
@@ -2563,15 +2569,15 @@
       "m": "lat"
      },
      {
-      "clave": "82030",
-      "desc": "Junquillo",
+      "clave": "82029",
+      "desc": "Junquillo 6 mm",
       "pzs": 2,
       "corte": "L-44",
       "m": "jun"
      },
      {
-      "clave": "82030",
-      "desc": "Junquillo",
+      "clave": "82029",
+      "desc": "Junquillo 6 mm",
       "pzs": 2,
       "corte": "H-44",
       "m": "jun"
@@ -2614,12 +2620,23 @@
      }
     ],
     "duovent": {
-     "perfiles": {},
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent"
+      }
+     },
      "herrajes": [],
      "sep": {
       "tipo": "1/2\"",
       "pu": 92
      }
+    },
+    "intermedioHoja": {
+     "clave": "62041",
+     "desc": "Intermedio S-150",
+     "d": 40,
+     "junquillos": true
     }
    },
    {

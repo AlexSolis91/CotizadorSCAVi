@@ -845,7 +845,8 @@ function aplicarMangetes(r, p, cfgName, L, H, vid, opc){
 /* ---------- Intermedios en las hojas (usuario): verticales y horizontales por hoja ----------
    p.intermedioHoja = {clave, desc, d (mm que ocupa el intermedio entre vidrios)}; opc.intV / opc.intH por hoja. */
 function aplicarIntermedios(r, p, opc){
-  const nv = Math.max(0, Math.min(4, parseInt(opc && opc.intV)||0)), nh = Math.max(0, Math.min(4, parseInt(opc && opc.intH)||0));
+  const mx = p.tipo==="fijo" ? 12 : 4;
+  const nv = Math.max(0, Math.min(mx, parseInt(opc && opc.intV)||0)), nh = Math.max(0, Math.min(mx, parseInt(opc && opc.intH)||0));
   if(!(nv||nh) || !p.intermedioHoja || !r.vidrio) return;
   const I = p.intermedioHoja, d = (+I.d||20)/1000, v = r.vidrio, ps = v.piezas || [{n:v.pzs, w:v.w, h:v.h}], cortes = [], m = new Map(), r3 = x=>Math.round(x*1000)/1000;
   ps.forEach(pz=>{ const w2 = r3((pz.w-nv*d)/(nv+1)), h2 = r3((pz.h-nh*d)/(nh+1));
@@ -854,7 +855,15 @@ function aplicarIntermedios(r, p, opc){
     const k = w2+"x"+h2, x = m.get(k) || {n:0, w:w2, h:h2}; x.n += pz.n*(nv+1)*(nh+1); m.set(k, x); });
   r.perfiles.push({key:p.id+":inthoja", clave:I.clave, desc:I.desc||"Intermedio", cortes, m:"inter", alt:[], base:I, calc:true,
     formula:`por hoja: ${nv} vertical(es) × alto del vidrio${nh?` + ${nh*(nv+1)} horizontal(es) × ancho de vidrio`:""}`});
+  // Fijo modulado (usuario, 2026-12-10): cada intermedio lleva 2 junquillos, uno por cada vidrio que sujeta (sencillo o Duovent, el de la receta)
+  const J = I.junquillos && r.perfiles.find(x=>x.m==="jun");
+  if(J) r.perfiles.push({key:p.id+":intjun", clave:J.clave, desc:J.desc+" de intermedio (2 por intermedio)", cortes:cortes.map(c=>({...c, n:2*c.n})), m:"inter", alt:[], base:J.base||J, calc:true,
+    formula:"2 junquillos por cada pieza de intermedio"});
   v.piezas = [...m.values()]; v.pzs = v.piezas.reduce((a,x)=>a+x.n,0); v.orden = null; v.calcVidrio = true;
+  // Separador Duovent: va en el perímetro de cada vidrio, así que crece con la división
+  const sep = r.herrajes.find(h=>String(h.hid||"").startsWith("sep:"));
+  if(sep && sep.qty && sep.qty.ml>0){ const pu = sep.imp/sep.qty.ml, ml = v.piezas.reduce((a,x)=>a + x.n*2*(x.w + x.h), 0);
+    sep.qty = {ml}; sep.imp = ml*pu; sep.cantTxt = ml.toFixed(2)+" m"; sep.formula = `${v.pzs} vidrio(s) × 2 × (ancho + alto)`; }
   r.grid = {cols:nv+1, rows:nh+1};
   r.notas.push(`Intermedios por hoja: ${nv} vertical(es) y ${nh} horizontal(es) ${I.clave}; vidrio dividido en ${(nv+1)*(nh+1)} por hoja (${Math.round(d*1000)} mm por intermedio, por validar).`);
 }
@@ -1214,7 +1223,9 @@ function renderConds(p){
   const esFijo = p && (fijoFamilia(p, st.cfg, ($("in-vid") && (VIDRIOS.find(v=>String(v.id)===$("in-vid").value)||{}).tipo) || "SENCILLO") || p.tipo==="fijo");
   const conInt = p && p.intermedioHoja, num = (k, max, val) => `<select data-opc="${k}">${Array.from({length:max+1},(_,i)=>`<option value="${i}"${+val===i?" selected":""}>${i}</option>`).join("")}</select>`;
   const extra = (esFijo ? `<div class="mosq-grp"><span class="mosq-t">Mangetes horizontales</span>${num("mangH", 8, st.opc.mangH||0)}${+st.opc.mangH>0?`<label class="field full">Alto de cada sección (m, de abajo hacia arriba; vacío = iguales)<input data-opc="mangAlt" value="${esc(st.opc.mangAlt||"")}" placeholder="${Array(+st.opc.mangH+1).fill("0.00").join(", ")}"></label>`:""}</div>` : "")
-    + (conInt ? `<div class="mosq-grp"><span class="mosq-t">Intermedios por hoja</span><label class="check">Verticales ${num("intV", 3, st.opc.intV||0)}</label><label class="check">Horizontales ${num("intH", 3, st.opc.intH||0)}</label></div>` : "");
+    + (conInt ? (p.tipo==="fijo"
+      ? `<div class="mosq-grp"><span class="mosq-t">Intermedios del fijo (módulos)</span><label class="check">Verticales ${num("intV", 12, st.opc.intV||0)}</label><label class="check">Horizontales ${num("intH", 12, st.opc.intH||0)}</label></div>`
+      : `<div class="mosq-grp"><span class="mosq-t">Intermedios por hoja</span><label class="check">Verticales ${num("intV", 3, st.opc.intV||0)}</label><label class="check">Horizontales ${num("intH", 3, st.opc.intH||0)}</label></div>`) : "");
   const hp = opcHerrPuertaHTML(p);
   $("opt-conds").innerHTML = mq + extra + hp + cs.map(c=>`<label class="check"><input type="checkbox" data-cond="${c}" id="cond-${c}"${st.conds[c]?" checked":""}> ${esc(COND_TXT[c]||c.replace(/^CON_/,"").replace(/_/g," ").toLowerCase())}</label>`).join("");
   $("opt-conds").hidden = !cs.length && !mt.length && !extra && !hp;
