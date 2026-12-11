@@ -147,41 +147,96 @@ function modalCombinado(sel, idx){
   const secs = base ? base.secciones : sel.map(i=>JSON.parse(JSON.stringify(P.partidas[i])));
   if(!base){ const orden=[...secs].sort((a,b)=>(+b.alto)-(+a.alto)); secs.forEach(s=>{ s.fila = orden.indexOf(s)+1; }); }  // por defecto la más alta abajo
   const st = {nombre: base ? base.nombre : "Cancel combinado", ubicacion: base ? base.ubicacion||"" : (secs.find(s=>s.ubicacion)||{}).ubicacion||"",
-    cantidad: base ? base.cantidad : Math.max(...secs.map(s=>+s.cantidad||1)), uniones: base ? {...(base.uniones||{})} : {}};
+    cantidad: base ? base.cantidad : Math.max(...secs.map(s=>+s.cantidad||1)), uniones: base ? {...(base.uniones||{})} : {},
+    marco: base && base.marco ? {...base.marco} : null, tubos: base ? JSON.parse(JSON.stringify(base.tubos||{})) : {}, subs: base ? JSON.parse(JSON.stringify(base.subs||{})) : {}, sel: null};
   const Rde = s => C.buildPartida({...s, cantidad:1});
   const UT = [["auto","Según las secciones (mulión, tapa lisa o directa)"],["mangete","Mangete (escalonado + junquillo + tapa bolsa)"],["moldura","Mulión / moldura de unión de la serie"],
-    ["tapa","Tapa lisa del fijo"],["directa","Directa (cada sección completa)"]];
+    ["tapa","Tapa lisa del fijo"],["tubo","Tubo / perfil entre secciones (suma su grosor)"],["directa","Directa (cada sección completa)"]];
   const opts = (key, def, sinMangete) => { const v = st.uniones[key] || def;
     return UT.filter(([k])=>!(sinMangete && k==="mangete")).map(([k,t])=>`<option value="${k}"${v===k?" selected":""}>${esc(t)}${k===def?" · sugerida":""}</option>`).join(""); };
+  const tuboUI = key => { if(st.uniones[key]!=="tubo") return ""; const T = C.tuboDe(st, key);
+    return `<div class="kv"><label class="field">Clave del tubo<input data-tc="${key}" value="${esc(T.clave)}"></label><label class="field">Grosor que suma (mm)<input data-tg="${key}" type="number" step="0.01" min="0" value="${Math.round((+T.grosor||0)*100000)/100}"></label></div>`; };
+  const LTX = {sup:"Superior", izq:"Lateral izquierdo", der:"Lateral derecho", inf:"Inferior"};
+  const marcoUI = () => { const M = st.marco;
+    return `<div class="item"><h3>Marco perimetral</h3><label class="check"><input type="checkbox" id="cb-mk"${M?" checked":""}> El cancel lleva un marco que rodea todas las secciones (sus cortes son del ancho / alto total; los fijos no repiten esos lados)</label>
+      ${M?`<div class="kv"><label class="field">Clave del perfil<input id="cb-mkc" value="${esc(M.clave||"")}" placeholder="p. ej. 13614"></label></div>
+      <div class="kv">${C.MARCO_LADOS.map(l=>`<label class="check"><input type="checkbox" data-mkl="${l}"${M[l]?" checked":""}> ${LTX[l]}</label>`).join("")}</div>`:""}</div>`; };
+  // Perfiles del cancel que corresponden a lo que se tocó en la elevación
+  const filasSel = R => { const S = st.sel; if(!S || !R) return [];
+    if(S.sec==null) return R.perfiles.filter(x=>x.seccion==null && x.m===S.m);
+    const Rs = R.combinado.Rs[S.sec]; if(!Rs) return [];
+    return R.perfiles.filter(x=>x.seccion===S.sec && (Rs.fijo ? x.m===S.m : Rs.p.tipo==="scavi" ? String(x.m).includes(S.m) : x.m===S.m)); };
+  const selUI = R => { const rows = filasSel(R); if(!st.sel) return `<p class="note">Toque un perfil en el dibujo para ver qué clave lleva cada corte y cambiarla.</p>`;
+    if(!rows.length) return `<p class="note">Esa parte del dibujo no tiene un perfil propio en este cancel.</p>`;
+    return `<div class="cb-sel">${rows.map(r=>`<div class="item"><h3>${esc(r.clave)} · ${esc(r.desc)}${r.sufijo?` <span class="lado">· ${esc(r.sufijo)}</span>`:""}${r.clave!==r.claveOrig?` <span class="changed">· cambiado (receta: ${esc(r.claveOrig)})</span>`:""}</h3>
+      <div class="meta2"><span>Cortes ${r.cortes.map(c=>`${c.n} × ${(+c.len).toFixed(3)} m`).join(" + ")}</span><span>${(+r.ml||0).toFixed(2)} ml</span><span>${r.cat?mxn(r.pu)+"/ml":"sin precio en este acabado"}</span><span class="monto">${mxn(r.imp||0)}</span></div>
+      <div class="kv"><label class="field">Cambiar por la clave<input data-subk="${esc(r.key)}" placeholder="clave del perfil"></label>
+      <div class="fila-btns"><button class="btn mini pri" type="button" data-subok="${esc(r.key)}">Sustituir</button>${r.clave!==r.claveOrig?`<button class="btn mini" type="button" data-subdel="${esc(r.key)}">Regresar a ${esc(r.claveOrig)}</button>`:""}</div></div></div>`).join("")}</div>`; };
   const pinta = () => {
     const filas = C.filasDe({secciones:secs}), maxF = secs.length;
     const uni = filas.slice(0,-1).map((f,k)=>{ const hi=filas[k+1], key=f.f+"-"+hi.f, def=C.unionDefecto(f.ss.map(x=>Rde(x.s)), hi.ss.map(x=>Rde(x.s)));
-      return `<label class="field full">Unión entre fila ${f.f} y fila ${hi.f}<select data-cu="${key}">${opts(key, def)}</select></label>`; }).join("")
+      return `<label class="field full">Unión entre fila ${f.f} y fila ${hi.f}<select data-cu="${key}">${opts(key, def)}</select></label>${tuboUI(key)}`; }).join("")
       + filas.flatMap(f=>f.ss.slice(0,-1).map((x,j)=>{ const y=f.ss[j+1], key=`${f.f}:${j+1}-${j+2}`, sug=C.unionPar(Rde(x.s), Rde(y.s)), def = sug==="mangete" ? "directa" : sug;
-        return `<label class="field full">Unión lado a lado en fila ${f.f} (sección ${j+1} con ${j+2})<select data-cu="${key}">${opts(key, def, true)}</select></label>`; })).join("");
+        return `<label class="field full">Unión lado a lado en fila ${f.f} (sección ${j+1} con ${j+2})<select data-cu="${key}">${opts(key, def, true)}</select></label>${tuboUI(key)}`; })).join("");
+    let R = null; try{ R = C.buildPartida(armar()); }catch(e){ R = null; }
     b.querySelector("#cb-cuerpo").innerHTML = `<div class="kv">
       <label class="field full">Nombre<input id="cb-nom" value="${esc(st.nombre)}"></label>
       <label class="field">Ubicación<input id="cb-ubi" value="${esc(st.ubicacion)}"></label><label class="field">Cantidad (canceles completos)<input id="cb-q" type="number" min="1" value="${st.cantidad}"></label></div>
+      <div class="elev-cb elev-int">${R ? C.elevSVG(R, 640, 440, st.sel) : ""}</div>
+      ${R?`<p class="note">Medida total ${(R.L/1000).toFixed(3)} × ${(R.H/1000).toFixed(3)} m · costo ${mxn(R.unit)} por cancel</p>`:""}
+      <div id="cb-selp">${selUI(R)}</div>
       <p class="note">Fila 1 = abajo. Las secciones con la misma fila van lado a lado, de izquierda a derecha en el orden de la lista.</p>
       ${secs.map((s,k)=>{ const R=Rde(s); return `<div class="item"><h3>${esc(R?R.p.nombre:s.prodId)} ${esc(s.cfg)} · ${(+s.ancho).toFixed(2)} × ${(+s.alto).toFixed(2)} m</h3>
-        <div class="kv"><label class="field">Fila<select data-cf="${k}">${Array.from({length:maxF},(_,j)=>`<option value="${j+1}"${+s.fila===j+1?" selected":""}>${j+1}${j===0?" (abajo)":""}</option>`).join("")}</select></label>
+        <div class="kv"><label class="field">Fila<select data-cf="${k}">${Array.from({length:maxF},(_,j)=>`<option value="${j+1}"${+s.fila===j+1?" selected":""}>${j+1}${j===0?" (abajo)":j===maxF-1?" (arriba)":""}</option>`).join("")}</select></label>
         <label class="field">Lado superior inclinado: alto menor (m)<input data-ci="${k}" type="number" step="0.01" min="0" value="${s.incl?s.incl.menor:""}" placeholder="recto (0 = triángulo)"></label>
         <label class="field">Lado más bajo<select data-cl="${k}"><option value="der"${!(s.incl&&s.incl.lado==="izq")?" selected":""}>derecho</option><option value="izq"${s.incl&&s.incl.lado==="izq"?" selected":""}>izquierdo</option></select></label></div></div>`; }).join("")}
       ${uni}
-      <div class="elev-cb">${(()=>{ try{ return C.elevSVG(C.buildPartida(armar()), 420, 300, null); }catch(e){ return ""; } })()}</div>`;
+      ${marcoUI()}`;
   };
-  const armar = () => { const filas = C.filasDe({secciones:secs});
-    return {id: base ? base.id : Date.now(), nombre: st.nombre||"Cancel combinado", ubicacion: st.ubicacion, cantidad: Math.max(1, parseInt(st.cantidad)||1),
-      acabado: secs[0].acabado, vidrioId: secs[0].vidrioId, noVid: secs.every(s=>s.noVid), cfg: `${secs.length} secciones`, ancho: Math.max(...filas.map(f=>f.w)), alto: filas.reduce((a,f)=>a+f.h,0),
-      secciones: secs.map(s=>{ const x={...s}; delete x.id; delete x.cantidad; delete x.ubicacion; return x; }), uniones: {...st.uniones}}; };
+  const armar = () => { const m = C.medidasPd({secciones:secs, uniones:st.uniones, tubos:st.tubos});
+    const tubos = {}; Object.keys(st.tubos).forEach(k=>{ if(st.uniones[k]==="tubo") tubos[k]=st.tubos[k]; });
+    Object.keys(st.uniones).forEach(k=>{ if(st.uniones[k]==="tubo" && !tubos[k]) tubos[k] = {clave:C.TUBO_DEF.clave, desc:C.TUBO_DEF.desc, grosor:C.TUBO_DEF.grosor}; });
+    const pd = {id: base ? base.id : Date.now(), nombre: st.nombre||"Cancel combinado", ubicacion: st.ubicacion, cantidad: Math.max(1, parseInt(st.cantidad)||1),
+      acabado: secs[0].acabado, vidrioId: secs[0].vidrioId, noVid: secs.every(s=>s.noVid), cfg: `${secs.length} secciones`, ancho: m.w, alto: m.h,
+      secciones: secs.map(s=>{ const x={...s}; delete x.id; delete x.cantidad; delete x.ubicacion; return x; }), uniones: {...st.uniones}};
+    if(Object.keys(tubos).length) pd.tubos = tubos;
+    if(st.marco && st.marco.clave) pd.marco = {...st.marco};
+    if(Object.keys(st.subs).length) pd.subs = {...st.subs};
+    return pd; };
   const b = UI.modal(`<h2>${base?"Cancel combinado":"Combinar en un cancel"}</h2><div id="cb-cuerpo"></div>
     <div class="fila-btns"><button class="btn pri" type="button" id="cb-ok">${base?"Guardar cambios":"Combinar"}</button><button class="btn" type="button" id="cb-no">Cancelar</button></div>`, true);
   pinta();
+  // Elevación interactiva: tocar un perfil muestra su clave y cortes; se puede sustituir por otra clave (todo el corte)
+  b.addEventListener("click", e=>{
+    const ok = e.target.closest("[data-subok]"), del = e.target.closest("[data-subdel]");
+    if(ok || del){ e.stopPropagation();
+      const key = (ok||del).dataset.subok || (ok||del).dataset.subdel, R = C.buildPartida(armar()), r = R && R.perfiles.find(x=>x.key===key); if(!r) return;
+      const sec = r.seccion, kOrig = sec!=null ? key.replace(/^s\d+:/,"") : key, dest = sec!=null ? (secs[sec].subs = {...(secs[sec].subs||{})}) : st.subs;
+      if(del){ delete dest[kOrig]; pinta(); return; }
+      const cl = String(b.querySelector(`[data-subk="${CSS.escape(key)}"]`).value||"").trim(); if(!cl){ UI.toast("Escriba la clave del perfil", true); return; }
+      const acab = secs[0].acabado, cat = C.perfilCat(cl, acab), alguno = C.PERF_L.find(x=>String(x.clave)===cl);
+      if(!cat && !alguno){ UI.toast(`La clave ${cl} no está en el catálogo de perfiles`, true); return; }
+      if(cl===String(r.claveOrig)) delete dest[kOrig]; else dest[kOrig] = {clave:cl, desc:(cat||alguno).nombre};
+      pinta(); UI.toast(cat ? `Corte cambiado a ${cl}` : `Corte cambiado a ${cl} (no tiene precio en ${acab})`, !cat); return; }
+    const m = e.target.closest(".elev-int [data-m]"); if(!m) return;
+    e.stopPropagation();
+    const g = m.closest("[data-sec]"), sec = g ? +g.dataset.sec : null; let sel = {sec, m:m.dataset.m};
+    // el lado de un fijo que da el marco perimetral selecciona el marco
+    if(sec!=null && /^f-(sup|inf|izq|der)$/.test(sel.m)){ const R = C.buildPartida(armar()), Rs = R && R.combinado.Rs[sec], l = sel.m.slice(2);
+      if(Rs && Rs.fijo && Rs.fijo.lados[l]==="marco") sel = {sec:null, m:"cm-"+l}; }
+    st.sel = st.sel && st.sel.sec===sel.sec && st.sel.m===sel.m ? null : sel; pinta();
+    const p = b.querySelector("#cb-selp"); if(p && st.sel) p.scrollIntoView({block:"nearest"}); }, true);
   b.addEventListener("change", e=>{ const t=e.target, ds=t.dataset;
-    if(ds.cf!=null){ secs[+ds.cf].fila=+t.value; st.uniones={}; }
+    if(ds.subk!=null) return;
+    if(ds.cf!=null){ secs[+ds.cf].fila=+t.value; st.uniones={}; st.sel=null; }
     else if(ds.ci!=null){ const v=parseFloat(t.value); const s=secs[+ds.ci]; if(v>=0) s.incl={menor:v, lado:(s.incl&&s.incl.lado)||"der"}; else delete s.incl; }
     else if(ds.cl!=null){ const s=secs[+ds.cl]; if(s.incl) s.incl.lado=t.value; }
-    else if(ds.cu!=null) st.uniones[ds.cu]=t.value;
+    else if(ds.cu!=null){ st.uniones[ds.cu]=t.value; if(t.value==="tubo" && !st.tubos[ds.cu]) st.tubos[ds.cu] = {clave:C.TUBO_DEF.clave, desc:C.TUBO_DEF.desc, grosor:C.TUBO_DEF.grosor}; }
+    else if(ds.tc!=null){ st.tubos[ds.tc] = {...C.tuboDe(st, ds.tc), clave:String(t.value).trim()}; }
+    else if(ds.tg!=null){ st.tubos[ds.tg] = {...C.tuboDe(st, ds.tg), grosor:Math.max(0, parseFloat(t.value)||0)/1000}; }
+    else if(t.id==="cb-mk"){ st.marco = t.checked ? {clave:"", sup:true, izq:true, der:true, inf:false} : null; }
+    else if(t.id==="cb-mkc"){ if(st.marco) st.marco.clave = String(t.value).trim(); }
+    else if(ds.mkl!=null){ if(st.marco) st.marco[ds.mkl] = t.checked; }
     else if(t.id==="cb-nom") st.nombre=t.value; else if(t.id==="cb-ubi") st.ubicacion=t.value; else if(t.id==="cb-q") st.cantidad=t.value;
     pinta(); });
   b.querySelector("#cb-no").onclick = () => { UI.cerrarModal(); panelPartidas(); };

@@ -197,7 +197,7 @@ function condsDeConfig(p, cfg){
 const LADOS = ["sup","izq","der","inf"];
 const LADO_TXT = {sup:"Superior", inf:"Inferior", izq:"Lateral izquierdo", der:"Lateral derecho"};
 // "ninguno": el lado no lleva perfil propio porque lo da otro elemento (p. ej. el barco de bolsa que rodea fijo + hojas)
-const TIPO_TXT = {bolsa:"Bolsa", escalonado:"Escalonado + junquillo", zoclo:"Zoclo + 2 junquillos", ninguno:"Sin perfil (lo da el barco)"};
+const TIPO_TXT = {bolsa:"Bolsa", escalonado:"Escalonado + junquillo", zoclo:"Zoclo + 2 junquillos", ninguno:"Sin perfil (lo da el marco)", marco:"Marco perimetral del combinado"};
 const LADOS_STD = {sup:"bolsa", izq:"bolsa", der:"bolsa", inf:"escalonado"};
 const up = s => String(s||"").toUpperCase().trim();
 const gc = g => (g.c||[]).map(up);
@@ -885,8 +885,23 @@ function filasDe(pd){
 /* Medida total de una partida en m: en el combinado sale de sus secciones (ancho de la fila más ancha × suma de altos) */
 function medidasPd(pd){
   if(!pd || !pd.secciones) return {w:+(pd&&pd.ancho)||0, h:+(pd&&pd.alto)||0};
-  const fs = filasDe(pd); return {w:fs.length?Math.max(...fs.map(f=>f.w)):0, h:fs.reduce((a,f)=>a+f.h,0)};
+  const m = medidasComb(pd); return {w:m.w, h:m.h};
 }
+/* Unión con tubo (usuario, 2026-12-11): un perfil entre secciones (p. ej. tubo 4"x2" parado entre fijo y hojas) que SUMA su
+   grosor a la medida total: entre filas al alto, lado a lado al ancho de su fila. pd.uniones[key] = "tubo"; pd.tubos[key] = {clave, desc, grosor (m)}. */
+const TUBO_DEF = {clave:"TUBO-4X2", desc:'Tubo 4" x 2"', grosor:0.1016};
+const tuboDe = (pd, key) => ({...TUBO_DEF, ...(((pd&&pd.tubos)||{})[key]||{})});
+function medidasComb(pd){
+  const fs = filasDe(pd), U = pd.uniones||{}, gF = {};
+  let gH = 0;
+  for(let k=0;k<fs.length-1;k++){ const key = fs[k].f+"-"+fs[k+1].f; if(U[key]==="tubo") gH += +tuboDe(pd,key).grosor||0; }
+  fs.forEach(f=>{ gF[f.f] = 0; f.ss.slice(0,-1).forEach((x,j)=>{ const key = `${f.f}:${j+1}-${j+2}`; if(U[key]==="tubo") gF[f.f] += +tuboDe(pd,key).grosor||0; }); });
+  return {fs, gH, gF, w:fs.length ? Math.max(...fs.map(f=>f.w + gF[f.f])) : 0, h:fs.reduce((a,f)=>a+f.h,0) + gH};
+}
+/* Marco perimetral del combinado (usuario, 2026-12-11): un perfil que rodea todo el cancel (p. ej. U invertida de bolsa S-140:
+   superior + 2 laterales) con cortes del ancho / alto TOTAL. Los fijos pierden sus lados que quedan en ese perímetro (no se cuenta
+   doble la bolsa). pd.marco = {clave, sup, izq, der, inf}. */
+const MARCO_LADOS = ["sup","izq","der","inf"];
 const lineaDe = p => p.src ? p.src.linea : (LINEAS.find(l=>prods(l).some(x=>x.id===p.id))||"");
 /* Uniones entre canceles distintos (usuario, 2026-12-10):
    - fijo + ventana/puerta de la MISMA serie → mulión / moldura de unión de esa serie a lo largo de la unión
@@ -932,10 +947,15 @@ function buildCombinado(pd){
   const acab = pd.acabado, filas = filasDe(pd), notas = [], perfiles = [], uniones = [];
   const Rs = pd.secciones.map(s=>buildPartida0({...s, cantidad:1, acabado:s.acabado||acab}));
   if(!Rs.length || Rs.some(x=>!x)) return null;
-  // Pijas de instalación de los fijos: solo en el perímetro exterior del cancel (sin los lados que se unen con otra sección)
-  filas.forEach((f,k)=>f.ss.forEach((x,j)=>{ const w = +x.s.ancho||0, h = +x.s.alto||0;
-    const comp = (k>0 ? w : 0) + (k<filas.length-1 ? w : 0) + (j>0 ? h : 0) + (j<f.ss.length-1 ? h : 0);
-    fijacionFijo(Rs[x.i], Math.max(0, 2*(w+h) - comp)); }));
+  const MED = medidasComb(pd), MK = pd.marco && pd.marco.clave ? pd.marco : null, mLados = MK ? MARCO_LADOS.filter(l=>MK[l]) : [];
+  // Pijas de instalación de los fijos: solo en el perímetro exterior del cancel (sin los lados que se unen con otra sección
+  // ni los que cubre el marco perimetral). Al fijo se le quitan los lados que da el marco.
+  filas.forEach((f,k)=>f.ss.forEach((x,j)=>{ const w = +x.s.ancho||0, h = +x.s.alto||0, r = Rs[x.i];
+    const borde = {sup:k===filas.length-1, inf:k===0, izq:j===0, der:j===f.ss.length-1};
+    const cub = mLados.filter(l=>borde[l]);
+    if(r.fijo && cub.length){ r.perfiles = r.perfiles.filter(p=>!cub.includes(p.lado)); r.fijo = {...r.fijo, lados:{...r.fijo.lados}}; cub.forEach(l=>{ r.fijo.lados[l] = "marco"; }); }
+    const comp = (k>0 ? w : 0) + (k<filas.length-1 ? w : 0) + (j>0 ? h : 0) + (j<f.ss.length-1 ? h : 0) + cub.reduce((a,l)=>a+(l==="sup"||l==="inf" ? w : h), 0);
+    fijacionFijo(r, Math.max(0, 2*(w+h) - comp)); }));
   const U = pd.uniones||{}, conMangete = new Set(), tipos = new Map();
   for(let k=0;k<filas.length-1;k++){
     const lo = filas[k], hi = filas[k+1], key = lo.f+"-"+hi.f, Rlo = lo.ss.map(x=>Rs[x.i]), Rhi = hi.ss.map(x=>Rs[x.i]);
@@ -943,7 +963,7 @@ function buildCombinado(pd){
     const ms = lo.ss.map(x=>{ const r = Rs[x.i]; return perfilesMangete(r.p, r.cfg, r.vidrio.tipo, (+x.s.ancho)*1000, (+x.s.alto)*1000, 1); });
     if(ms.some(m=>!m) || !Rlo.every(r=>r.fijo) || !Rhi.every(r=>r.fijo)){ notas.push(`Unión ${key}: el mangete solo aplica entre fijos; se usó la unión sugerida.`); continue; }
     Rlo.forEach(r=>{ r.perfiles = r.perfiles.filter(x=>x.lado!=="sup"); }); Rhi.forEach(r=>{ r.perfiles = r.perfiles.filter(x=>x.lado!=="inf"); });
-    ms.forEach((m,j)=>m.filas.forEach((x,q)=>perfiles.push(filaPrecio({alt:[], ...x, key:`comb:${key}:${j}:${q}`, m:"f-mang", sufijo:"Mangete de unión", calc:true, formula:"unión: ancho de la sección de abajo"}, acab))));
+    ms.forEach((m,j)=>m.filas.forEach((x,q)=>perfiles.push(filaPrecio({alt:[], ...x, key:`comb:${key}:${j}:${q}`, m:"cu:"+key, sufijo:"Mangete de unión", calc:true, formula:"unión: ancho de la sección de abajo"}, acab))));
     if(ms.some(m=>m.sinTapa)) notas.push(`Unión ${key}: la receta no tiene tapa bolsa para este vidrio.`);
     conMangete.add(key); tipos.set(key, new Set(["mangete"]));
   }
@@ -954,22 +974,43 @@ function buildCombinado(pd){
     let t = pedida && pedida!=="auto" && pedida!=="mangete" ? pedida : (sug==="mangete" ? "directa" : sug);
     const F = esFijoR(a) ? a : esFijoR(b) ? b : null, sF = F ? serieDe(F.p) : "", orient = u.dir==="h" ? "horizontal" : "vertical";
     const donde = `${a.p.nombre} con ${b.p.nombre}`;
-    if(t==="moldura"){
+    if(t==="tubo"){
+      const T = tuboDe(pd, u.key), c = perfilCat(T.clave, acab);
+      const x = filaPrecio({key:`comb:${u.key}:tubo:${n}`, clave:T.clave, desc:c ? c.nombre : T.desc, sufijo:`Unión ${orient} (suma ${Math.round((+T.grosor||0)*1000)} mm)`, cortes:[{n:1, len:u.len}], m:"cu:"+u.key, alt:[], calc:true,
+        formula:`tubo entre secciones: ${u.dir==="h"?"ancho":"alto"} común`}, acab);
+      partirLargos(x, x.cat, "", 0, fakeR); if(x.empalme) filaPrecio(x, acab); perfiles.push(x);
+    } else if(t==="moldura"){
       const M = MULION[sF] || MULION[serieDe(a.p)] || MULION[serieDe(b.p)] || pd.moldura || MOLDURA_UNION;
-      const x = filaPrecio({key:`comb:${u.key}:mol:${n}`, clave:M.clave, desc:M.desc, sufijo:`Unión ${orient}`, cortes:[{n:1, len:u.len}], m:"x", alt:[], calc:true,
+      const x = filaPrecio({key:`comb:${u.key}:mol:${n}`, clave:M.clave, desc:M.desc, sufijo:`Unión ${orient}`, cortes:[{n:1, len:u.len}], m:"cu:"+u.key, alt:[], calc:true,
         formula:`unión ${orient}: ${u.dir==="h"?"ancho":"alto"} común`}, acab);
       partirLargos(x, x.cat, "", 0, fakeR); if(x.empalme) filaPrecio(x, acab); perfiles.push(x);
     } else if(t==="tapa"){
       const T = TAPA_LISA[sF];
       if(!T) notas.push(`Unión ${orient} ${donde}: lleva tapa lisa ${sF||"de la serie del fijo"}, que no está en el catálogo; agréguela como extra.`);
-      else { const x = filaPrecio({key:`comb:${u.key}:tapa:${n}`, clave:T.clave, desc:T.desc, sufijo:`Remate ${orient}`, cortes:[{n:1, len:u.len}], m:"x", alt:[], calc:true,
+      else { const x = filaPrecio({key:`comb:${u.key}:tapa:${n}`, clave:T.clave, desc:T.desc, sufijo:`Remate ${orient}`, cortes:[{n:1, len:u.len}], m:"cu:"+u.key, alt:[], calc:true,
         formula:`tapa lisa del fijo donde remata el otro cancel: ${u.dir==="h"?"ancho":"alto"} común`}, acab);
         partirLargos(x, x.cat, "", 0, fakeR); if(x.empalme) filaPrecio(x, acab); perfiles.push(x); }
     }
     if(!tipos.has(u.key)) tipos.set(u.key, new Set()); tipos.get(u.key).add(t);
   });
   tipos.forEach((s,key)=>uniones.push({key, t:[...s].join("+")}));
-  const herrajes = [], usados = {p:new Set(), h:new Set(), v:new Set()};
+  const W = MED.w, Ht = MED.h, herrajes = [], usados = {p:new Set(), h:new Set(), v:new Set()};
+  // Marco perimetral: un corte por lado con el ancho / alto total (incluye el grosor de los tubos)
+  if(MK){
+    const c = perfilCat(MK.clave, acab), nom = c ? c.nombre : (MK.desc || String(MK.clave));
+    mLados.forEach(l=>{ const horiz = l==="sup"||l==="inf", len = horiz ? W : Ht;
+      const x = filaPrecio({key:"comb:marco:"+l, clave:String(MK.clave), desc:nom, sufijo:"Marco perimetral · "+LADO_TXT[l], cortes:[{n:1, len}], m:"cm-"+l, alt:[], calc:true,
+        formula:`marco perimetral: ${horiz?"ancho":"alto"} total`}, acab);
+      partirLargos(x, x.cat, "", 0, fakeR); if(x.empalme) filaPrecio(x, acab); perfiles.push(x); });
+    // se fija al vano: pija de instalación 10x3 a cada 40 cm del marco + un taquete por pija
+    const mlM = mLados.reduce((a,l)=>a+(l==="sup"||l==="inf" ? W : Ht), 0), nP = Math.ceil(mlM/0.40 - 1e-9);
+    [[H_PIJA_INST, "marco perimetral, 1 cada 40 cm"], [H_TAQUETE, "uno por pija del marco"]].forEach(([hid, nota])=>{ const h = HERR.get(hid); if(!h || !(nP>0)) return;
+      herrajes.push({hid, clave:h.clave||"", desc:h.d+" · "+nota, qty:{pz:nP}, cantTxt:nP+" pza", puTxt:mxn(h.pu)+"/pza", imp:nP*(+h.pu||0), tags:[]}); usados.h.add(hid); });
+  }
+  // Sustituciones hechas desde la elevación del combinado (marco, tubos y uniones): pd.subs[key] = {clave, desc}
+  const SUBS = pd.subs || {};
+  perfiles.forEach(x=>{ x.claveOrig = x.clave; const s = SUBS[x.key]; if(!s || !s.clave) return;
+    x.clave = String(s.clave); const c = perfilCat(x.clave, acab); x.desc = c ? c.nombre : (s.desc || x.clave); filaPrecio(x, acab); });
   Rs.forEach((r,i)=>{
     r.perfiles.forEach(x=>perfiles.push({...x, key:"s"+i+":"+x.key, seccion:i}));
     r.herrajes.forEach(h=>herrajes.push({...h, seccion:i}));
@@ -985,34 +1026,54 @@ function buildCombinado(pd){
     calcVidrio:vs.some(v=>v.calcVidrio), sinVidrio:vs.every(v=>v.sinVidrio), medida:vs.every(v=>v.medida==="ok") ? "ok" : "verificar",
     motivo:[...new Set(vs.map(v=>v.motivo).filter(Boolean))].join(" · ")};
   V.pzs = V.piezas.reduce((a,x)=>a+x.n,0);
-  const W = Math.max(...filas.map(f=>f.w)), Ht = filas.reduce((a,f)=>a+f.h,0);
   const sP = perfiles.reduce((a,x)=>a+x.imp,0), sH = herrajes.reduce((a,x)=>a+x.imp,0), sV = V.imp;
-  const UT = {mangete:"mangete", moldura:"mulión", tapa:"tapa lisa", directa:"unión directa"};
+  const tubosTxt = [...new Set(perfiles.filter(x=>/:tubo:/.test(x.key)).map(x=>String(x.desc).toLowerCase()))];
+  const UT = {mangete:"mangete", moldura:"mulión", tapa:"tapa lisa", directa:"unión directa", tubo:"unión con "+(tubosTxt.join(", ")||"tubo")};
+  const marcoTxt = MK ? `marco perimetral ${String((perfiles.find(x=>x.key.startsWith("comb:marco:"))||{}).desc||MK.clave).toLowerCase()} (${mLados.map(l=>({sup:"superior",izq:"lateral izq.",der:"lateral der.",inf:"inferior"})[l]).join(", ")})` : "";
   const composTxt = filas.map((f,k)=>`${k===0?"abajo":k===filas.length-1?"arriba":"fila "+(k+1)}: ${f.ss.map(x=>`${Rs[x.i].p.nombre} ${pd.secciones[x.i].cfg} ${(+x.s.ancho).toFixed(2)} × ${(+x.s.alto).toFixed(2)} m`).join(" + ")}`).join(" · ")
-    + (uniones.length ? " · " + [...new Set(uniones.flatMap(u=>u.t.split("+")))].map(t=>UT[t]||t).join(", ") : "");
+    + (uniones.length ? " · " + [...new Set(uniones.flatMap(u=>u.t.split("+")))].map(t=>UT[t]||t).join(", ") : "") + (marcoTxt ? " · " + marcoTxt : "");
   return {p:{id:"comb", tipo:"combinado", nombre:pd.nombre||"Cancel combinado", src:{linea:[...new Set(Rs.map(r=>lineaDe(r.p)))].filter(Boolean).join(" + ")}},
     pd, L:W*1000, H:Ht*1000, q:Math.max(1, parseInt(pd.cantidad)||1), acabado:acab, cfg:pd.cfg||"", draw:{code:"", tipo:"combinado"},
     perfiles, herrajes, vidrio:V, notas, estado:"combinado", sP, sH, sV, unit:sP+sH+sV, rellenoTxt:"",
-    usados:{p:[...usados.p], h:[...usados.h], v:[...usados.v]}, combinado:{filas, Rs, uniones}, composTxt};
+    usados:{p:[...usados.p], h:[...usados.h], v:[...usados.v]}, combinado:{filas, Rs, uniones, med:MED, marco:MK ? mLados : []}, composTxt};
 }
 function combSVG(R, VW, VH, SEL, OPC){
   const padL=14, padR=48, padT=8, padB=30, aw=VW-padL-padR, ah=VH-padT-padB, ratio=R.H/R.L;
   let fw=aw, fh=fw*ratio; if(fh>ah){ fh=ah; fw=fh/ratio; }
-  const x0=padL+(aw-fw)/2, y0=padT+(ah-fh)/2, sc=fw/R.L*1000, {filas, Rs} = R.combinado;
-  let s=`<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Elevación del cancel combinado"><defs>`, cuerpo="", acc=0;
+  const x0=padL+(aw-fw)/2, y0=padT+(ah-fh)/2, sc=fw/R.L*1000, {filas, Rs} = R.combinado, pd = R.pd||{}, U = pd.uniones||{};
+  // SEL en el combinado: {sec, m} (perfil de una sección) o {m} (marco "cm-…" / unión "cu:…")
+  const S = SEL && typeof SEL==="object" ? SEL : null, onC = m => S && S.sec==null && S.m===m;
+  const barra = (m, x, y, w, h, tit, cls) => `<rect class="mem ${cls||""}${onC(m)?" on":""}" data-m="${esc(m)}" x="${x}" y="${y}" width="${Math.max(1,w)}" height="${Math.max(1,h)}"><title>${esc(tit)}</title></rect>`;
+  const tit = m => { const r = (R.perfiles||[]).find(x=>x.m===m && x.seccion==null); return r ? `${r.clave} · ${r.desc}${r.sufijo?" · "+r.sufijo:""}` : m; };
+  let s=`<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Elevación del cancel combinado"><defs>`, cuerpo="", uniones="", acc=0;
   filas.forEach((f,k)=>{ let ax=0; const yB = y0+fh-acc*sc;
-    f.ss.forEach(({s:sec,i})=>{ const w=(+sec.ancho)*sc, h=(+sec.alto)*sc, x=x0+ax*sc, y=yB-h;
-      let sub = elevSVG(Rs[i], w, h, null, {sub:true}).replace(/^<svg /, `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
+    f.ss.forEach(({s:sec,i},j)=>{ const w=(+sec.ancho)*sc, h=(+sec.alto)*sc, x=x0+ax*sc, y=yB-h;
+      let sub = elevSVG(Rs[i], w, h, S && S.sec===i ? S.m : null, {sub:true}).replace(/^<svg /, `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
       const I = sec.incl;
       if(I && +I.menor>=0 && +I.menor<+sec.alto){ const dh=((+sec.alto)-(+I.menor))*sc, id="cl"+(++GV);
         const pts = I.lado==="izq" ? `${x},${y+dh} ${x+w},${y} ${x+w},${y+h} ${x},${y+h}` : `${x},${y} ${x+w},${y+dh} ${x+w},${y+h} ${x},${y+h}`;
         s += `<clipPath id="${id}"><polygon points="${pts}"/></clipPath>`;
         sub = `<g clip-path="url(#${id})">${sub}</g><line class="dimline" style="stroke:currentColor;stroke-width:1.4" x1="${x}" y1="${I.lado==="izq"?y+dh:y}" x2="${x+w}" y2="${I.lado==="izq"?y:y+dh}"/>`; }
-      cuerpo += sub; ax += +sec.ancho; });
+      cuerpo += `<g data-sec="${i}">${sub}</g>`; ax += +sec.ancho;
+      // unión lado a lado: tubo (con su grosor) o marca delgada si hay perfil de unión
+      if(j<f.ss.length-1){ const key=`${f.f}:${j+1}-${j+2}`, xj=x0+ax*sc;
+        if(U[key]==="tubo"){ const g=(+tuboDe(pd,key).grosor||0)*sc; uniones += barra("cu:"+key, xj, y, g, h, tit("cu:"+key), "tubo"); ax += +tuboDe(pd,key).grosor||0; }
+        else if((R.perfiles||[]).some(x=>x.m==="cu:"+key)) uniones += barra("cu:"+key, xj-2.5, y, 5, h, tit("cu:"+key)); }
+    });
     const yt = yB - f.h*sc, xd = x0+fw+12;
     cuerpo += `<line class="dimline" x1="${xd}" y1="${yt}" x2="${xd}" y2="${yB}"/><line class="dimline" x1="${xd-4}" y1="${yt}" x2="${xd+4}" y2="${yt}"/><line class="dimline" x1="${xd-4}" y1="${yB}" x2="${xd+4}" y2="${yB}"/><text class="dim" x="${xd+6}" y="${(yt+yB)/2}" transform="rotate(90 ${xd+6} ${(yt+yB)/2})" text-anchor="middle">${m3(f.h)} m</text>`;
-    acc += f.h; });
-  s += "</defs>" + cuerpo;
+    acc += f.h;
+    // unión entre esta fila y la de arriba: tubo (suma su grosor al alto) o marca delgada
+    if(k<filas.length-1){ const key=f.f+"-"+filas[k+1].f, fwF=Math.max(f.w, filas[k+1].w)*sc;
+      if(U[key]==="tubo"){ const g=+tuboDe(pd,key).grosor||0; uniones += barra("cu:"+key, x0, yt-g*sc, fwF, g*sc, tit("cu:"+key), "tubo"); acc += g; }
+      else if((R.perfiles||[]).some(x=>x.m==="cu:"+key)) uniones += barra("cu:"+key, x0, yt-2.5, fwF, 5, tit("cu:"+key)); }
+  });
+  // Marco perimetral encima del borde del cancel
+  const mL = R.combinado.marco||[], t = Math.max(4, 0.06*sc);
+  mL.forEach(l=>{ const m="cm-"+l;
+    uniones += l==="sup" ? barra(m, x0, y0, fw, t, tit(m), "marco") : l==="inf" ? barra(m, x0, y0+fh-t, fw, t, tit(m), "marco")
+      : barra(m, l==="izq" ? x0 : x0+fw-t, y0, t, fh, tit(m), "marco"); });
+  s += "</defs>" + cuerpo + uniones;
   const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
   if(filas.length>1){ const xd=x0+fw+30; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`; }
   return s+"</svg>";
@@ -1061,10 +1122,14 @@ function calzasPorVidrio(r, p, cfgName, L){
   const n = vidriosSentados(r, p, cfgName, L); if(n>0) ponerPz(r, H_CALZA, 2*n, "2 por vidrio");
 }
 function fijacionFijo(r, perimM){
-  if(r.fijo && r.herrajes.some(h=>String(h.hid)===H_PIJA_INST)) ponerPz(r, H_PIJA_INST, Math.ceil(perimM/0.40 - 1e-9), "1 cada 40 cm del perímetro");
+  let sinPijas = false;
+  if(r.fijo && r.herrajes.some(h=>String(h.hid)===H_PIJA_INST)){ const n = Math.ceil(perimM/0.40 - 1e-9);
+    if(n>0) ponerPz(r, H_PIJA_INST, n, "1 cada 40 cm del perímetro");
+    else { r.herrajes = r.herrajes.filter(h=>String(h.hid)!==H_PIJA_INST); sinPijas = true; } }   // en un combinado puede no tocar el vano (lo fija el marco)
   // cualquier cancel: 1 taquete de plástico por cada pija de instalación (de cualquier medida)
   const t = r.herrajes.filter(esPijaInst).reduce((a,h)=>a+(+(h.qty&&h.qty.pz)||0),0);
   if(t>0) ponerPz(r, H_TAQUETE, t, "uno por pija de instalación");
+  else if(sinPijas) r.herrajes = r.herrajes.filter(h=>String(h.hid)!==H_TAQUETE);
 }
 /* Cortes más largos que el tramo (usuario, 2026-12-01): se parten con empalme. Si el corte es del ancho de un cancel
    con módulos u hojas, se parte en los parteluces más cercanos a partes iguales; si no, en partes iguales. */
@@ -1351,7 +1416,7 @@ function dibFijo(R, x0, y0, fw, fh, f, SEL){
   const tS=grosor(L.sup), tI=grosor(L.inf), tL=grosor(L.izq), tR=grosor(L.der);
   const lado = (id, t, x, y, w, h) => { const on=SEL==="f-"+id, horiz=w>=h;
     let o=`<g class="lado-${t}"><rect class="mem${on?" on":""}" data-m="f-${id}" x="${x}" y="${y}" width="${w}" height="${h}"><title>${LADO_TXT[id]}: ${TIPO_TXT[t]}</title></rect>`;
-    if(t!=="bolsa"){ // junquillo: franja del lado del vidrio
+    if(!["bolsa","marco","ninguno"].includes(t)){ // junquillo: franja del lado del vidrio
       const j=Math.max(2,f*0.3);
       const jx = horiz ? x : (id==="izq" ? x+w-j : x), jy = horiz ? (id==="sup" ? y+h-j : y) : y;
       o+=`<rect class="jq" data-m="f-${id}" x="${jx}" y="${jy}" width="${horiz?w:j}" height="${horiz?j:h}"/>`;
@@ -1609,7 +1674,7 @@ window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObser
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
-window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, unionPar, paresUnion, serieDe, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById, medidasPd, estadoConf,
+window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, unionPar, paresUnion, serieDe, tuboDe, TUBO_DEF, MARCO_LADOS, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById, medidasPd, estadoConf,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
   alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },
