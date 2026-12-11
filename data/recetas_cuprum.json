@@ -2392,6 +2392,34 @@
       "cant": "2",
       "u": "pza",
       "estimado": true
+     },
+     {
+      "clave": "GN-102",
+      "desc": "Tapón cubrepija",
+      "cant": "4",
+      "u": "pza",
+      "hid": "23"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "2",
+      "u": "pza",
+      "hid": "68"
+     },
+     {
+      "clave": "PIJA-INST",
+      "desc": "Pija de instalación 10x3 (1 cada 40 cm del perímetro)",
+      "cant": "(2L+2H)/400+0.49",
+      "u": "pza",
+      "hid": "4"
+     },
+     {
+      "clave": "TAQ1147",
+      "desc": "Taquete (uno por pija de instalación)",
+      "cant": "(2L+2H)/400+0.49",
+      "u": "pza",
+      "hid": "5"
      }
     ],
     "duovent": {
@@ -2511,6 +2539,34 @@
       "cant": "2L+2H",
       "u": "m",
       "estimado": true
+     },
+     {
+      "clave": "GN-102",
+      "desc": "Tapón cubrepija",
+      "cant": "4",
+      "u": "pza",
+      "hid": "23"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "4",
+      "u": "pza",
+      "hid": "68"
+     },
+     {
+      "clave": "PIJA-INST",
+      "desc": "Pija de instalación 10x3 (1 cada 40 cm del perímetro)",
+      "cant": "(2L+2H)/400+0.49",
+      "u": "pza",
+      "hid": "4"
+     },
+     {
+      "clave": "TAQ1147",
+      "desc": "Taquete (uno por pija de instalación)",
+      "cant": "(2L+2H)/400+0.49",
+      "u": "pza",
+      "hid": "5"
      }
     ],
     "duovent": {
@@ -2617,6 +2673,34 @@
       "cant": "2",
       "u": "pza",
       "estimado": true
+     },
+     {
+      "clave": "GN-102",
+      "desc": "Tapón cubrepija",
+      "cant": "4",
+      "u": "pza",
+      "hid": "23"
+     },
+     {
+      "clave": "GN-618A",
+      "desc": "Escuadra de alineación",
+      "cant": "4",
+      "u": "pza",
+      "hid": "68"
+     },
+     {
+      "clave": "PIJA-INST",
+      "desc": "Pija de instalación 10x3 (1 cada 40 cm del perímetro)",
+      "cant": "(2L+2H)/400+0.49",
+      "u": "pza",
+      "hid": "4"
+     },
+     {
+      "clave": "TAQ1147",
+      "desc": "Taquete (uno por pija de instalación)",
+      "cant": "(2L+2H)/400+0.49",
+      "u": "pza",
+      "hid": "5"
      }
     ],
     "duovent": {
@@ -2888,6 +2972,14 @@
       "cant": "30",
       "u": "pza",
       "base": "fija"
+     },
+     {
+      "clave": "GN-559",
+      "desc": "Uñero embutido",
+      "cant": "2",
+      "u": "pza",
+      "base": "movil",
+      "hid": "85"
      }
     ],
     "duovent": {
@@ -3391,6 +3483,30 @@
       "u": "pza",
       "base": "movil",
       "opcional": "jaladera"
+     },
+     {
+      "clave": "PIJA-INST",
+      "desc": "Pija de instalación 10x3",
+      "cant": "34",
+      "u": "pza",
+      "base": "fija",
+      "hid": "4"
+     },
+     {
+      "clave": "TAQ1147",
+      "desc": "Taquete",
+      "cant": "34",
+      "u": "pza",
+      "base": "fija",
+      "hid": "5"
+     },
+     {
+      "clave": "REMACHES",
+      "desc": "Remaches (armado de hojas)",
+      "cant": "38",
+      "u": "pza",
+      "base": "hoja",
+      "hid": "28"
      }
     ],
     "duovent": {
