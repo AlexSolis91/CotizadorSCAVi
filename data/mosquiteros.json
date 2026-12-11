@@ -23,6 +23,10 @@
       }
     },
     "pr-c80v": {
+      "fijo": {
+        "perfilesHoja": [{"clave": "5173", "desc": "Mosquitero fijo pesado", "v": 2, "h": 2}],
+        "herrajesHoja": [{"id": "24", "mV": 2, "mW": 2, "cu": "cola de rata (perímetro)"}, {"id": "25", "q": 4, "cu": "escuadras p/mosquitero"}, {"id": "35", "tela": true}]
+      },
       "corredizo": {
         "cambios": [{"de": "82000", "a": "82017", "desc": "Marco 3 vías S-80"}],
         "perfilesHoja": [{"clave": "82019", "desc": "Cerco mosquitero lujo S-80", "v": 2, "h": 2}],

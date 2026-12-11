@@ -503,7 +503,7 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados, acab){
   }
   const enFamilia = cp => F && [F.bolsa,F.esc,F.jun,F.zoc,F.jz].includes(cp);
   // Regla de bisagras (usuario) también para puertas SCAVi: 2 / 3 (>2.64 m²) / 4 (>3 m²) por hoja.
-  // No aplica a pivotes ni bisagras de piso; "PAR BISAGRA" se cuenta por par.
+  // No aplica a pivotes, bisagras de piso ni bisagras de vidrio templado (van las de la receta); "PAR BISAGRA" se cuenta por par.
   const dd = dib(p, cfgName), esPuerta = dd.tipo==="puerta", hojas = dd.code.length;
   const areaHoja = (W/hojas)*H, nBis = areaHoja>3?4 : areaHoja>2.64?3 : 2;
   cfg.perfiles.forEach((cp,pi)=>{
@@ -528,7 +528,7 @@ function recetaSCAVi(p, cfgName, W, H, act, vid, lados, acab){
     const vA = (ch.mv||0)>0 && act.has((ch.cv||"SIEMPRE").toUpperCase()), hA = (ch.mh||0)>0 && act.has((ch.ch||"SIEMPRE").toUpperCase());
     const ml = (vA?ch.mv*H:0)+(hA?ch.mh*W:0);
     if(ml>0){ costo+=(h.ml||0)*ml; cant.push(ml.toFixed(2)+" ml"); pu.push(mxn(h.ml)+"/ml"); qty.ml=ml; }
-    const esBis = esPuerta && /BISAGRA/i.test(h.d) && !/PISO|HIDRAULICA/i.test(h.d), esPar = /^PAR\b/i.test(h.d.trim());
+    const esBis = esPuerta && /BISAGRA/i.test(h.d) && !/PISO|HIDRAULICA|TEMPLAD|CRISTAL/i.test(h.d), esPar = /^PAR\b/i.test(h.d.trim());
     if(esBis && (ch.q||0)>0) ch = {...ch, q: esPar ? Math.ceil(nBis*hojas/2) : nBis*hojas};
     const cA = (ch.q||0)>0 && act.has((ch.cq||"SIEMPRE").toUpperCase());
     let nCortes=0; if(ch.pcp>0 && ch.pcc) out.perfiles.forEach(r=>{ if(r.claveReceta===ch.pcc) r.cortes.forEach(c=>nCortes+=c.n); });
@@ -1129,7 +1129,8 @@ function fijacionFijo(r, perimM){
     else { r.herrajes = r.herrajes.filter(h=>String(h.hid)!==H_PIJA_INST); sinPijas = true; } }   // en un combinado puede no tocar el vano (lo fija el marco)
   // cualquier cancel: 1 taquete de plástico por cada pija de instalación (de cualquier medida)
   const t = r.herrajes.filter(esPijaInst).reduce((a,h)=>a+(+(h.qty&&h.qty.pz)||0),0);
-  if(t>0) ponerPz(r, H_TAQUETE, t, "uno por pija de instalación");
+  const otroTaq = r.herrajes.some(h=>String(h.hid)!==H_TAQUETE && /TAQUETE/i.test(h.desc||""));   // p. ej. taquete de plomo de la receta: ya lleva su taquete
+  if(t>0 && !otroTaq) ponerPz(r, H_TAQUETE, t, "uno por pija de instalación");
   else if(sinPijas) r.herrajes = r.herrajes.filter(h=>String(h.hid)!==H_TAQUETE);
 }
 /* Cortes más largos que el tramo (usuario, 2026-12-01): se parten con empalme. Si el corte es del ancho de un cancel
