@@ -878,6 +878,11 @@ function filasDe(pd){
   const m = new Map(); (pd.secciones||[]).forEach((s,i)=>{ const f = +s.fila||1; if(!m.has(f)) m.set(f, []); m.get(f).push({s, i}); });
   return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(([f,ss])=>({f, ss, w:ss.reduce((a,x)=>a+(+x.s.ancho||0),0), h:Math.max(...ss.map(x=>+x.s.alto||0))}));
 }
+/* Medida total de una partida en m: en el combinado sale de sus secciones (ancho de la fila más ancha × suma de altos) */
+function medidasPd(pd){
+  if(!pd || !pd.secciones) return {w:+(pd&&pd.ancho)||0, h:+(pd&&pd.alto)||0};
+  const fs = filasDe(pd); return {w:fs.length?Math.max(...fs.map(f=>f.w)):0, h:fs.reduce((a,f)=>a+f.h,0)};
+}
 const lineaDe = p => p.src ? p.src.linea : (LINEAS.find(l=>prods(l).some(x=>x.id===p.id))||"");
 function unionDefecto(Rlo, Rhi){ return Rlo.every(r=>r && r.fijo) && Rhi.every(r=>r && r.fijo) ? "mangete" : "directa"; }
 function filaPrecio(x, acab){
@@ -1548,7 +1553,7 @@ window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObser
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
-window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById,
+window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById, medidasPd,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
   alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },

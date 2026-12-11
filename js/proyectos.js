@@ -120,7 +120,7 @@ function panelPartidas(){
   UI.drawer(`<div class="dr-head"><h2>Partidas · ${esc(tituloP(P))}</h2><button class="btn" type="button" data-cerrar>Cerrar</button></div>
   <div class="dr-body">${rows.length ? rows.map(({pd,R},i)=>`<div class="item${editIdx===i?" on":""}">
       <h3>${i+1}. ${esc(nombrePartida(pd,R))}</h3>
-      <div class="meta2">${pd.ubicacion?`<span>${esc(pd.ubicacion)}</span>`:""}<span>${(+pd.ancho).toFixed(2)} × ${(+pd.alto).toFixed(2)} m</span><span>${pd.cantidad} pza</span><span>${esc(pd.acabado)}</span>${(pd.extras||[]).length?`<span>${pd.extras.length} extra(s)</span>`:""}</div>
+      <div class="meta2">${pd.ubicacion?`<span>${esc(pd.ubicacion)}</span>`:""}<span>${C.medidasPd(pd).w.toFixed(2)} × ${C.medidasPd(pd).h.toFixed(2)} m</span><span>${pd.cantidad} pza</span><span>${esc(pd.acabado)}</span>${(pd.extras||[]).length?`<span>${pd.extras.length} extra(s)</span>`:""}</div>
       <div class="meta2"><span>P. unitario ${R?mxn(R.unit):"—"}</span><span class="monto">Subtotal ${R?mxn(R.unit*pd.cantidad):"receta no encontrada"}</span></div>
       ${pd.secciones?`<div class="meta2"><span>Cancel combinado: ${pd.secciones.length} secciones</span></div>`:""}
       <div class="acc"><button class="btn mini" type="button" data-ed="${i}">Editar</button><button class="btn mini" type="button" data-dup="${i}">Duplicar</button>

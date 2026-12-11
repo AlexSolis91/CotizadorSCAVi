@@ -75,7 +75,7 @@ function textoPerfiles(R){
   if(R.composTxt) t.push(R.composTxt);
   if(R.mosq && R.mosq!=="sin") t.push("con mosquitero "+R.mosq);
   if(R.fijo) ["sup","izq","der","inf"].forEach(k=>{ if(R.fijo.lados[k]!==C.LADOS_STD[k]) t.push(`${C.LADO_TXT[k].toLowerCase()} con ${C.TIPO_TXT[R.fijo.lados[k]].toLowerCase()}`); });
-  R.perfiles.forEach(x=>{ if(x.extra==null && x.claveOrig && x.clave!==x.claveOrig) t.push(`${x.claveOrig} cambiado por ${x.clave}`); });
+  // Los cambios de perfil (clave original → clave nueva) son información interna: no van en la cotización del cliente (usuario, 2026-12-10)
   const ex=R.perfiles.filter(x=>x.extra!=null).map(x=>x.desc);
   if(ex.length) t.push("incluye "+ex.join(", ").toLowerCase());
   return t.join(" · ");
@@ -226,7 +226,7 @@ function cotizacion(venta, medios){
     return `<div class="partida"><div><div class="n">${i+1}</div></div>
       <div>${pd.ubicacion?`<div class="ubi">${E(pd.ubicacion)}</div>`:""}<div class="desc">${E(R.p.nombre)} ${E(pd.cfg)}</div>
         <div class="esp">${E(esp)}</div><div class="esp"><b>Vidrio:</b> ${R.vidrio.sinVidrio?"Sin vidrio":E(R.vidrio.d)+(R.rellenoTxt?" (parte superior)":"")+(R.vidrio.noCosto?" · <b>no incluido en el precio</b>":"")}</div>${R.rellenoTxt?`<div class="esp"><b>Relleno:</b> ${E(R.rellenoTxt)}</div>`:""}${herr?`<div class="esp"><b>Herrajes:</b> ${E(herr)}</div>`:""}${perf?`<div class="esp"><b>Perfiles:</b> ${E(perf)}</div>`:""}
-        <span class="med">${n2(pd.ancho)} × ${n2(pd.alto)} m</span></div>
+        <span class="med">${n2(C.medidasPd(pd).w)} × ${n2(C.medidasPd(pd).h)} m</span></div>
       <div class="c cant">${cant}</div><div class="r pu">${fmt(pu)}</div><div class="r st">${fmt(st)}</div>
       <div class="img">${C.elevSVG(R, 300, 215, null)}</div></div>`;
   });
@@ -274,7 +274,7 @@ function listaMaterial(medios){
       <div style="flex:.55"><span class="lbl">Partidas</span><b>${rows.length}</b></div><div style="flex:.55"><span class="lbl">Piezas</span><b>${piezas}</b></div></div>`;
   const bloques=[];
   // Partidas incluidas (referencia P1, P2… usada en los cortes)
-  bloques.push(`<div><h2 class="sec">Partidas <span>referencia de los cortes</span></h2><table class="t"><thead><tr><th>Ref.</th><th>Partida</th><th>Medidas</th><th class="r">Cant.</th></tr></thead><tbody>${rows.map(({pd,R},i)=>`<tr><td class="mono">P${i+1}</td><td>${E(R.p.nombre)} ${E(pd.cfg)}${pd.ubicacion?` · <span class="mu">${E(pd.ubicacion)}</span>`:""}</td><td class="mono">${n2(pd.ancho)} × ${n2(pd.alto)} m</td><td class="r">${pd.cantidad}</td></tr>`).join("")}</tbody></table></div>`);
+  bloques.push(`<div><h2 class="sec">Partidas <span>referencia de los cortes</span></h2><table class="t"><thead><tr><th>Ref.</th><th>Partida</th><th>Medidas</th><th class="r">Cant.</th></tr></thead><tbody>${rows.map(({pd,R},i)=>`<tr><td class="mono">P${i+1}</td><td>${E(R.p.nombre)} ${E(pd.cfg)}${pd.ubicacion?` · <span class="mu">${E(pd.ubicacion)}</span>`:""}</td><td class="mono">${n2(C.medidasPd(pd).w)} × ${n2(C.medidasPd(pd).h)} m</td><td class="r">${pd.cantidad}</td></tr>`).join("")}</tbody></table></div>`);
   const totT=perf.reduce((a,p)=>a+p.r.tramos.length,0), totSob=perf.reduce((a,p)=>a+p.r.sobrante,0);
   bloques.push(`<div><h2 class="sec">Perfiles de aluminio <span>${totT} tramos · sobrante ${n2(totSob)} m</span></h2><table class="t"><thead><tr><th>Clave</th><th>Perfil</th><th>Acabado</th><th class="r">Tramo</th><th class="r">Requerido</th><th class="r">Comprar</th><th class="r">Sobrante</th></tr></thead><tbody>${
     perf.map(p=>`<tr><td class="mono"><b>${E(p.clave)}</b></td><td>${E(p.nombre)}</td><td>${E(p.acabado)}</td><td class="r mono">${n2(p.tramo)} m</td><td class="r mono">${n2(p.cortes.reduce((a,c)=>a+c.longitud,0))} m</td><td class="r"><b>${txtTramos(p.r)}</b></td><td class="r mono">${n2(p.r.sobrante)} m</td></tr>${p.r.excedentes.length?`<tr><td colspan="7" style="color:#b42318;font-size:8pt">⚠ ${p.r.excedentes.length} corte(s) más largos que el tramo: requieren empalme o tramo especial.</td></tr>`:""}`).join("")}</tbody></table></div>`);
@@ -425,7 +425,7 @@ function pedidoVidrio(espejoFab, conElev){
     bloques.push(`<div><h2 class="sec">Elevaciones <span>vista exterior · cada vidrio con su letra y medida de fabricación (mm)</span></h2></div>`);
     rows.forEach(({pd,R},i)=>{ const ps = fab.filter(p=>p.part===i); if(!ps.length) return;
       bloques.push(`<div class="pv"><div class="elev">${C.elevSVG(R, 330, 236, null, {etiquetas:true})}</div><div>${pd.ubicacion?`<div class="ubi">${E(pd.ubicacion)}</div>`:""}<h3>P${i+1} · ${E(R.p.nombre)} ${E(pd.cfg)}</h3>
-        <div class="mu" style="font-size:8.6pt">Cancel ${MM(pd.ancho)} × ${MM(pd.alto)} mm · ${pd.cantidad} pieza(s) · ${E(R.vidrio.d)}${ps[0].sep?` · separador ${E(ps[0].sep)}`:""}</div>
+        <div class="mu" style="font-size:8.6pt">Cancel ${MM(C.medidasPd(pd).w)} × ${MM(C.medidasPd(pd).h)} mm · ${pd.cantidad} pieza(s) · ${E(R.vidrio.d)}${ps[0].sep?` · separador ${E(ps[0].sep)}`:""}</div>
         <table class="t" style="margin-top:5pt"><thead><tr><th>Vidrio</th><th class="r">Por cancel</th><th class="r">Total</th><th class="r">Ancho × alto (mm)</th></tr></thead><tbody>${ps.map(p=>`<tr><td class="mono"><b>${E(p.ref)}</b></td><td class="r">${p.porCancel}</td><td class="r"><b>${p.n}</b></td><td class="r mono"><b>${p.w} × ${p.h}</b> ${p.medida==="ok"?"":'<span class="ver">verificar</span>'}</td></tr>`).join("")}</tbody></table></div></div>`); });
   }
   const resumen = `<div class="res"><div class="box"><span class="cl">Piezas</span><br><b class="big">${fab.reduce((a,p)=>a+p.n,0)}</b></div>${[...grupos.values()].map(g=>`<div class="box"><span class="cl">${E(g.d)}</span><br><b class="big">${n2(m2(g.piezas))} m²</b></div>`).join("")}</div>`;
