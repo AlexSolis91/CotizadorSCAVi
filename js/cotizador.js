@@ -887,7 +887,42 @@ function medidasPd(pd){
   const fs = filasDe(pd); return {w:fs.length?Math.max(...fs.map(f=>f.w)):0, h:fs.reduce((a,f)=>a+f.h,0)};
 }
 const lineaDe = p => p.src ? p.src.linea : (LINEAS.find(l=>prods(l).some(x=>x.id===p.id))||"");
-function unionDefecto(Rlo, Rhi){ return Rlo.every(r=>r && r.fijo) && Rhi.every(r=>r && r.fijo) ? "mangete" : "directa"; }
+/* Uniones entre canceles distintos (usuario, 2026-12-10):
+   - fijo + ventana/puerta de la MISMA serie → mulión / moldura de unión de esa serie a lo largo de la unión
+     (S-50, S-60, S-140 y S-150 no tienen mulión → unión directa);
+   - fijo + producto de OTRA serie (perfiles de distinto tamaño) → tapa lisa de la serie del FIJO donde remata el otro;
+   - fijo + fijo encimados → mangete (tapa bolsa); dos productos que no son fijos → directa. */
+const MULION = {'2"':{clave:"7792", desc:'Moldura de unión 2"'}, '3"':{clave:"10266", desc:'Moldura de unión 3"'}, "S-35":{clave:"12622", desc:"Mulión exterior S-35"},
+  "S-45":{clave:"62042", desc:"Moldura de unión S-45"}, "S-70":{clave:"22581", desc:"Mulión exterior A.D. S-70"}, "S-80":{clave:"62012", desc:"Moldura de unión S-80"}};
+const TAPA_LISA = {'2"':{clave:"24051", desc:'Tapa lisa 2"'}, '3"':{clave:"27316", desc:'Tapa lisa 3"'}, "S-70":{clave:"32563", desc:"Tapa lisa A.D. S-70"}};
+function serieDe(p){
+  const n = String(p && p.nombre || ""); let m = n.match(/\bS(?:ERIE)?[\s.-]*(\d{2,3})\b/i); if(m) return "S-"+m[1];
+  m = n.match(/\b([23])\s*"/); return m ? m[1]+'"' : "";
+}
+/* ¿La sección es un fijo? (recetas Cuprum tipo fijo, fijos SCAVi y antepechos) */
+const esFijoR = r => !!(r && (r.fijo || r.p.tipo==="fijo" || (/\b(FIJO|ANTEPECHO)\b/i.test(r.p.nombre||"") && !/MOSQUITERO/i.test(r.p.nombre||""))));
+/* Unión sugerida entre dos secciones */
+function unionPar(a, b){
+  if(!a || !b) return "directa";
+  const fa = esFijoR(a), fb = esFijoR(b);
+  if(fa && fb) return "mangete";
+  if(!fa && !fb) return "directa";
+  const F = fa ? a : b, O = fa ? b : a, sf = serieDe(F.p), so = serieDe(O.p);
+  if(sf && sf===so) return MULION[sf] ? "moldura" : "directa";
+  return "tapa";
+}
+/* Unión sugerida entre dos filas: mangete si todas son fijos; si no, «auto» (cada par según unionPar) */
+function unionDefecto(Rlo, Rhi){ return Rlo.every(r=>r && r.fijo) && Rhi.every(r=>r && r.fijo) ? "mangete" : "auto"; }
+/* Pares de secciones que se tocan: entre filas (horizontal, por traslape de anchos, alineadas a la izquierda) y lado a lado (vertical) */
+function paresUnion(filas){
+  const out = [], xs = f => { let x = 0; return f.ss.map(s=>{ const a = x; x += +s.s.ancho||0; return [a, x]; }); };
+  for(let k=0;k<filas.length-1;k++){ const lo = filas[k], hi = filas[k+1], A = xs(lo), B = xs(hi);
+    lo.ss.forEach((a,i)=>hi.ss.forEach((b,j)=>{ const len = Math.min(A[i][1], B[j][1]) - Math.max(A[i][0], B[j][0]);
+      if(len > 0.005) out.push({key:lo.f+"-"+hi.f, a:a.i, b:b.i, len, dir:"h"}); })); }
+  filas.forEach(f=>f.ss.slice(0,-1).forEach((a,j)=>{ const b = f.ss[j+1];
+    out.push({key:`${f.f}:${j+1}-${j+2}`, a:a.i, b:b.i, len:Math.min(+a.s.alto||0, +b.s.alto||0), dir:"v", fila:f.f}); }));
+  return out;
+}
 function filaPrecio(x, acab){
   const cat = perfilCat(x.clave, x.acabadoFijo || acab); x.cat = cat; x.ml = x.cortes.reduce((a,c)=>a+c.n*c.len,0);
   x.pu = cat ? cat.pml : 0; x.precioFuente = cat ? (cat.est==="pend" ? "pend" : "scavi") : "sin"; x.imp = x.ml*x.pu; return x;
@@ -900,22 +935,39 @@ function buildCombinado(pd){
   filas.forEach((f,k)=>f.ss.forEach((x,j)=>{ const w = +x.s.ancho||0, h = +x.s.alto||0;
     const comp = (k>0 ? w : 0) + (k<filas.length-1 ? w : 0) + (j>0 ? h : 0) + (j<f.ss.length-1 ? h : 0);
     fijacionFijo(Rs[x.i], Math.max(0, 2*(w+h) - comp)); }));
+  const U = pd.uniones||{}, conMangete = new Set(), tipos = new Map();
   for(let k=0;k<filas.length-1;k++){
     const lo = filas[k], hi = filas[k+1], key = lo.f+"-"+hi.f, Rlo = lo.ss.map(x=>Rs[x.i]), Rhi = hi.ss.map(x=>Rs[x.i]);
-    let t = (pd.uniones||{})[key] || unionDefecto(Rlo, Rhi);
-    if(t==="mangete"){
-      const ms = lo.ss.map(x=>{ const r = Rs[x.i]; return perfilesMangete(r.p, r.cfg, r.vidrio.tipo, (+x.s.ancho)*1000, (+x.s.alto)*1000, 1); });
-      if(ms.some(m=>!m) || !Rhi.every(r=>r.fijo)){ notas.push(`Unión ${key}: el mangete solo aplica entre fijos; se usó moldura de unión.`); t = "moldura"; }
-      else {
-        Rlo.forEach(r=>{ r.perfiles = r.perfiles.filter(x=>x.lado!=="sup"); }); Rhi.forEach(r=>{ r.perfiles = r.perfiles.filter(x=>x.lado!=="inf"); });
-        ms.forEach((m,j)=>m.filas.forEach((x,q)=>perfiles.push(filaPrecio({alt:[], ...x, key:`comb:${key}:${j}:${q}`, m:"f-mang", sufijo:"Mangete de unión", calc:true, formula:"unión: ancho de la sección de abajo"}, acab))));
-        if(ms.some(m=>m.sinTapa)) notas.push(`Unión ${key}: la receta no tiene tapa bolsa para este vidrio.`);
-      }
-    }
-    if(t==="moldura"){ const M = pd.moldura || MOLDURA_UNION;
-      perfiles.push(filaPrecio({key:`comb:${key}:mol`, clave:M.clave, desc:M.desc, cortes:[{n:1, len:Math.min(lo.w, hi.w)}], m:"x", alt:[], calc:true, formula:"unión: ancho común"}, acab)); }
-    uniones.push({key, t});
+    if((U[key] || unionDefecto(Rlo, Rhi))!=="mangete") continue;
+    const ms = lo.ss.map(x=>{ const r = Rs[x.i]; return perfilesMangete(r.p, r.cfg, r.vidrio.tipo, (+x.s.ancho)*1000, (+x.s.alto)*1000, 1); });
+    if(ms.some(m=>!m) || !Rlo.every(r=>r.fijo) || !Rhi.every(r=>r.fijo)){ notas.push(`Unión ${key}: el mangete solo aplica entre fijos; se usó la unión sugerida.`); continue; }
+    Rlo.forEach(r=>{ r.perfiles = r.perfiles.filter(x=>x.lado!=="sup"); }); Rhi.forEach(r=>{ r.perfiles = r.perfiles.filter(x=>x.lado!=="inf"); });
+    ms.forEach((m,j)=>m.filas.forEach((x,q)=>perfiles.push(filaPrecio({alt:[], ...x, key:`comb:${key}:${j}:${q}`, m:"f-mang", sufijo:"Mangete de unión", calc:true, formula:"unión: ancho de la sección de abajo"}, acab))));
+    if(ms.some(m=>m.sinTapa)) notas.push(`Unión ${key}: la receta no tiene tapa bolsa para este vidrio.`);
+    conMangete.add(key); tipos.set(key, new Set(["mangete"]));
   }
+  const fakeR = {notas};
+  paresUnion(filas).forEach((u,n)=>{
+    if(conMangete.has(u.key)) return;
+    const a = Rs[u.a], b = Rs[u.b], sug = unionPar(a, b), pedida = U[u.key];
+    let t = pedida && pedida!=="auto" && pedida!=="mangete" ? pedida : (sug==="mangete" ? "directa" : sug);
+    const F = esFijoR(a) ? a : esFijoR(b) ? b : null, sF = F ? serieDe(F.p) : "", orient = u.dir==="h" ? "horizontal" : "vertical";
+    const donde = `${a.p.nombre} con ${b.p.nombre}`;
+    if(t==="moldura"){
+      const M = MULION[sF] || MULION[serieDe(a.p)] || MULION[serieDe(b.p)] || pd.moldura || MOLDURA_UNION;
+      const x = filaPrecio({key:`comb:${u.key}:mol:${n}`, clave:M.clave, desc:M.desc, sufijo:`Unión ${orient}`, cortes:[{n:1, len:u.len}], m:"x", alt:[], calc:true,
+        formula:`unión ${orient}: ${u.dir==="h"?"ancho":"alto"} común`}, acab);
+      partirLargos(x, x.cat, "", 0, fakeR); if(x.empalme) filaPrecio(x, acab); perfiles.push(x);
+    } else if(t==="tapa"){
+      const T = TAPA_LISA[sF];
+      if(!T) notas.push(`Unión ${orient} ${donde}: lleva tapa lisa ${sF||"de la serie del fijo"}, que no está en el catálogo; agréguela como extra.`);
+      else { const x = filaPrecio({key:`comb:${u.key}:tapa:${n}`, clave:T.clave, desc:T.desc, sufijo:`Remate ${orient}`, cortes:[{n:1, len:u.len}], m:"x", alt:[], calc:true,
+        formula:`tapa lisa del fijo donde remata el otro cancel: ${u.dir==="h"?"ancho":"alto"} común`}, acab);
+        partirLargos(x, x.cat, "", 0, fakeR); if(x.empalme) filaPrecio(x, acab); perfiles.push(x); }
+    }
+    if(!tipos.has(u.key)) tipos.set(u.key, new Set()); tipos.get(u.key).add(t);
+  });
+  tipos.forEach((s,key)=>uniones.push({key, t:[...s].join("+")}));
   const herrajes = [], usados = {p:new Set(), h:new Set(), v:new Set()};
   Rs.forEach((r,i)=>{
     r.perfiles.forEach(x=>perfiles.push({...x, key:"s"+i+":"+x.key, seccion:i}));
@@ -934,9 +986,9 @@ function buildCombinado(pd){
   V.pzs = V.piezas.reduce((a,x)=>a+x.n,0);
   const W = Math.max(...filas.map(f=>f.w)), Ht = filas.reduce((a,f)=>a+f.h,0);
   const sP = perfiles.reduce((a,x)=>a+x.imp,0), sH = herrajes.reduce((a,x)=>a+x.imp,0), sV = V.imp;
-  const UT = {mangete:"mangete", moldura:"moldura de unión", directa:"unión directa"};
+  const UT = {mangete:"mangete", moldura:"mulión", tapa:"tapa lisa", directa:"unión directa"};
   const composTxt = filas.map((f,k)=>`${k===0?"abajo":k===filas.length-1?"arriba":"fila "+(k+1)}: ${f.ss.map(x=>`${Rs[x.i].p.nombre} ${pd.secciones[x.i].cfg} ${(+x.s.ancho).toFixed(2)} × ${(+x.s.alto).toFixed(2)} m`).join(" + ")}`).join(" · ")
-    + (uniones.length ? " · " + uniones.map(u=>UT[u.t]).join(", ") : "");
+    + (uniones.length ? " · " + [...new Set(uniones.flatMap(u=>u.t.split("+")))].map(t=>UT[t]||t).join(", ") : "");
   return {p:{id:"comb", tipo:"combinado", nombre:pd.nombre||"Cancel combinado", src:{linea:[...new Set(Rs.map(r=>lineaDe(r.p)))].filter(Boolean).join(" + ")}},
     pd, L:W*1000, H:Ht*1000, q:Math.max(1, parseInt(pd.cantidad)||1), acabado:acab, cfg:pd.cfg||"", draw:{code:"", tipo:"combinado"},
     perfiles, herrajes, vidrio:V, notas, estado:"combinado", sP, sH, sV, unit:sP+sH+sV, rellenoTxt:"",
@@ -1556,7 +1608,7 @@ window.addEventListener("resize", re); if(window.ResizeObserver) new ResizeObser
 elegirProducto(prodById("sc-14") ? "sc-14" : prods(st.linea)[0].id); st.cfg = "OX";
 render();
 window.dispatchEvent(new Event("cotizador-listo"));
-window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById, medidasPd, estadoConf,
+window.__cot = window.COT = {fracHojas, posHojas, visible, LETRA, build, buildPartida, filasDe, unionDefecto, unionPar, paresUnion, serieDe, leerEditor, cargarEnEditor, elevSVG, recetaSCAVi, recetaCuprum, prods, LINEAS, SC, DB, st, render, prodById, medidasPd, estadoConf,
   perfilCat, PERF, PERF_L, HERR, HERR_CLAVE, VIDRIOS, ACABADOS, dib, esc, mxn, toMM, LADO_TXT, TIPO_TXT, LADOS_STD, ESTADO, elegirProducto,
   alertaPrecio, hoyISO, DIAS_VIGENCIA, capturarPrecios, preciosCambiados, evalF, medidasTipicas,
   setSnap(s){ SNAP = s||null; }, get snap(){ return SNAP; },

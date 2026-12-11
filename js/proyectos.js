@@ -149,12 +149,16 @@ function modalCombinado(sel, idx){
   const st = {nombre: base ? base.nombre : "Cancel combinado", ubicacion: base ? base.ubicacion||"" : (secs.find(s=>s.ubicacion)||{}).ubicacion||"",
     cantidad: base ? base.cantidad : Math.max(...secs.map(s=>+s.cantidad||1)), uniones: base ? {...(base.uniones||{})} : {}};
   const Rde = s => C.buildPartida({...s, cantidad:1});
-  const UT = [["mangete","Mangete (escalonado + junquillo + tapa bolsa)"],["moldura","Moldura de unión (Mulión exterior 22581)"],["directa","Directa (cada sección completa)"]];
+  const UT = [["auto","Según las secciones (mulión, tapa lisa o directa)"],["mangete","Mangete (escalonado + junquillo + tapa bolsa)"],["moldura","Mulión / moldura de unión de la serie"],
+    ["tapa","Tapa lisa del fijo"],["directa","Directa (cada sección completa)"]];
+  const opts = (key, def, sinMangete) => { const v = st.uniones[key] || def;
+    return UT.filter(([k])=>!(sinMangete && k==="mangete")).map(([k,t])=>`<option value="${k}"${v===k?" selected":""}>${esc(t)}${k===def?" · sugerida":""}</option>`).join(""); };
   const pinta = () => {
     const filas = C.filasDe({secciones:secs}), maxF = secs.length;
     const uni = filas.slice(0,-1).map((f,k)=>{ const hi=filas[k+1], key=f.f+"-"+hi.f, def=C.unionDefecto(f.ss.map(x=>Rde(x.s)), hi.ss.map(x=>Rde(x.s)));
-      const v = st.uniones[key] || def;
-      return `<label class="field full">Unión entre fila ${f.f} y fila ${hi.f}<select data-cu="${key}">${UT.map(([k,t])=>`<option value="${k}"${v===k?" selected":""}>${esc(t)}${k===def?" · sugerida":""}</option>`).join("")}</select></label>`; }).join("");
+      return `<label class="field full">Unión entre fila ${f.f} y fila ${hi.f}<select data-cu="${key}">${opts(key, def)}</select></label>`; }).join("")
+      + filas.flatMap(f=>f.ss.slice(0,-1).map((x,j)=>{ const y=f.ss[j+1], key=`${f.f}:${j+1}-${j+2}`, sug=C.unionPar(Rde(x.s), Rde(y.s)), def = sug==="mangete" ? "directa" : sug;
+        return `<label class="field full">Unión lado a lado en fila ${f.f} (sección ${j+1} con ${j+2})<select data-cu="${key}">${opts(key, def, true)}</select></label>`; })).join("");
     b.querySelector("#cb-cuerpo").innerHTML = `<div class="kv">
       <label class="field full">Nombre<input id="cb-nom" value="${esc(st.nombre)}"></label>
       <label class="field">Ubicación<input id="cb-ubi" value="${esc(st.ubicacion)}"></label><label class="field">Cantidad (canceles completos)<input id="cb-q" type="number" min="1" value="${st.cantidad}"></label></div>
