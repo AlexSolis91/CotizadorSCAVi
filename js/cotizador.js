@@ -35,9 +35,9 @@ const perfilCat = (clave, acabado) => PERF.get("sinacabado|"+clave) || PERF.get(
 const HERR = new Map(); const HERR_CLAVE = new Map();
 const VIDRIOS = [];
 const ACABADOS = ["Negro","Blanco","Gris Europa","Chocolate","Hueso","Natural Mate"];
-const DIAS_VIGENCIA = 90;
+const DIAS_VIGENCIA = 365; // la alerta de precio viejo sale al pasar 1 año
 const hoyISO = () => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
-/* Alerta de precio: "pend" por confirmar · "sin" sin precio · "viejo" más de 90 días sin revisar · null confirmado */
+/* Alerta de precio: "pend" por confirmar · "sin" sin precio · "viejo" más de 1 año (según la fecha del precio: la del documento o la de captura) · null confirmado */
 function alertaPrecio(x, tipo){
   if(!x) return "sin";
   const tiene = tipo==="perfiles" ? x.precio>0 : tipo==="vidrios" ? (x.m2>0||x.lamina>0) : (x.pu>0||x.ml>0||x.m2>0);
@@ -1371,7 +1371,7 @@ function alternativas(R, r){
    al darle clic se abre ese registro en el Historial de precios. */
 function origenPrecio(tipo, it, txt){
   if(!it || !(window.NUBE && window.NUBE.admin)) return txt;
-  const f = Date.parse(it.f||""), fe = isFinite(f) ? new Date(f+6e4*new Date().getTimezoneOffset()).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}) : "";
+  const f = Date.parse(it.act||it.f||""), fe = isFinite(f) ? new Date(f+6e4*new Date().getTimezoneOffset()).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}) : "";
   const mot = it.mot || "Captura manual", prov = it.prov && !String(mot).toUpperCase().includes(String(it.prov).toUpperCase()) ? " · "+it.prov : "";
   const tip = `${mot}${prov}${fe?" · "+fe:""} — clic para ver el historial`;
   return `<span class="po" tabindex="0" role="button" data-po="${esc(tipo)}|${esc(it.id)}" title="${esc(tip)}">${txt}</span>`;

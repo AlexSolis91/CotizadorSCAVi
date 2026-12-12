@@ -3,15 +3,18 @@
    Pantallas: Cotizar · Catálogos (perfiles, herrajes, vidrios)
    El administrador consulta, edita, da de alta, desactiva y elimina. Cada cambio se guarda
    en la nube (catalogo/{tipo}) y el cotizador se recalcula con el precio nuevo.
-   Alertas: por confirmar · sin precio · más de 90 días sin revisar.
+   Alertas: por confirmar · sin precio · más de 1 año.
+   Fechas de un artículo: act = día en que se actualizó en la app · f = fecha del precio (la de la factura o cotización, si la hay).
    ===================================================================== */
 const C = window.COT, UI = window.UI, N = window.NUBE, $ = id => document.getElementById(id), esc = C.esc, mxn = C.mxn;
 const CAT = window.__DATOS.cat;
 const ADMIN = !!(N && N.admin);
 const TIPOS = {perfiles:"Perfiles", herrajes:"Herrajes", vidrios:"Vidrios"};
-const ALERTA = {pend:["Por confirmar","bad"], sin:["Sin precio","bad"], viejo:["Más de "+C.DIAS_VIGENCIA+" días","est"]};
+const ALERTA = {pend:["Por confirmar","bad"], sin:["Sin precio","bad"], viejo:["Más de 1 año","est"]};
 const st = {tipo:"perfiles", q:"", estado:"", prov:"", acab:"", orden:null, desc:false};
 const fechaTxt = f => { const d=Date.parse(f||""); return isFinite(d) ? new Date(d+6e4*new Date().getTimezoneOffset()).toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}) : "—"; };
+const actDe = x => x.act || x.f;
+const celdaFecha = x => fechaTxt(actDe(x)) + (x.act && x.f && x.act!==x.f ? `<small class="doc-f" title="Fecha de la factura o cotización">doc. ${fechaTxt(x.f)}</small>` : "");
 const num = v => { const n=parseFloat(String(v).replace(",",".")); return isFinite(n)&&n>=0 ? n : 0; };
 
 /* ---------- Dónde se usa cada artículo (recetas SCAVi, recetas Cuprum, mosquiteros, Duovent) ---------- */
@@ -53,8 +56,8 @@ function conteo(tipo){
   return c;
 }
 function pintarBadge(){
-  const n = Object.keys(TIPOS).reduce((a,t)=>{ const c=conteo(t); return a+c.pend+c.sin; },0);
-  const b=$("nav-badge"); b.textContent=n; b.hidden=!n; b.title=n+" precio(s) por confirmar o sin precio";
+  const n = Object.keys(TIPOS).reduce((a,t)=>{ const c=conteo(t); return a+c.pend+c.sin+c.viejo; },0);
+  const b=$("nav-badge"); b.textContent=n; b.hidden=!n; b.title=n+" precio(s) por confirmar, sin precio o con más de 1 año";
 }
 
 /* ---------- Navegación entre pantallas ---------- */
@@ -78,7 +81,7 @@ const COLS = {
   herrajes: [["clave","Clave"],["d","Descripción"],["prov","Proveedor"],["pu","$/pza","r"],["ml","$/ml","r"],["m2","$/m²","r"],["f","Actualizado"],["estado","Estado"]],
   vidrios:  [["d","Descripción"],["tipo","Tipo"],["prov","Proveedor"],["lam","Lámina","r"],["lamina","Precio lámina","r"],["m2","$/m²","r"],["f","Actualizado"],["estado","Estado"]]
 };
-const valor = (x,k,tipo) => k==="pml" ? (+x.precio||0)/(+x.tramo||6.1) : k==="estado" ? (x.inactivo?"z":(C.alertaPrecio(x,tipo)||"y")) : k==="lam" ? (x.ancho*x.alto||0) : x[k];
+const valor = (x,k,tipo) => k==="pml" ? (+x.precio||0)/(+x.tramo||6.1) : k==="estado" ? (x.inactivo?"z":(C.alertaPrecio(x,tipo)||"y")) : k==="f" ? actDe(x) : k==="lam" ? (x.ancho*x.alto||0) : x[k];
 function filtrados(){
   const t=st.tipo, q=st.q.toLowerCase().trim();
   let l = CAT[t].filter(x=>{
@@ -103,9 +106,9 @@ function chipEstado(x,t){
 function fila(x,t){
   const d = x.inactivo ? " inactivo" : C.alertaPrecio(x,t) ? " alerta-"+C.alertaPrecio(x,t) : "";
   const p = v => v>0 ? mxn(v) : `<span class="muted">—</span>`;
-  if(t==="perfiles") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave)}${window.IMG?window.IMG.marca(x.clave, x.nombre):""}</td><td>${esc(x.nombre)}${chipTaller(x)}</td><td>${esc(x.acabado)}</td><td>${esc(x.prov||"")}</td><td class="r">${(+x.tramo||0).toFixed(2)} m</td><td class="r">${p(+x.precio)}</td><td class="r">${p((+x.precio||0)/(+x.tramo||6.1))}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
-  if(t==="herrajes") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave||"")}${window.IMG?window.IMG.marca(x.clave, x.d):""}</td><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.prov||"")}</td><td class="r">${p(x.pu)}</td><td class="r">${p(x.ml)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
-  return `<tr class="crow${d}" data-id="${esc(x.id)}"><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.tipo)}</td><td>${esc(x.prov||"")}</td><td class="r">${x.ancho&&x.alto?`${(+x.ancho).toFixed(2)} × ${(+x.alto).toFixed(2)}`:"—"}</td><td class="r">${p(x.lamina)}</td><td class="r">${p(x.m2)}</td><td>${fechaTxt(x.f)}</td><td>${chipEstado(x,t)}</td></tr>`;
+  if(t==="perfiles") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave)}${window.IMG?window.IMG.marca(x.clave, x.nombre):""}</td><td>${esc(x.nombre)}${chipTaller(x)}</td><td>${esc(x.acabado)}</td><td>${esc(x.prov||"")}</td><td class="r">${(+x.tramo||0).toFixed(2)} m</td><td class="r">${p(+x.precio)}</td><td class="r">${p((+x.precio||0)/(+x.tramo||6.1))}</td><td>${celdaFecha(x)}</td><td>${chipEstado(x,t)}</td></tr>`;
+  if(t==="herrajes") return `<tr class="crow${d}" data-id="${esc(x.id)}"><td class="cl">${esc(x.clave||"")}${window.IMG?window.IMG.marca(x.clave, x.d):""}</td><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.prov||"")}</td><td class="r">${p(x.pu)}</td><td class="r">${p(x.ml)}</td><td class="r">${p(x.m2)}</td><td>${celdaFecha(x)}</td><td>${chipEstado(x,t)}</td></tr>`;
+  return `<tr class="crow${d}" data-id="${esc(x.id)}"><td>${esc(x.d)}${chipTaller(x)}</td><td>${esc(x.tipo)}</td><td>${esc(x.prov||"")}</td><td class="r">${x.ancho&&x.alto?`${(+x.ancho).toFixed(2)} × ${(+x.alto).toFixed(2)}`:"—"}</td><td class="r">${p(x.lamina)}</td><td class="r">${p(x.m2)}</td><td>${celdaFecha(x)}</td><td>${chipEstado(x,t)}</td></tr>`;
 }
 function pintar(){
   const t=st.tipo, l=filtrados(), cs={};
@@ -118,20 +121,20 @@ function pintar(){
       : `Catálogo de solo lectura: todavía no se ha subido el catálogo editable a la nube.`}</div>` : "";
   $("v-cat").innerHTML = `<div class="cat-wrap">
     <div class="cat-head">
-      <div class="cat-tabs" role="tablist">${Object.entries(TIPOS).map(([k,n])=>`<button class="chip" role="tab" type="button" data-tab="${k}" aria-pressed="${k===t}">${n} <small>${cs[k].total}</small>${cs[k].pend+cs[k].sin?`<span class="nbadge">${cs[k].pend+cs[k].sin}</span>`:""}</button>`).join("")}</div>
+      <div class="cat-tabs" role="tablist">${Object.entries(TIPOS).map(([k,n])=>`<button class="chip" role="tab" type="button" data-tab="${k}" aria-pressed="${k===t}">${n} <small>${cs[k].total}</small>${cs[k].pend+cs[k].sin+cs[k].viejo?`<span class="nbadge">${cs[k].pend+cs[k].sin+cs[k].viejo}</span>`:""}</button>`).join("")}</div>
       ${ADMIN && window.__DATOS.cat.origen==="nube" ? `<span class="fila-btns"><button class="btn" type="button" data-cat="hist">Historial de precios</button><button class="btn" type="button" data-cat="imgs">Imágenes Cuprum</button>${t!=="herrajes"?`<button class="btn" type="button" data-cat="pct">% Actualizar por porcentaje</button>`:""}${t==="herrajes"&&Object.keys(window.__DATOS.alias||{}).length?`<button class="btn" type="button" data-cat="alias">Equivalencias de facturas</button>`:""}<button class="btn pri" type="button" data-cat="nuevo">+ ${t==="perfiles"?"Nuevo perfil":t==="herrajes"?"Nuevo herraje":"Nuevo vidrio"}</button></span>` : ""}
     </div>
     ${banner}
     <div class="cat-resumen">
       <button type="button" class="res bad${st.estado==="pend"?" on":""}" data-est="pend"><b>${c.pend}</b> por confirmar</button>
       <button type="button" class="res bad${st.estado==="sin"?" on":""}" data-est="sin"><b>${c.sin}</b> sin precio</button>
-      <button type="button" class="res est${st.estado==="viejo"?" on":""}" data-est="viejo"><b>${c.viejo}</b> con más de ${C.DIAS_VIGENCIA} días</button>
+      <button type="button" class="res est${st.estado==="viejo"?" on":""}" data-est="viejo"><b>${c.viejo}</b> con más de 1 año</button>
       <button type="button" class="res ok${st.estado==="ok"?" on":""}" data-est="ok"><b>${c.total-c.pend-c.sin-c.viejo-c.inactivo}</b> confirmados</button>
       ${c.inactivo?`<button type="button" class="res${st.estado==="inactivo"?" on":""}" data-est="inactivo"><b>${c.inactivo}</b> inactivos</button>`:""}
     </div>
     <div class="cat-filtros">
       <input id="cf-q" type="search" placeholder="Buscar por clave, nombre o proveedor" value="${esc(st.q)}">
-      <select id="cf-est" aria-label="Estado del precio"><option value="">Activos</option><option value="alerta">Con alerta</option><option value="pend">Por confirmar</option><option value="sin">Sin precio</option><option value="viejo">Más de ${C.DIAS_VIGENCIA} días</option><option value="ok">Confirmados</option><option value="inactivo">Inactivos</option><option value="todos">Todos</option></select>
+      <select id="cf-est" aria-label="Estado del precio"><option value="">Activos</option><option value="alerta">Con alerta</option><option value="pend">Por confirmar</option><option value="sin">Sin precio</option><option value="viejo">Más de 1 año</option><option value="ok">Confirmados</option><option value="inactivo">Inactivos</option><option value="todos">Todos</option></select>
       <select id="cf-prov" aria-label="Proveedor"><option value="">Todos los proveedores</option>${provs.map(p=>`<option${p===st.prov?" selected":""}>${esc(p)}</option>`).join("")}</select>
       ${t==="perfiles"?`<select id="cf-acab" aria-label="Acabado"><option value="">Todos los acabados</option>${acabs.map(a=>`<option${a===st.acab?" selected":""}>${esc(a)}</option>`).join("")}</select>`:""}
       <span class="note">${l.length} de ${CAT[t].length}</span>
@@ -224,12 +227,12 @@ function editar(tipo, x){
   const titulo = nuevo ? (tipo==="perfiles"?"Nuevo perfil":tipo==="herrajes"?"Nuevo herraje":"Nuevo vidrio") : (tipo==="perfiles" ? `${x.clave} · ${x.acabado}` : x.d);
   const otros = x && tipo==="perfiles" ? CAT.perfiles.filter(y=>y.clave===x.clave && y!==x) : [];
   const b = UI.modal(`<div class="mb-head"><h2>${esc(titulo)}</h2>${x?chipEstado(x,tipo):""}<button class="btn" type="button" id="ce-cerrar">Cerrar</button></div>
-    ${al ? `<p class="cat-aviso">${al==="pend"?"Este precio está <b>por confirmar</b>"+(x.nota?": "+esc(x.nota):"")+".":al==="sin"?"Este artículo <b>no tiene precio</b>.":"Este precio no se ha revisado en más de "+C.DIAS_VIGENCIA+" días (último cambio: "+fechaTxt(x.f)+")."}</p>` : ""}
+    ${al ? `<p class="cat-aviso">${al==="pend"?"Este precio está <b>por confirmar</b>"+(x.nota?": "+esc(x.nota):"")+".":al==="sin"?"Este artículo <b>no tiene precio</b>.":"Este precio tiene <b>más de 1 año</b> (es del "+fechaTxt(x.f)+"). Conviene pedirlo de nuevo."}</p>` : ""}
     <fieldset class="kv" ${lectura?"disabled":""}>${campos(tipo, x)}
       <label class="full check"><input type="checkbox" id="ce-conf" ${!x||x.est!=="pend"?"checked":""}> Precio confirmado (se marca con la fecha de hoy)</label></fieldset>
     ${otros.length ? `<div class="cat-sub"><b>Otros acabados de esta clave</b><div class="fila-btns">${otros.map(y=>`<button class="btn mini" type="button" data-otro="${esc(y.id)}">${esc(y.acabado)} · ${mxn(y.precio)}</button>`).join("")}</div></div>` : ""}
     ${x ? `<div class="cat-sub"><b>Se usa en</b> ${us.length ? `${us.length} receta(s): <span class="note">${esc(us.slice(0,12).join(", "))}${us.length>12?"…":""}</span>` : tipo==="vidrios" ? "<span class='note'>se elige en cada partida</span>" : "<span class='note'>ninguna receta</span>"}</div>` : ""}
-    ${x && ((x.hist||[]).length || x.mot) ? `<div class="cat-sub"><b>Historial de precios</b><ul class="hist">${x.mot?`<li><b>Actual:</b> ${fechaTxt(x.f)} · ${esc(precioTxt(tipo,precioDe(tipo,x)))} · ${esc(x.mot)}</li>`:""}${(x.hist||[]).slice().reverse().map(h=>`<li>${fechaTxt(h.f)} · ${esc(precioTxt(tipo,h))}${h.mot?` · ${esc(h.mot)}`:""}${h.por?` <span class="note">(${esc(h.por)})</span>`:""}</li>`).join("")}</ul></div>` : ""}
+    ${x && ((x.hist||[]).length || x.mot) ? `<div class="cat-sub"><b>Historial de precios</b><ul class="hist">${x.mot?`<li><b>Actual:</b> ${fechaTxt(actDe(x))} · ${esc(precioTxt(tipo,precioDe(tipo,x)))} · ${esc(x.mot)}</li>`:""}${(x.hist||[]).slice().reverse().map(h=>`<li>${fechaTxt(h.f)} · ${esc(precioTxt(tipo,h))}${h.mot?` · ${esc(h.mot)}`:""}${h.por?` <span class="note">(${esc(h.por)})</span>`:""}</li>`).join("")}</ul></div>` : ""}
     ${lectura ? "" : `<div class="fila-btns">
       <button class="btn pri" type="button" id="ce-guardar">${nuevo?"Dar de alta":"Guardar cambios"}</button>
       ${x && al && al!=="sin" ? `<button class="btn" type="button" id="ce-confirmar">Confirmar precio actual</button>` : ""}
@@ -246,7 +249,7 @@ function editar(tipo, x){
   b.querySelectorAll("[data-otro]").forEach(o=>o.onclick=()=>editar(tipo, CAT.perfiles.find(y=>String(y.id)===o.dataset.otro)));
   if(lectura) return;
   q("ce-guardar").onclick = ()=>guardarItem(tipo, x, q);
-  if(q("ce-confirmar")) q("ce-confirmar").onclick = ()=>cambiar(tipo, x, it=>{ it.est="ok"; it.f=C.hoyISO(); }, "Precio confirmado");
+  if(q("ce-confirmar")) q("ce-confirmar").onclick = ()=>cambiar(tipo, x, it=>{ it.est="ok"; it.f=it.act=C.hoyISO(); }, "Precio confirmado");
   if(q("ce-acab")) q("ce-acab").onclick = ()=>{ editar(tipo, null); const m=$("modal-box"); m.querySelector("#ce-clave").value=x.clave; m.querySelector("#ce-nombre").value=x.nombre; m.querySelector("#ce-prov").value=x.prov||""; m.querySelector("#ce-tramo").value=x.tramo; m.querySelector("#ce-acabado").value=""; m.querySelector("#ce-acabado").focus(); };
   if(q("ce-inact")) q("ce-inact").onclick = ()=>cambiar(tipo, x, it=>{ it.inactivo=!it.inactivo; if(!it.inactivo) delete it.inactivo; }, x.inactivo?"Reactivado":"Desactivado");
   if(q("ce-borrar")) q("ce-borrar").onclick = async ()=>{
@@ -293,7 +296,7 @@ async function guardarItem(tipo, x, q){
   const antes = x ? precioDe(tipo, x) : null, ahora = precioDe(tipo, it);
   const cambioPrecio = !x || JSON.stringify(antes)!==JSON.stringify(ahora);
   if(x && cambioPrecio){ it.hist = (it.hist||[]).concat([{...antes, f:x.f, por:x.por||"", ...(x.mot?{mot:x.mot}:{})}]).slice(-20); delete it.mot; }
-  if(cambioPrecio || (conf && x && x.est==="pend")){ it.f = C.hoyISO(); it.por = N.email; }
+  if(cambioPrecio || (conf && x && x.est==="pend")){ it.f = it.act = C.hoyISO(); it.por = N.email; }
   it.est = conf ? "ok" : "pend";
   if(conf) delete it.nota;
   let lista;
@@ -320,9 +323,10 @@ function prepararRegistro(tipo, lista, txt, meta){
   const id = "h"+Date.now(), prev = new Map(CAT[tipo].map(x=>[String(x.id), x])), items = [];
   const nueva = lista.map(x=>{
     const a = prev.get(String(x.id)), pa = a ? precioDe(tipo, a) : null, pn = precioDe(tipo, x);
-    if(a && mismoPrecio(pa, pn)) return x;
+    // Sin cambio de precio ni de documento: no se registra. Una factura que confirma el mismo precio sí queda en el historial.
+    if(a && mismoPrecio(pa, pn) && a.mot===x.mot && a.f===x.f) return x;
     items.push({id:String(x.id), d:nombreArt(tipo, x), antes:pa, nuevo:pn, ...(a && a.upd ? {upd0:a.upd} : {})});
-    return {...x, upd:id};
+    return {...x, upd:id, act:C.hoyISO()};
   });
   return {lista:nueva, rec:items.length ? {id, f:new Date().toISOString(), tipo, txt, origen:"otro", ...(meta||{}), por:N.email, items, comp:[]} : null};
 }
@@ -458,7 +462,7 @@ async function quitarComp(b, r, k, q){
 }
 // Deshacer un registro: solo regresan los precios que siguen con el valor de esa actualización
 async function deshacerRegistro(b, r, q){
-  const t = r.tipo, porId = new Map((r.items||[]).filter(i=>i.antes).map(i=>[String(i.id), i]));
+  const t = r.tipo, porId = new Map((r.items||[]).filter(i=>i.antes && !mismoPrecio(i.antes, i.nuevo)).map(i=>[String(i.id), i]));
   const vuelven = CAT[t].filter(x=>{ const i = porId.get(String(x.id)); return i && mismoPrecio(precioDe(t,x), i.nuevo); });
   const saltados = porId.size - vuelven.length, altas = (r.items||[]).filter(i=>!i.antes).length;
   if(!vuelven.length){ UI.toast("Ningún precio sigue con el valor de esa actualización; no hay nada que deshacer", true); return; }
@@ -468,7 +472,7 @@ async function deshacerRegistro(b, r, q){
     if(!vuelven.includes(x)) return x;
     const i = porId.get(String(x.id)), it = JSON.parse(JSON.stringify(x));
     it.hist = (it.hist||[]).concat([{...precioDe(t,x), f:x.f, por:x.por||"", ...(x.mot?{mot:x.mot}:{})}]).slice(-20);
-    Object.assign(it, i.antes, {f:hoy, por:N.email, mot}); if(i.upd0) it.upd = i.upd0; else delete it.upd;
+    Object.assign(it, i.antes, {f:hoy, act:hoy, por:N.email, mot}); if(i.upd0) it.upd = i.upd0; else delete it.upd;
     return it;
   });
   try{ await N.guardarCat(t, lista); }catch(e){ UI.toast("No se deshizo: "+e.message, true); return; }

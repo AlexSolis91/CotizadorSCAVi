@@ -18,7 +18,7 @@ const num = v => { const n=parseFloat(String(v).replace(",",".")); return isFini
 const ahora = () => new Date().toISOString();
 
 /* ---------- Estado de precio de lo que usa la receta ---------- */
-const ALERTA = {pend:["por confirmar","bad"], sin:["sin precio","bad"], viejo:["+"+C.DIAS_VIGENCIA+" días","est"]};
+const ALERTA = {pend:["por confirmar","bad"], sin:["sin precio","bad"], viejo:["más de 1 año","est"]};
 function chipPerfil(clave){
   const filas = C.PERF_L.filter(x=>String(x.clave)===String(clave) && !x.inactivo);
   if(!filas.length) return `<span class="tg bad" title="No está en el catálogo de perfiles">sin precio</span>`;
