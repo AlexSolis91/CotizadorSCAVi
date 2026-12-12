@@ -404,7 +404,7 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   });
   if(meet && p.corrediza.adaptadorO){
     const ad=p.corrediza.adaptadorO, vert=p.perfiles.find(r=>r.rol==="cerco"||r.rol==="hojaV");
-    out.perfiles.push({clave:ad.clave, desc:ad.desc+" (cierre al centro)", m:"adap", key:p.id+":adap", cortes:[{n:meet,len:evalF(vert.corte,L,H)/1000}], formula:vert.corte+" · 1 por encuentro al centro", calc:true, estimado:true, base:ad});
+    out.perfiles.push({clave:ad.clave, desc:ad.desc+" (cierre al centro)", m:"adap", key:p.id+":adap", cortes:[{n:2*meet,len:evalF(vert.corte,L,H)/1000}], formula:vert.corte+" · 2 verticales por encuentro al centro (medida del cerco)", calc:true, base:ad});
   }
   const v=p.vidrio, gOff=evalF(v.L,0,0);
   out.vidrio={pzs:n, w:(W-aOff+gOff)/1000, h:evalF(v.H,L,H)/1000, fL:esXX?v.L:"hoja + ("+(gOff-aOff)+")", fH:v.H};
