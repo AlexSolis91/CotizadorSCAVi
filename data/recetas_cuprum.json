@@ -1360,6 +1360,22 @@
       "cant": "1",
       "u": "pza",
       "base": "fija"
+     },
+     {
+      "clave": "TMNG-1026",
+      "desc": "Pija de instalación 10x2 (1 cada 40 cm del perímetro)",
+      "cant": "(2L+2H)/400+0.49",
+      "u": "pza",
+      "base": "fija",
+      "hid": "27"
+     },
+     {
+      "clave": "TAQ1147",
+      "desc": "Taquete de plástico (uno por pija de instalación)",
+      "cant": "(2L+2H)/400+0.49",
+      "u": "pza",
+      "base": "fija",
+      "hid": "5"
      }
     ],
     "duovent": {

@@ -1127,6 +1127,11 @@ function fijacionFijo(r, perimM){
   if(r.fijo && r.herrajes.some(h=>String(h.hid)===H_PIJA_INST)){ const n = Math.ceil(perimM/0.40 - 1e-9);
     if(n>0) ponerPz(r, H_PIJA_INST, n, "1 cada 40 cm del perímetro");
     else { r.herrajes = r.herrajes.filter(h=>String(h.hid)!==H_PIJA_INST); sinPijas = true; } }   // en un combinado puede no tocar el vano (lo fija el marco)
+  // Recetas con pija "1 cada 40 cm del perímetro" (fórmula …/400, p. ej. ventana corrediza S-70): mismo conteo, sin los lados
+  // que se unen con otra sección del combinado
+  if(!r.fijo) r.herrajes.filter(h=>esPijaInst(h) && /\/400/.test(h.formula||"")).map(h=>String(h.hid)).forEach(hid=>{
+    const n = Math.ceil(perimM/0.40 - 1e-9);
+    if(n>0) ponerPz(r, hid, n, ""); else { r.herrajes = r.herrajes.filter(h=>String(h.hid)!==hid); sinPijas = true; } });
   // cualquier cancel: 1 taquete de plástico por cada pija de instalación (de cualquier medida)
   const t = r.herrajes.filter(esPijaInst).reduce((a,h)=>a+(+(h.qty&&h.qty.pz)||0),0);
   const otroTaq = r.herrajes.some(h=>String(h.hid)!==H_TAQUETE && /TAQUETE/i.test(h.desc||""));   // p. ej. taquete de plomo de la receta: ya lleva su taquete
