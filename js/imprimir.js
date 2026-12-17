@@ -215,11 +215,13 @@ function hero(tipo, P, fecha){
 function cotizacion(venta, medios){
   const P=PROY.actual, rows=PROY.calcular(P).filter(x=>x.R), fecha=new Date().toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
   const sob=sobrantes(recopilar(rows), medios), sobV=sobranteVidrio(rows, P), sobVTot=sobV.reduce((a,g)=>a+g.costo,0), sobPTot=sob.reduce((a,s)=>a+s.costo,0), sobTot=sobPTot+sobVTot, sobM=sob.reduce((a,s)=>a+s.r.sobrante,0);
-  const costos=rows.map(({pd,R})=>R.unit*pd.cantidad), base=costos.reduce((a,c)=>a+c,0);
+  // precio fijo (admin): esa partida sale con el precio que indicó el cliente; las demás no cambian
+  const costos=rows.map(({pd,R})=>R.unit*pd.cantidad), base=costos.reduce((a,c)=>a+c,0), fijo=({pd})=>venta && +pd.precioFijo>0;
   let total=0, piezas=0;
   const bloques=rows.map(({pd,R},i)=>{
     const cant=+pd.cantidad||1; let pu, st;
-    if(venta){ const parte=base>0?sobTot*costos[i]/base:0; pu=Math.round((costos[i]*venta.factor+parte)/cant); st=pu*cant; } else { st=costos[i]; pu=R.unit; }
+    if(fijo(rows[i])){ pu=Math.round(+pd.precioFijo*100)/100; st=Math.round(pu*cant*100)/100; }
+    else if(venta){ const parte=base>0?sobTot*costos[i]/base:0; pu=Math.round((costos[i]*venta.factor+parte)/cant); st=pu*cant; } else { st=costos[i]; pu=R.unit; }
     total+=st; piezas+=cant;
     const herr=[textoHerrajes(R), textoExtrasHerraje(R)].filter(Boolean).join(" · "), perf=textoPerfiles(R);
     const esp=[R.p.src?R.p.src.linea:pd.linea, "Acabado "+R.acabado].join(" · ");
@@ -520,8 +522,9 @@ function abrir(tipo){
       <p class="prev" id="op-prev"></p>`:""}
     <div class="fila-btns"><button class="btn pri" type="button" id="op-ok">Generar</button></div>`);
   const marcar=()=>b.querySelectorAll(".tramos-op button").forEach(x=>x.classList.toggle("on", (x.dataset.m==="1")===medios));
-  const prev=()=>{ if(tipo!=="venta") return; const f=+b.querySelector("#op-factor").value||1, costo=rows.reduce((a,{pd,R})=>a+R.unit*pd.cantidad,0), s=medios?sm:sc;
-    const sub=costo*f+s, iva=b.querySelector("#op-iva").checked; b.querySelector("#op-prev").innerHTML=`Costo ${fmt(costo)} × ${f} + sobrante ${fmt(s)} ≈ <b>${fmt(sub*(iva?1.16:1))}</b>${iva?" con IVA":" sin IVA"} (cada precio unitario se redondea a peso).`; };
+  const prev=()=>{ if(tipo!=="venta") return; const f=+b.querySelector("#op-factor").value||1, fj=rows.filter(({pd})=>+pd.precioFijo>0), libres=rows.filter(({pd})=>!(+pd.precioFijo>0));
+    const costo=libres.reduce((a,{pd,R})=>a+R.unit*pd.cantidad,0), cT=rows.reduce((a,{pd,R})=>a+R.unit*pd.cantidad,0), s=cT>0?(medios?sm:sc)*costo/cT:0, fijo=fj.reduce((a,{pd})=>a+pd.precioFijo*pd.cantidad,0);
+    const sub=costo*f+s+fijo, iva=b.querySelector("#op-iva").checked; b.querySelector("#op-prev").innerHTML=`${libres.length?`Costo ${fmt(costo)} × ${f} + sobrante ${fmt(s)}`:""}${fj.length?`${libres.length?" + ":""}${fj.length} partida(s) con precio fijo ${fmt(fijo)}`:""} ≈ <b>${fmt(sub*(iva?1.16:1))}</b>${iva?" con IVA":" sin IVA"} (cada precio unitario se redondea a peso).`; };
   marcar(); prev();
   b.querySelector(".tramos-op").addEventListener("click", e=>{ const t=e.target.closest("[data-m]"); if(!t) return; medios=t.dataset.m==="1"; marcar(); prev(); });
   b.addEventListener("input", prev);

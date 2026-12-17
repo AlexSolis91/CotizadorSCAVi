@@ -106,7 +106,7 @@ window.PROY = {get actual(){ return P; }, calcular, guardar, nombrePartida};
 $("btn-add").addEventListener("click", async ()=>{
   const pd = C.leerEditor();
   if(!C.build()){ UI.toast("Elija un producto con receta", true); return; }
-  if(editIdx!=null){ pd.id = P.partidas[editIdx].id; P.partidas[editIdx] = pd; UI.toast(`Partida ${editIdx+1} actualizada`); editIdx=null; }
+  if(editIdx!=null){ pd.id = P.partidas[editIdx].id; if(P.partidas[editIdx].precioFijo) pd.precioFijo = P.partidas[editIdx].precioFijo; P.partidas[editIdx] = pd; UI.toast(`Partida ${editIdx+1} actualizada`); editIdx=null; }
   else { pd.id = Date.now(); P.partidas.push(pd); UI.toast(`Partida ${P.partidas.length} agregada al proyecto`); }
   await guardar(true);
   pintarBarra();
@@ -114,6 +114,23 @@ $("btn-add").addEventListener("click", async ()=>{
 $("btn-cancel").addEventListener("click", ()=>{ editIdx=null; pintarBarra(); UI.toast("Edición cancelada"); });
 
 /* ---------- Panel de partidas ---------- */
+const esAdmin = () => !window.PERFIL || !!window.PERFIL.admin;
+/* Precio de venta fijo por pieza (sin IVA) que indica el cliente: sustituye al calculado en la cotización con utilidad */
+function modalPrecioFijo(i){
+  const pd = P.partidas[i], R = C.buildPartida(pd), f = +P.factorUtilidad||1.35;
+  const b = UI.modal(`<div class="mb-head"><h2>Precio fijo · partida ${i+1}</h2><button class="btn" type="button" id="pf-cerrar">Cerrar</button></div>
+    <p class="note">${esc(nombrePartida(pd,R))} · ${pd.cantidad} pza. En la cotización con utilidad esta partida sale con el precio que usted fije, en lugar del calculado. Precio por pieza, antes de IVA.</p>
+    <p class="note">Costo del cotizador ${R?mxn(R.unit):"—"} c/u · con factor ${f} ≈ ${R?mxn(R.unit*f):"—"} c/u</p>
+    <div class="kv"><label class="field">Precio por pieza sin IVA<input id="pf-val" type="number" min="0" step="0.01" value="${pd.precioFijo>0?pd.precioFijo:""}" placeholder="0.00"></label></div>
+    <p class="note" id="pf-tot"></p>
+    <div class="fila-btns"><button class="btn pri" type="button" id="pf-ok">Guardar</button>${pd.precioFijo>0?`<button class="btn danger" type="button" id="pf-quitar">Quitar precio fijo</button>`:""}</div>`);
+  const q = x => b.querySelector("#"+x), tot = () => { const v = +q("pf-val").value||0; q("pf-tot").textContent = v>0 ? `Subtotal de la partida: ${mxn(v*pd.cantidad)} sin IVA` : ""; };
+  q("pf-val").oninput = tot; tot();
+  const fin = async v => { if(v>0) pd.precioFijo = Math.round(v*100)/100; else delete pd.precioFijo; UI.cerrarModal(); await guardar(true); panelPartidas(); UI.toast(v>0 ? `Precio fijo de la partida ${i+1}: ${mxn(pd.precioFijo)} c/u` : `Partida ${i+1} sin precio fijo`); };
+  q("pf-cerrar").onclick = ()=>{ UI.cerrarModal(); panelPartidas(); };
+  q("pf-ok").onclick = ()=>{ const v = +q("pf-val").value; if(!(v>0)){ UI.toast("Escriba un precio mayor a cero", true); return; } fin(v); };
+  if(q("pf-quitar")) q("pf-quitar").onclick = ()=>fin(0);
+}
 function panelPartidas(){
   const rows = calcular(P);
   const total = rows.reduce((a,{pd,R})=>a+(R?R.unit*pd.cantidad:0),0);
@@ -122,8 +139,9 @@ function panelPartidas(){
       <h3>${i+1}. ${esc(nombrePartida(pd,R))}</h3>
       <div class="meta2">${pd.ubicacion?`<span>${esc(pd.ubicacion)}</span>`:""}<span>${C.medidasPd(pd).w.toFixed(2)} × ${C.medidasPd(pd).h.toFixed(2)} m</span><span>${pd.cantidad} pza</span><span>${esc(pd.acabado)}</span>${(pd.extras||[]).length?`<span>${pd.extras.length} extra(s)</span>`:""}</div>
       <div class="meta2"><span>P. unitario ${R?mxn(R.unit):"—"}</span><span class="monto">Subtotal ${R?mxn(R.unit*pd.cantidad):"receta no encontrada"}</span></div>
+      ${pd.precioFijo>0?`<div class="meta2 fijo"><span><b>Precio fijo ${mxn(pd.precioFijo)} c/u</b> · subtotal ${mxn(pd.precioFijo*pd.cantidad)} sin IVA · se usa en la cotización con utilidad</span></div>`:""}
       ${pd.secciones?`<div class="meta2"><span>Cancel combinado: ${pd.secciones.length} secciones</span></div>`:""}
-      <div class="acc"><button class="btn mini" type="button" data-ed="${i}">Editar</button><button class="btn mini" type="button" data-dup="${i}">Duplicar</button>
+      <div class="acc"><button class="btn mini" type="button" data-ed="${i}">Editar</button><button class="btn mini" type="button" data-dup="${i}">Duplicar</button>${esAdmin()?`<button class="btn mini${pd.precioFijo>0?" pri":""}" type="button" data-pfijo="${i}">Precio fijo</button>`:""}
         ${pd.secciones?`<button class="btn mini" type="button" data-sepc="${i}">Separar</button>`:`<label class="check sel-comb"><input type="checkbox" data-selc="${i}"> Combinar</label>`}
         <button class="btn mini" type="button" data-up="${i}" ${i?"":"disabled"} aria-label="Subir">↑</button><button class="btn mini" type="button" data-down="${i}" ${i<rows.length-1?"":"disabled"} aria-label="Bajar">↓</button>
         <button class="btn mini danger" type="button" data-del="${i}">Eliminar</button></div></div>`).join("")
@@ -242,7 +260,7 @@ function modalCombinado(sel, idx){
   b.querySelector("#cb-no").onclick = () => { UI.cerrarModal(); panelPartidas(); };
   b.querySelector("#cb-ok").onclick = async () => {
     const pd = armar(); if(!C.buildPartida(pd)){ UI.toast("No se pudo calcular el cancel combinado", true); return; }
-    if(base) P.partidas[idx] = pd;
+    if(base){ if(base.precioFijo) pd.precioFijo = base.precioFijo; P.partidas[idx] = pd; }
     else { const i0 = Math.min(...sel); P.partidas = P.partidas.filter((x,i)=>!sel.includes(i)); P.partidas.splice(i0, 0, pd); }
     editIdx = null; UI.cerrarModal(); await guardar(true); pintarBarra(); panelPartidas(); UI.toast(base ? "Cancel combinado actualizado" : "Partidas combinadas en un solo cancel"); };
 }
@@ -257,6 +275,7 @@ $("drawer").addEventListener("click", async e=>{
     P.partidas.splice(i,1,...sueltas); editIdx=null; await guardar(true); pintarBarra(); panelPartidas(); return; }
   if(d.accion==="combinar"){ const sel=[...$("drawer").querySelectorAll("[data-selc]:checked")].map(x=>+x.dataset.selc); if(sel.length>1) modalCombinado(sel, null); return; }
   if(d.ed!=null){ editIdx=+d.ed; C.cargarEnEditor(P.partidas[editIdx]); UI.cerrarDrawer(); pintarBarra(); UI.toast(`Editando partida ${editIdx+1}: cambie lo necesario y pulse «Actualizar partida»`); return; }
+  if(d.pfijo!=null){ if(esAdmin()) modalPrecioFijo(+d.pfijo); return; }
   if(d.dup!=null){ const c=JSON.parse(JSON.stringify(P.partidas[+d.dup])); c.id=Date.now(); P.partidas.splice(+d.dup+1,0,c); await guardar(true); panelPartidas(); return; }
   if(d.up!=null||d.down!=null){ const i=+(d.up??d.down), j=d.up!=null?i-1:i+1; [P.partidas[i],P.partidas[j]]=[P.partidas[j],P.partidas[i]]; if(editIdx===i) editIdx=j; else if(editIdx===j) editIdx=i; await guardar(true); panelPartidas(); return; }
   if(d.del!=null){ const i=+d.del; if(!(await UI.confirmar(`¿Eliminar la partida ${i+1} (${nombrePartida(P.partidas[i], C.buildPartida(P.partidas[i]))})?`,"Sí, eliminar"))){ panelPartidas(); return; }
