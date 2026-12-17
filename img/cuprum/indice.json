@@ -4854,5 +4854,21 @@
 "pag": 1,
 "w": 846,
 "h": 900
+},
+"MANRL3": {
+"tipo": "herraje",
+"nombre": "MANILLA ROTO C/LLAVE NEGRO",
+"fuente": "Imagen de referencia del proveedor",
+"pag": null,
+"w": 331,
+"h": 348
+},
+"F-702": {
+"tipo": "herraje",
+"nombre": "ESTIRADERA F-702 · tirador con cierre por palanca para multipunto, 200 mm",
+"fuente": "Catálogo Orizon (imagen de referencia)",
+"pag": null,
+"w": 338,
+"h": 407
 }
 }

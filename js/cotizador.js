@@ -376,7 +376,9 @@ function recetaCuprumBase(p, code, L, H, mosq, lados, opc){
   const out = {perfiles:[], herrajes:[], notas:[]};
   const conf = p.configs.find(c=>c.c===code) || p.configs[0];
   out.estado = estadoConf(conf);
-  const usar = r => (!r.opcional || (r.opcional==="mosquitero" && mosq)) && cumpleSi(r.si, L, H);
+  // Jaladero según el alto total del cancel (usuario, 2026-12-17): más de 2.80 m estiradera F-702, si no manilla; nunca ambos
+  const J = p.jaladeroAlto, jalOk = r => !J || (r.clave===J.alto ? H>J.limite : r.clave===J.bajo ? H<=J.limite : true);
+  const usar = r => (!r.opcional || (r.opcional==="mosquitero" && mosq)) && cumpleSi(r.si, L, H) && jalOk(r);
   const fila = (r,i,pzs,mm,f,calc)=>({...r, key:p.id+":"+i, cortes:[{n:pzs,len:mm/1000}], formula:f, calc, base:r});
   if(p.tipo!=="corrediza"){
     // Fijo Cuprum con bolsa/escalonado/junquillo: mismo modelo por lados que los fijos SCAVi
@@ -448,7 +450,28 @@ function recetaCuprumBase(p, code, L, H, mosq, lados, opc){
   if(esXOX) out.notas.push(`Cada corrediza = ${fSuma.replace("·t","×t")} ÷ 4 y fijo central ÷ 2, con t = ${t} mm: las dos corredizas caben detrás del fijo${pv}.`);
   else if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t${aOff?(aOff>0?" + ":" − ")+Math.abs(2*aOff):""}) ÷ ${n}, con t = ${t} mm${pv}.`);
   if(conf.nota) out.notas.push(conf.nota);
+  if(J) out.notas.push(H>J.limite ? `Alto ${(H/1000).toFixed(2)} m (más de ${(J.limite/1000).toFixed(2)} m): lleva estiradera ${J.alto} en lugar de manilla.` : `Alto ${(H/1000).toFixed(2)} m (hasta ${(J.limite/1000).toFixed(2)} m): lleva manilla ${J.bajo}; con más de ${(J.limite/1000).toFixed(2)} m llevaría estiradera ${J.alto}.`);
   return out;
+}
+/* Hojas que cierran y hacia qué lado (mismo criterio que nCierres): una corrediza junto al muro cierra contra el muro;
+   dos corredizas que se juntan sin muro (OXXO) cierran al centro una contra otra. */
+function hojasCierre(code){
+  const c = String(code||"").toUpperCase().replace(/[^XO]/g,""), n = c.length, out = [];
+  c.replace(/X+/g, (run, a)=>{ const b = a+run.length-1, mi = a===0, md = b===n-1;
+    if(run.length===1) out.push({i:a, lado: md && !mi ? "der" : "izq"});
+    else if(mi || md){ if(mi) out.push({i:a, lado:"izq"}); if(md) out.push({i:b, lado:"der"}); }
+    else { const m = a+Math.floor(run.length/2); out.push({i:m-1, lado:"der"}, {i:m, lado:"izq"}); }
+    return run; });
+  return out;
+}
+/* Manilla Roto o estiradera F-702 dibujadas en el cerco de cierre de la hoja, centradas a ~1.05 m del piso */
+function jaladeroSVG(tipo, x, yc, sc, lado){
+  const d = lado==="izq" ? 1 : -1;   // hacia el vidrio
+  if(tipo==="f702"){ const h = Math.max(16, 200*sc), sep = Math.max(4, 45*sc), t = Math.max(2, 22*sc), y1 = yc-h/2;
+    return `<path class="hwl" style="stroke-width:${t*.75}" stroke-linejoin="round" d="M${x} ${y1} h${d*sep} v${h} h${-d*sep}"/><rect class="hwk" x="${x-t/2}" y="${y1-t/2}" width="${t}" height="${t}"/><rect class="hwk" x="${x-t/2}" y="${y1+h-t/2}" width="${t}" height="${t}"/>`; }
+  const ph = Math.max(18, 240*sc), pw = Math.max(3, 30*sc), py = yc-ph*.42, ly = py+ph*.3, ll = Math.max(9, 130*sc), lt = Math.max(1.6, 18*sc);
+  return `<rect class="hw" x="${x-pw/2}" y="${py}" width="${pw}" height="${ph}" rx="${pw/2}"/><circle class="hwk" cx="${x}" cy="${ly}" r="${pw*.45}"/>`+
+    `<line class="hwl" style="stroke-width:${lt}" stroke-linecap="round" x1="${x}" y1="${ly}" x2="${x+d*ll}" y2="${ly+lt*.4}"/><rect class="hwk" x="${x-pw*.18}" y="${py+ph*.72}" width="${pw*.36}" height="${pw*.9}" rx="${pw*.18}"/>`;
 }
 function herrajeCuprum(h, L, H, f, fH, calc){
   let cant;
@@ -1593,8 +1616,9 @@ function elevSVG(R, VW, VH, SEL, OPC){
     const j=Math.max(3,hf*.45); if(has("jun")) s+=mem("jun",ix+2,iy+2,iw-4,j)+mem("jun",ix+2,iy+ih-2-j,iw-4,j)+mem("jun",ix+2,iy+2+j,j,ih-4-2*j)+mem("jun",ix+iw-2-j,iy+2+j,j,ih-4-2*j);
   } else if(tipo==="corrediza"){
     const fr=fracHojas(code), ps=posHojas(code);
+    const geo=[];
     for(let i=0;i<n;i++){
-      const L=code[i], pw=iw*fr[i], x=ix+iw*ps[i], ov=hf*.6, lx=x-(i>0?ov:0), lw=pw+(i>0?ov:0)+(i<n-1?ov:0);
+      const L=code[i], pw=iw*fr[i], x=ix+iw*ps[i], ov=hf*.6, lx=x-(i>0?ov:0), lw=pw+(i>0?ov:0)+(i<n-1?ov:0); geo[i]={lx,lw};
       s+=`<rect class="glass" x="${lx+hf}" y="${iy+hf}" width="${lw-2*hf}" height="${ih-2*hf}"/>`;
       if(R.grid){ const gx=lx+hf, gy=iy+hf, gw=lw-2*hf, gh=ih-2*hf, it=Math.max(2,hf*.6);
         for(let c=1;c<R.grid.cols;c++) s+=mem("inter", gx+c*gw/R.grid.cols-it/2, gy, it, gh);
@@ -1607,6 +1631,12 @@ function elevSVG(R, VW, VH, SEL, OPC){
       else { s+=`<text class="dim" x="${cx}" y="${cy+4}" text-anchor="middle">FIJO</text>`; }
     }
     if(has("adap")) s+=mem("adap",ix+iw/2-hf*0.4,iy+hf,hf*0.8,ih-2*hf);
+    // manilla o estiradera F-702 en cada hoja que cierra (a muro o al centro)
+    const conPz = re => (R.herrajes||[]).some(h=>re.test(String(h.clave||"")) && h.qty && h.qty.pz>0);
+    const jt = conPz(/^F-?702$/i) ? "f702" : conPz(/^MANRL/i) ? "man" : null;
+    if(jt) hojasCierre(code).forEach(({i,lado})=>{ const g=geo[i]; if(!g || code[i]!=="X") return;
+      const xs = lado==="izq" ? g.lx+hf+1.5 : g.lx+g.lw-hf-1.5, yc = Math.max(iy+hf+20, Math.min(iy+ih-hf-20, y0+fh-1050*sc));
+      s+=jaladeroSVG(jt, xs, yc, sc, lado); });
   } else {
     const pw=iw/n, k=sc*1000, conHerr = (tipo==="puerta"||tipo==="puertaOpc"||esPuerta(R.p)) ? herrajesDibujo(R) : [];
     for(let i=0;i<n;i++){

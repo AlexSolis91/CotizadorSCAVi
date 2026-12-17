@@ -60,14 +60,19 @@ const HERRAJES_PRINCIPALES=[
   [/TIPO\s*H\b/,"jal_h","Jaladera tipo H"],[/CHIVAS/,"jal_chiv","Jaladera de chivaso"],[/TIPO\s*C\b/,"jal_c","Jaladera tipo C"],[/TROMPA/,"jal_trompa","Jaladera trompa de elefante"],
   [/BARRA DE EMPUJE/,"barra","Barra de empuje"],[/CHAPA.*SIN MANIJA/,"chapa_sin","Chapa sin manija"],[/CHAPA DE PISO/,"chapa_piso","Chapa de piso"],
   [/CHAPA.*(MANIJA|PALETA)|CERRADURA CON MANIJA/,"chapa_man","Chapa con manija"],[/CERRADURA CILINDRICA/,"cilindrica","Cerradura cilíndrica"],[/CERRADURA/,"cerradura","Cerradura"],
+  [/F-?702|ESTIRADERA/,"f702","Estiradera F-702"],[/MANILLA.*(C\/|CON )LLAVE/,"manilla_llave","Manilla con llave"],
   [/MANILLA/,"manilla","Manilla"],[/MULTIPUNTO/,"multipunto","Cierre multipunto"],[/OPERADOR/,"operador","Operador"],[/PASADOR DE MAROMA/,"maroma","Pasador de maroma"]
 ];
 function medidaJaladera(t){ const m=t.match(/(\d+(?:\.\d+)?)\s*(MTS?|M\b|CM)/); if(!m) return 0; return /CM/.test(m[2])?(+m[1])/100:+m[1]; }
 function textoHerrajes(R){
   const vistos={}, lista=[];
-  R.herrajes.forEach(h=>{ const t=String(h.desc||"").toUpperCase(); const k=HERRAJES_PRINCIPALES.find(([re])=>re.test(t)); if(!k) return;
+  R.herrajes.forEach(h=>{ if(h.qty && h.qty.pz===0) return; const t=String(h.desc||"").toUpperCase(); const k=HERRAJES_PRINCIPALES.find(([re])=>re.test(t)); if(!k) return;
     const med=/^jal_|toallero/.test(k[1])?medidaJaladera(t):0, key=k[1]+"|"+med; if(vistos[key]) return; vistos[key]=1;
-    lista.push(k[2]+(med?` ${med>=1?med.toFixed(2)+" m":Math.round(med*100)+" cm"}`:"")); });
+    let txt=k[2];
+    // más específico (usuario, 2026-12-17): «Cierre multipunto 4 puntos», «Manilla con llave negra»
+    if(k[1]==="multipunto"){ const pts=R.herrajes.map(x=>String(x.desc||"").toUpperCase().match(/(\d+)\s*PUNTOS/)).find(Boolean); if(pts) txt+=` ${pts[1]} puntos`; }
+    if(k[1]==="manilla_llave"){ const col=t.match(/\b(NEGR|BLANC)[OA]\b/); if(col) txt+=col[1]==="NEGR"?" negra":" blanca"; }
+    lista.push(txt+(med?` ${med>=1?med.toFixed(2)+" m":Math.round(med*100)+" cm"}`:"")); });
   return lista.join(" · ");
 }
 function textoPerfiles(R){

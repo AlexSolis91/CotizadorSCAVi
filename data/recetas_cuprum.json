@@ -3145,6 +3145,22 @@
       "base": "movil"
      },
      {
+      "clave": "MANRL3",
+      "desc": "Manilla Roto c/llave negro · 1 por hoja que cierra a muro o al centro (cancel hasta 2.80 m)",
+      "cant": "1",
+      "u": "pza",
+      "base": "cierre",
+      "hid": "109"
+     },
+     {
+      "clave": "F-702",
+      "desc": "Estiradera F-702 · 1 por hoja que cierra a muro o al centro (cancel de más de 2.80 m)",
+      "cant": "1",
+      "u": "pza",
+      "base": "cierre",
+      "hid": "215"
+     },
+     {
       "clave": "FN-604A",
       "desc": "Gancho",
       "cant": "2",
@@ -3306,6 +3322,11 @@
       "tipo": "1/2\"",
       "pu": 92
      }
+    },
+    "jaladeroAlto": {
+     "limite": 2800,
+     "alto": "F-702",
+     "bajo": "MANRL3"
     }
    },
    {
@@ -3547,23 +3568,11 @@
      },
      {
       "clave": "F-702",
-      "desc": "Estiradera F-702",
+      "desc": "Estiradera F-702 · 1 por hoja que cierra a muro o al centro (cancel de más de 2.80 m)",
       "cant": "1",
       "u": "pza",
       "base": "cierre",
-      "hid": "215",
-      "def": 0,
-      "opciones": [
-       {
-        "ninguno": true,
-        "desc": "Sin estiradera F-702"
-       },
-       {
-        "hid": "215",
-        "clave": "F-702",
-        "desc": "Estiradera F-702 · 1 por hoja que cierra a muro o al centro"
-       }
-      ]
+      "hid": "215"
      },
      {
       "clave": "CALZA13",
@@ -3574,10 +3583,11 @@
      },
      {
       "clave": "MANRL3",
-      "desc": "Manilla Roto c/llave negro",
+      "desc": "Manilla Roto c/llave negro · 1 por hoja que cierra a muro o al centro (cancel hasta 2.80 m)",
       "cant": "1",
       "u": "pza",
-      "base": "cierre"
+      "base": "cierre",
+      "hid": "109"
      },
      {
       "clave": "CERMR",
@@ -3638,6 +3648,11 @@
       "tipo": "1/2\"",
       "pu": 92
      }
+    },
+    "jaladeroAlto": {
+     "limite": 2800,
+     "alto": "F-702",
+     "bajo": "MANRL3"
     }
    },
    {
