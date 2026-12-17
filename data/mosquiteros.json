@@ -48,6 +48,13 @@
         "perfilesHoja": [{"clave": "62057", "desc": "Cerco mosquitero S-150", "v": 2, "h": 2}],
         "herrajesHoja": [{"id": "64", "q": 4, "estimado": true, "cu": "GN-481 escuadra de botón (esquinas del mosquitero)"}, {"id": "68", "q": 8, "estimado": true, "cu": "GN-618A escuadra de alineación"}, {"id": "85", "q": 4, "estimado": true, "cu": "GN-559F uñero (puerta)"}, {"id": "93", "q": 2, "cu": "GN-622CAF carretilla p/mosquitero 50 kg"}, {"id": "24", "mW": 4, "mV": 2, "estimado": true, "cu": "VN-E2002NE vinil p/mosquitero"}, {"id": "35", "tela": true}],
         "herrajesCancel": [{"id": "64", "q": 4, "estimado": true, "cu": "GN-481 escuadra de botón (marco de 3 vías)"}]
+      },
+      "corredizoAdaptador": {
+        "nota": "Usuario 2026-12-17: OXX/XXX en riel triple. 2 perímetros de adaptador de riel (corte a 45°, sin descuento), 1 carril por hoja mosquitera; hojas de L/n × H.",
+        "perfilesCancel": [{"clave": "62091", "desc": "Adaptador riel S-150 · 2 perímetros (un carril por hoja mosquitera)", "h": 4, "v": 4}],
+        "perfilesHoja": [{"clave": "62057", "desc": "Cerco mosquitero S-150", "v": 2, "h": 2}],
+        "herrajesHoja": [{"id": "68", "q": 8, "cu": "GN-618A escuadra de alineación (hoja mosquitera)"}, {"id": "93", "q": 2, "cu": "carretilla p/mosquitero S-150"}, {"id": "24", "mW": 2, "mV": 2, "cu": "VN-E2002NE cola de rata al perímetro de la hoja"}, {"id": "35", "tela": true}],
+        "herrajesCancel": [{"id": "68", "q": 16, "cu": "GN-618A · 8 por perímetro de adaptador"}, {"id": "85", "q": 2, "cu": "GN-559 uñero embutido (hoja mosquitera que cierra al muro)"}, {"id": "4", "perim": 2, "cu": "pija de instalación 10x3 del adaptador de riel"}]
       }
     }
   }

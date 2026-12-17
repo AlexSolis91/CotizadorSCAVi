@@ -136,8 +136,10 @@ function mosqTipos(p, cfg){
     if(s.has("CON_MOSQUITERO_FIJO")) t.push("fijo");
     if(!t.length && s.has("CON_MOSQUITERO")) t.push(corr ? "corredizo" : "fijo");
   } else {
-    const cf = (p.configs||[]).find(c=>c.c===cfg); if(cf && cf.sinMosquitero) return [];  // p. ej. OXX en riel triple: no hay carril para mosquitero
-    const k = (MQ.kits||{})[p.id] || {}, opc = p.perfiles.concat(p.herrajes||[]).some(r=>r.opcional==="mosquitero");
+    const cf = (p.configs||[]).find(c=>c.c===cfg), k = (MQ.kits||{})[p.id] || {};
+    // OXX/XXX en riel triple no tienen carril para el mosquitero: solo si la serie tiene el armado con adaptador de riel (S-150)
+    if(cf && cf.sinMosquitero) return cf.mosqAdaptador && corr && k.corredizoAdaptador ? ["corredizo"] : [];
+    const opc = p.perfiles.concat(p.herrajes||[]).some(r=>r.opcional==="mosquitero");
     if(!corr) return opc ? ["fijo"] : [];
     if(k.corredizo || opc) t.push("corredizo");
     if(k.fijo) t.push("fijo");
@@ -278,8 +280,8 @@ function lineal(expr){ const c = evalF(expr,0,0); return {c, a:evalF(expr,1,0)-c
 /* Consumibles generales de toda receta Cuprum (regla del usuario, igual que en SCAVi):
    recetas_cuprum.consumibles = [{id (herraje del catálogo), desc, mV (×alto), mH (×ancho)}] → metros lineales
    porAcabado: {Negro:id, Blanco:id, Hueso:id} elige el herraje según el acabado del aluminio; si el acabado no está, usa id */
-function recetaCuprum(p, code, L, H, tm, lados, tv, acab){
-  return consumibles(recetaCuprum0(p, code, L, H, tm, lados, tv), L, H, acab);
+function recetaCuprum(p, code, L, H, tm, lados, tv, acab, opc){
+  return consumibles(recetaCuprum0(p, code, L, H, tm, lados, tv, opc), L, H, acab);
 }
 function consumibles(out, L, H, acab){
   (DB.consumibles||[]).forEach(c0=>{
@@ -295,8 +297,8 @@ function consumibles(out, L, H, acab){
   });
   return out;
 }
-function recetaCuprum0(p, code, L, H, tm, lados, tv){
-  const out = recetaCuprumBase(p, code, L, H, tm && tm!=="sin", lados);
+function recetaCuprum0(p, code, L, H, tm, lados, tv, opc){
+  const out = recetaCuprumBase(p, code, L, H, tm && tm!=="sin", lados, opc);
   if(p.tipo==="corrediza" && tm && tm!=="sin") kitMosquitero(out, p, code, L, H, tm);
   if(tv!=="DUOVENT") return out;
   const dv = p.duovent;
@@ -317,9 +319,13 @@ function recetaCuprum0(p, code, L, H, tm, lados, tv){
   return out;
 }
 /* Kit de mosquitero (data/mosquiteros.json): lo de la hoja se multiplica por las hojas mosquiteras; lo del cancel va una vez */
+/* Mosquitero corredizo con adaptador de riel (usuario, 2026-12-17; S-150 OXX/XXX en riel triple): 2 perímetros de adaptador
+   (4 horizontales al ancho + 4 verticales al alto, corte a 45°, sin descuento) dan un carril a cada hoja mosquitera;
+   cada hoja mide 1/n del ancho del cancel (n = hojas del cancel) y va al alto total. */
 function kitMosquitero(out, p, code, L, H, tm){
-  const k = ((MQ.kits||{})[p.id]||{})[tm]; if(!k) return;
-  const n = code.length, hojas = mosqHojas(code), t = (p.corrediza && p.corrediza.t) || 0, wH = anchoMosq(code, L + (n-2)*t);
+  const conf = (p.configs||[]).find(c=>c.c===code) || {}, ks = (MQ.kits||{})[p.id] || {}, kAd = conf.mosqAdaptador && tm==="corredizo" ? ks.corredizoAdaptador : null;
+  const k = kAd || ks[tm]; if(!k) return;
+  const n = code.length, hojas = kAd ? (+conf.mosqAdaptador.hojas || 2) : mosqHojas(code), t = (p.corrediza && p.corrediza.t) || 0, wH = kAd ? L/n : anchoMosq(code, L + (n-2)*t);
   (k.cambios||[]).forEach(c=>out.perfiles.forEach(r=>{ if(r.clave===c.de){ r.clave=c.a; r.desc=c.desc+" (lleva mosquitero)"; } }));
   const perfil = (x, i, donde) => {
     const cortes=[], f=[];
@@ -336,15 +342,37 @@ function kitMosquitero(out, p, code, L, H, tm){
     const qty={}, cant=[], pu=[], f=[]; let imp=0;
     if(x.q){ const q=x.q*mult; qty.pz=q; cant.push(q+" pza"); pu.push(mxn(sh.pu)+"/pza"); imp+=q*sh.pu; f.push(`${x.q} pza`); }
     if(x.mV||x.mH||x.mW){ const ml=((x.mV||0)*H + (x.mH||0)*L + (x.mW||0)*wH)/1000*mult; qty.ml=ml; cant.push(ml.toFixed(2)+" ml"); pu.push(mxn(sh.ml)+"/ml"); imp+=ml*sh.ml; f.push([x.mV?`${x.mV}×H`:"", x.mW?`${x.mW}×ancho de hoja`:"", x.mH?`${x.mH}×L`:""].filter(Boolean).join(" + ")); }
+    if(x.perim){ const q = x.perim*Math.ceil(2*(L+H)/400 - 1e-9); qty.pz=(qty.pz||0)+q; cant.push(q+" pza"); pu.push(mxn(sh.pu)+"/pza"); imp+=q*sh.pu; f.push(`${x.perim} perímetro(s) × 1 cada 40 cm de 2×(L+H)`); }
     if(x.tela){ const m2=(wH/1000)*(H/1000)*mult; qty.m2=m2; cant.push(m2.toFixed(2)+" m²"); pu.push(mxn(sh.m2)+"/m²"); imp+=m2*sh.m2; f.push("ancho de hoja × H"); }
     out.herrajes.push({clave:sh.clave, desc:sh.d+(x.cu?" · Cuprum "+x.cu:""), hid:String(sh.id), qty, cantTxt:cant.join(" + "), puTxt:pu.join(" + "), imp, tags:["mosquitero"].concat(x.estimado?["estimado"]:[]),
       formula:(mult>1 ? `${mult} hojas × ` : "") + f.join(" + ")});
   };
   (k.herrajesHoja||[]).forEach(x=>herraje(x, hojas));
   (k.herrajesCancel||[]).forEach(x=>herraje(x, 1));
-  out.notas.push(`Mosquitero ${tm}: ${hojas} hoja(s) mosquitera(s); cantidades de las tablas de accesorios Cuprum; cortes de la hoja mosquitera calculados (por validar).`);
+  out.notas.push(kAd ? `Mosquitero corredizo con adaptador de riel: ${hojas} hojas mosquiteras de L/${n} × H, cada una en su propio carril (2 perímetros de adaptador).`
+    : `Mosquitero ${tm}: ${hojas} hoja(s) mosquitera(s); cantidades de las tablas de accesorios Cuprum; cortes de la hoja mosquitera calculados (por validar).`);
 }
-function recetaCuprumBase(p, code, L, H, mosq, lados){
+/* Herrajes con opciones (usuario, 2026-12-17): la fila de la receta trae «opciones» y se elige en el detalle de la partida
+   (p. ej. varilla del multipunto de 2 o de 4 puntos; estiradera F-702 sí o no). La elección queda en opc.hop[clave de la receta].
+   Una opción puede traer «con»: otros herrajes de la receta que cambian junto con ella ({clave de la receta: {hid, clave, desc}}). */
+function conOpcion(h, opc){
+  const hop = (opc && opc.hop) || {};
+  // herraje relacionado con la opción elegida en otra fila
+  let r = h;
+  (window.__RC_OPC||[]).forEach(o=>{ const i = hop[o.clave] ?? o.def ?? 0, c = o.opciones[i] && o.opciones[i].con && o.opciones[i].con[h.clave]; if(c) r = {...r, ...c, relTxt:true}; });
+  if(!h.opciones || !h.opciones.length) return r;
+  const i = Math.min(h.opciones.length-1, Math.max(0, +(hop[h.clave] ?? h.def ?? 0))), o = h.opciones[i];
+  return {...h, hid:o.hid, clave:o.clave||"", desc:o.desc, cant:o.cant||h.cant, ninguno:!!o.ninguno, hopKey:h.clave, hopIdx:i, hopOps:h.opciones};
+}
+function filaOpcion(row, h){
+  if(!h.hopKey) return row;
+  Object.assign(row, {hopKey:h.hopKey, hopIdx:h.hopIdx, hopOps:h.hopOps});
+  if(h.ninguno) Object.assign(row, {hid:"", clave:"", qty:{pz:0}, cantTxt:"—", puTxt:"—", imp:0, formula:"", tags:["no incluido"]});
+  return row;
+}
+function recetaCuprumBase(p, code, L, H, mosq, lados, opc){
+  window.__RC_OPC = (p.herrajes||[]).filter(h=>h.opciones && h.opciones.some(o=>o.con));
+  const hOp = h => conOpcion(h, opc), hRow = (h, row) => filaOpcion(row, h);
   const out = {perfiles:[], herrajes:[], notas:[]};
   const conf = p.configs.find(c=>c.c===code) || p.configs[0];
   out.estado = estadoConf(conf);
@@ -364,17 +392,17 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
         else { out.perfiles.push(fila2(fe)); out.perfiles.push(fila2(fj,"escalonado")); }
       });
       const v=p.vidrio; out.vidrio={pzs:v.pzs, w:evalF(v.L,L,H)/1000, h:evalF(v.H,L,H)/1000, fL:v.L, fH:v.H};
-      p.herrajes.filter(usar).forEach(h=>out.herrajes.push(herrajeCuprum(h,L,H,1,1,false)));
+      p.herrajes.filter(usar).map(hOp).forEach(h=>out.herrajes.push(hRow(h, herrajeCuprum(h,L,H,1,1,false))));
       return out;
     }
     p.perfiles.forEach((r,i)=>{ if(usar(r)) out.perfiles.push(fila(r,i,r.pzs,evalF(r.corte,L,H),r.corte,false)); });
     const v=p.vidrio; out.vidrio={pzs:v.pzs, w:evalF(v.L,L,H)/1000, h:evalF(v.H,L,H)/1000, fL:v.L, fH:v.H};
     // Regla de bisagras (usuario): por hoja, 2 hasta 2.64 m², 3 si supera 2.64 m², 4 si supera 3 m²
     const hojas=code.length, areaHoja=(L/1000/hojas)*(H/1000), nBis = areaHoja>3?4 : areaHoja>2.64?3 : 2;
-    p.herrajes.filter(usar).forEach(h0=>{
+    p.herrajes.filter(usar).map(hOp).forEach(h0=>{
       const h = h0.brazo ? elegirBrazo(h0, L, H, hojas) : h0;
       const bis = p.tipo==="puerta" && /bisagra/i.test(h.desc);
-      out.herrajes.push(herrajeCuprum(bis ? {...h, cant:String(nBis*hojas), estimado:false, desc:`${h.desc} · ${nBis} por hoja (${areaHoja.toFixed(2)} m²)`} : h, L,H,1,1,false));
+      out.herrajes.push(hRow(h0, herrajeCuprum(bis ? {...h, cant:String(nBis*hojas), estimado:false, desc:`${h.desc} · ${nBis} por hoja (${areaHoja.toFixed(2)} m²)`} : h, L,H,1,1,false)));
     });
     return out;
   }
@@ -414,8 +442,8 @@ function recetaCuprumBase(p, code, L, H, mosq, lados){
   const cierres = nCierres(code);
   const fac = {hoja:n/2, movil:nX/2, junta:juntas, fija:1, cierre:cierres};
   const reem = conf.herrajes || {};  // cantidades propias de la configuración (p. ej. felpa de SCAVi)
-  p.herrajes.filter(usar).forEach(h0=>{ const h = reem[h0.clave] ? {...h0, ...reem[h0.clave]} : h0;
-    out.herrajes.push(herrajeCuprum(h,L,H,fac[h.base||"fija"]??1, h.base==="hoja"?n/2:1, !esXX && h.base && !["fija","cierre"].includes(h.base))); });
+  p.herrajes.filter(usar).forEach(h1=>{ const h0 = hOp(h1), h = reem[h1.clave] ? {...h0, ...reem[h1.clave]} : h0;
+    out.herrajes.push(hRow(h, herrajeCuprum(h,L,H,fac[h.base||"fija"]??1, h.base==="hoja"?n/2:1, !esXX && h.base && !["fija","cierre"].includes(h.base)))); });
   const pv = out.estado==="validada" ? " (validado con un cancel real)" : " (por validar)";
   if(esXOX) out.notas.push(`Cada corrediza = ${fSuma.replace("·t","×t")} ÷ 4 y fijo central ÷ 2, con t = ${t} mm: las dos corredizas caben detrás del fijo${pv}.`);
   else if(!esXX) out.notas.push(`Ancho de hoja = (L + ${n-2}×t${aOff?(aOff>0?" + ":" − ")+Math.abs(2*aOff):""}) ÷ ${n}, con t = ${t} mm${pv}.`);
@@ -1175,7 +1203,7 @@ function buildPartida0(pd){
   const cfg0 = ESPEJO[pd.cfg] || pd.cfg, cfg = p.configs.some(c=>c.c===cfg0) ? cfg0 : p.configs[0].c;
   const tm = tipoMosq(conds, mosqTipos(p, cfg));
   const act = activas(condsMosq(conds, tm));
-  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados, acab) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H, acab) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo, acab);
+  const r = p.tipo==="scavi" ? recetaSCAVi(p, cfg, L/1000, H/1000, act, vid, lados, acab) : p.tipo==="puertaOpc" ? consumibles(recetaPuertaOpc(p, cfg, L, H, pd.opc, vid.tipo), L, H, acab) : p.tipo==="espejoOpc" ? recetaEspejo(p, cfg, L, H, pd.opc) : recetaCuprum(p, cfg, L, H, tm, lados, vid.tipo, acab, pd.opc);
   r.mosq = tm;
   const per0 = perimVidrio(r);
   aplicarHerrPuerta(r, p, pd.opc, cfg);
@@ -1404,7 +1432,10 @@ function renderDetail(R){
   });
   h+=`<tr class="grp"><td colspan="5">Herrajes y accesorios</td><td class="r">${mxn(R.sH)}</td></tr>`;
   R.herrajes.forEach(x=>{ const tags=x.tags.map(t=>`<span class="tg ${t==="calculado"||t==="duovent"?"calc":t==="sin precio"||t==="precio por confirmar"?"bad":t==="extra"?"ext":"est"}">${t}</span>`).join(" ")+(x.extra!=null?`<button class="del-ex" type="button" data-del-extra="${x.extra}" title="Quitar extra" aria-label="Quitar extra">×</button>`:"");
-    h+=`<tr${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}${window.IMG?window.IMG.marca(x.clave, x.desc):""}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}</td><td class="r cort">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${origenPrecio("herrajes", x.hid && HERR.get(String(x.hid)), esc(x.puTxt))}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
+    const hk = x.hopOps ? x.hopKey : "", hAb = hk && st.selHerr===hk;
+    const hSel = hAb ? `<div class="swap"><select data-hswap="${esc(hk)}" aria-label="Cambiar herraje">${x.hopOps.map((o,k)=>`<option value="${k}"${k===x.hopIdx?" selected":""}>${esc(o.clave?o.clave+" · ":"")}${esc(o.desc)}</option>`).join("")}</select></div>` : "";
+    const hTip = hk && !hAb ? ' <span class="tg calc" title="Clic en la fila para cambiarlo">opciones</span>' : "";
+    h+=`<tr${hk?` class="row${hAb?" open":""}" data-hk="${esc(hk)}"`:""}${x.formula?` title="Manual: ${esc(x.formula)}"`:""}><td class="cl">${esc(x.clave||"—")}${window.IMG?window.IMG.marca(x.clave, x.desc):""}</td><td><span class="pname">${esc(x.desc)}</span> ${tags}${hTip}${hSel}</td><td class="r cort">${x.formula&&/[LH]/.test(x.formula)?esc(x.formula):"—"}</td><td class="r cort">${esc(x.cantTxt)}</td><td class="r cort">${origenPrecio("herrajes", x.hid && HERR.get(String(x.hid)), esc(x.puTxt))}</td><td class="r">${mxn(x.imp)}</td></tr>`; });
   const v=R.vidrio;
   h+=`<tr class="grp"><td colspan="5">Vidrio${v.noCosto?` <span class="tg est">no incluido en el precio · costo ${mxn(v.impReal)}</span>`:""}</td><td class="r">${mxn(R.sV)}</td></tr>`;
   h+=`<tr><td class="cl">${esc(v.tipo)}</td><td><span class="pname">${esc(v.d)}</span>${v.calcVidrio?' <span class="tg est">calculado · por validar</span>':""}${v.pend?' <span class="tg bad">precio por confirmar</span>':""}${v.calcVidrio?`<span class="pos" style="display:block">${esc(v.fL)}</span>`:""}${v.sep?`<span class="pos" style="display:block">Incluye separador ${esc(v.sep.nom)}: ${v.sep.ml.toFixed(2)} ml × ${mxn(v.sep.pu)} = ${mxn(v.sepImp)}</span>`:""}</td><td class="r cort">${v.piezas.map(x=>`<span class="ct">${x.n} ×</span> <span class="ct">${m3(x.w)} × ${m3(x.h)}</span>`).join(" + ")}<span class="u">m</span></td><td class="r">${v.m2.toFixed(2)}<span class="u">m²</span></td><td class="r">${origenPrecio("vidrios", VIDRIOS.find(z=>String(z.id)===String(v.id)), `${mxn(v.pu)}<span class="u">/m²</span>`)}</td><td class="r">${mxn(v.imp)}</td></tr>`;
@@ -1647,9 +1678,11 @@ document.addEventListener("click", e=>{
   const c=e.target.closest("[data-ci]"); if(c){ const pr=prodById(st.prod); st.cfg=pr.configs[+c.dataset.ci].c; st.sel=null; st.selRow=null; render(); return; }
   const m=e.target.closest("[data-m]"); if(m){ select(m.dataset.m); return; }
   if(e.target.closest("select")) return;
+  const hr=e.target.closest("tr[data-hk]"); if(hr){ st.selHerr = st.selHerr===hr.dataset.hk ? null : hr.dataset.hk; render(); return; }
   const r=e.target.closest("tr[data-k]"); if(r) select(r.dataset.r, r.dataset.k);
 });
 document.addEventListener("change", e=>{
+  if(e.target.dataset.hswap){ st.opc = {...st.opc, hop:{...(st.opc.hop||{}), [e.target.dataset.hswap]: +e.target.value}}; render(); return; }
   const k=e.target.dataset.swap;
   if(k){ const row=R.perfiles.find(x=>x.key===k); const a=alternativas(R,row)[+e.target.value];
     if(row.opcKey){ st.opc[row.opcKey] = a.val==="cab" ? "cab" : +a.val; render(); return; }

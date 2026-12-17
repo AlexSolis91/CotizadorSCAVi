@@ -3333,6 +3333,52 @@
       "estado": "derivada"
      },
      {
+      "c": "OXX",
+      "estado": "derivada",
+      "sinMosquitero": true,
+      "cambios": [
+       {
+        "de": "62052",
+        "a": "62054",
+        "desc": "Riel triple S-150"
+       }
+      ],
+      "herrajes": {
+       "FN-110P": {
+        "cant": "8*H",
+        "base": "fija",
+        "desc": "Felpa con plástico (cantidad de la receta SCAVi OXX)"
+       }
+      },
+      "nota": "OXX en riel triple (cada hoja en su carril), corredizas abren hacia el fijo; hoja fija sin carretillas ni candados; mosquitero corredizo solo con adaptador de riel (2 hojas).",
+      "mosqAdaptador": {
+       "hojas": 2
+      }
+     },
+     {
+      "c": "XXX",
+      "estado": "derivada",
+      "sinMosquitero": true,
+      "cambios": [
+       {
+        "de": "62052",
+        "a": "62054",
+        "desc": "Riel triple S-150"
+       }
+      ],
+      "herrajes": {
+       "FN-110P": {
+        "cant": "8*H",
+        "base": "fija",
+        "desc": "Felpa con plástico (cantidad de la receta SCAVi OXX)"
+       }
+      },
+      "nota": "XXX en riel triple (cada hoja en su carril): las 3 hojas corren en ambas direcciones; 2 hojas cierran a muro (2 cierres); mosquitero corredizo solo con adaptador de riel (2 hojas).",
+      "mosqAdaptador": {
+       "hojas": 2
+      }
+     },
+     {
       "c": "XOX",
       "estado": "solucion"
      },
@@ -3416,20 +3462,6 @@
       "base": "hoja"
      },
      {
-      "clave": "FN-553",
-      "desc": "Cierre grande",
-      "cant": "1",
-      "u": "pza",
-      "base": "movil"
-     },
-     {
-      "clave": "MP1504PE4",
-      "desc": "Multipunto 4 puntos",
-      "cant": "1",
-      "u": "pza",
-      "base": "movil"
-     },
-     {
       "clave": "GN-554",
       "desc": "Tapa dren",
       "cant": "2",
@@ -3458,18 +3490,11 @@
       "base": "movil"
      },
      {
-      "clave": "FN-604C",
-      "desc": "Contra",
-      "cant": "1",
-      "u": "pza",
-      "base": "movil"
-     },
-     {
       "clave": "FN-628",
       "desc": "Gancho",
       "cant": "1",
       "u": "pza",
-      "base": "movil"
+      "base": "junta"
      },
      {
       "clave": "GN-622 TT",
@@ -3499,6 +3524,74 @@
       "u": "pza",
       "base": "movil",
       "opcional": "jaladera"
+     },
+     {
+      "clave": "VAR24R",
+      "desc": "Varilla 2 puntos 24 cm Roto",
+      "cant": "1",
+      "u": "pza",
+      "base": "cierre",
+      "opciones": [
+       {
+        "hid": "106",
+        "clave": "VAR24R",
+        "desc": "Varilla 2 puntos 24 cm Roto (multipunto 2 puntos)"
+       },
+       {
+        "hid": "216",
+        "clave": "VARP180R",
+        "desc": "Varilla plana 1.80 m Roto (multipunto 4 puntos)"
+       }
+      ],
+      "def": 0
+     },
+     {
+      "clave": "F-702",
+      "desc": "Estiradera F-702",
+      "cant": "1",
+      "u": "pza",
+      "base": "cierre",
+      "hid": "215",
+      "def": 0,
+      "opciones": [
+       {
+        "ninguno": true,
+        "desc": "Sin estiradera F-702"
+       },
+       {
+        "hid": "215",
+        "clave": "F-702",
+        "desc": "Estiradera F-702 · 1 por hoja que cierra a muro o al centro"
+       }
+      ]
+     },
+     {
+      "clave": "CALZA13",
+      "desc": "Calza p/multipunto especial Roto S-150",
+      "cant": "2",
+      "u": "pza",
+      "base": "cierre"
+     },
+     {
+      "clave": "MANRL3",
+      "desc": "Manilla Roto c/llave negro",
+      "cant": "1",
+      "u": "pza",
+      "base": "cierre"
+     },
+     {
+      "clave": "CERMR",
+      "desc": "Cerradero multipunto Roto",
+      "cant": "1",
+      "u": "pza",
+      "base": "cierre"
+     },
+     {
+      "clave": "EP-6006",
+      "desc": "Empaque EP-6006",
+      "cant": "2L+4H",
+      "u": "m",
+      "base": "hoja"
      },
      {
       "clave": "PIJA-INST",
