@@ -230,7 +230,7 @@ function cotizacion(venta, medios){
         <div class="esp">${E(esp)}</div><div class="esp"><b>Vidrio:</b> ${R.vidrio.sinVidrio?"Sin vidrio":E(R.vidrio.d)+(R.rellenoTxt?" (parte superior)":"")+(R.vidrio.noCosto?" · <b>no incluido en el precio</b>":"")}</div>${R.rellenoTxt?`<div class="esp"><b>Relleno:</b> ${E(R.rellenoTxt)}</div>`:""}${herr?`<div class="esp"><b>Herrajes:</b> ${E(herr)}</div>`:""}${perf?`<div class="esp"><b>Perfiles:</b> ${E(perf)}</div>`:""}
         <span class="med">${n2(C.medidasPd(pd).w)} × ${n2(C.medidasPd(pd).h)} m</span></div>
       <div class="c cant">${cant}</div><div class="r pu">${fmt(pu)}</div><div class="r st">${fmt(st)}</div>
-      <div class="img">${C.elevSVG(R, 300, 215, null)}</div></div>`;
+      <div class="img">${C.elevSVG(R, 300, 215, null, {sinBastidor:true})}</div></div>`;
   });
   const h=hero(venta?"Cotización":"Cotización de materiales", P, fecha);
   const cabecera=`<div class="titulo">${venta?"Cotización de Cancelería de Aluminio y Vidrio":"Cotización de Materiales de Aluminio y Vidrio"}</div>
@@ -426,7 +426,7 @@ function pedidoVidrio(espejoFab, conElev){
   if(conElev){
     bloques.push(`<div><h2 class="sec">Elevaciones <span>vista exterior · cada vidrio con su letra y medida de fabricación (mm)</span></h2></div>`);
     rows.forEach(({pd,R},i)=>{ const ps = fab.filter(p=>p.part===i); if(!ps.length) return;
-      bloques.push(`<div class="pv"><div class="elev">${C.elevSVG(R, 330, 236, null, {etiquetas:true})}</div><div>${pd.ubicacion?`<div class="ubi">${E(pd.ubicacion)}</div>`:""}<h3>P${i+1} · ${E(R.p.nombre)} ${E(pd.cfg)}</h3>
+      bloques.push(`<div class="pv"><div class="elev">${C.elevSVG(R, 330, 236, null, {etiquetas:true, sinBastidor:true})}</div><div>${pd.ubicacion?`<div class="ubi">${E(pd.ubicacion)}</div>`:""}<h3>P${i+1} · ${E(R.p.nombre)} ${E(pd.cfg)}</h3>
         <div class="mu" style="font-size:8.6pt">Cancel ${MM(C.medidasPd(pd).w)} × ${MM(C.medidasPd(pd).h)} mm · ${pd.cantidad} pieza(s) · ${E(R.vidrio.d)}${ps[0].sep?` · separador ${E(ps[0].sep)}`:""}</div>
         <table class="t" style="margin-top:5pt"><thead><tr><th>Vidrio</th><th class="r">Por cancel</th><th class="r">Total</th><th class="r">Ancho × alto (mm)</th></tr></thead><tbody>${ps.map(p=>`<tr><td class="mono"><b>${E(p.ref)}</b></td><td class="r">${p.porCancel}</td><td class="r"><b>${p.n}</b></td><td class="r mono"><b>${p.w} × ${p.h}</b> ${p.medida==="ok"?"":'<span class="ver">verificar</span>'}</td></tr>`).join("")}</tbody></table></div></div>`); });
   }

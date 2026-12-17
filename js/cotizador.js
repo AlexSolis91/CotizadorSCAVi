@@ -698,11 +698,14 @@ function espejoSVG(R, VW, VH, SEL, OPC){
   s+=`<rect class="canto${o.canto==="cpb"?" cpb":""}" x="${f(x0)}" y="${f(y0)}" width="${f(fw)}" height="${f(fh)}"/>`;
   if(o.cenefa){ const m=50*sc, a=Math.max(1.5,30*sc); s+=`<path class="cenefa" fill-rule="evenodd" d="M${f(x0+m)} ${f(y0+m)}h${f(fw-2*m)}v${f(fh-2*m)}h${f(-(fw-2*m))}z M${f(x0+m+a)} ${f(y0+m+a)}v${f(fh-2*m-2*a)}h${f(fw-2*m-2*a)}v${f(-(fh-2*m-2*a))}z"/>`; }
   const mg=E.mg*sc, t=Math.max(1.5,E.t*sc), bx=x0+mg, by=y0+mg, bw=fw-2*mg, bh=fh-2*mg;
+  // el bastidor (punteado) solo es referencia para quien cotiza: las impresiones lo ocultan
+  if(!(OPC && OPC.sinBastidor)){
   s+=`<rect class="bast mem${on("bast")}" data-m="bast" x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${f(t)}"/><rect class="bast mem${on("bast")}" data-m="bast" x="${f(bx)}" y="${f(by+bh-t)}" width="${f(bw)}" height="${f(t)}"/>`;
   s+=`<rect class="bast mem${on("bast")}" data-m="bast" x="${f(bx)}" y="${f(by+t)}" width="${f(t)}" height="${f(bh-2*t)}"/><rect class="bast mem${on("bast")}" data-m="bast" x="${f(bx+bw-t)}" y="${f(by+t)}" width="${f(t)}" height="${f(bh-2*t)}"/>`;
   for(let i=1;i<=E.trav.n;i++){ const k=i/(E.trav.n+1);
     s+= E.trav.vert ? `<rect class="bast mem${on("inter")}" data-m="inter" x="${f(bx+bw*k-t/2)}" y="${f(by+t)}" width="${f(t)}" height="${f(bh-2*t)}"/>`
                     : `<rect class="bast mem${on("inter")}" data-m="inter" x="${f(bx+t)}" y="${f(by+bh*k-t/2)}" width="${f(bw-2*t)}" height="${f(t)}"/>`; }
+  }
   const yd=y0+fh+12; s+=`<line class="dimline" x1="${x0}" y1="${yd}" x2="${x0+fw}" y2="${yd}"/><line class="dimline" x1="${x0}" y1="${yd-4}" x2="${x0}" y2="${yd+4}"/><line class="dimline" x1="${x0+fw}" y1="${yd-4}" x2="${x0+fw}" y2="${yd+4}"/><text class="dim" x="${x0+fw/2}" y="${yd+13}" text-anchor="middle">${m3(R.L/1000)} m</text>`;
   const xd=x0+fw+12; s+=`<line class="dimline" x1="${xd}" y1="${y0}" x2="${xd}" y2="${y0+fh}"/><line class="dimline" x1="${xd-4}" y1="${y0}" x2="${xd+4}" y2="${y0}"/><line class="dimline" x1="${xd-4}" y1="${y0+fh}" x2="${xd+4}" y2="${y0+fh}"/><text class="dim" x="${xd+6}" y="${y0+fh/2}" transform="rotate(90 ${xd+6} ${y0+fh/2})" text-anchor="middle">${m3(R.H/1000)} m</text>`;
   return vidriar(s+"</svg>", R.vidrio&&R.vidrio.d, false, OPC&&OPC.etiquetas ? etiquetasVidrio(R, s) : null);
@@ -1077,7 +1080,7 @@ function combSVG(R, VW, VH, SEL, OPC){
   let s=`<svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Elevación del cancel combinado"><defs>`, cuerpo="", uniones="", acc=0;
   filas.forEach((f,k)=>{ let ax=0; const yB = y0+fh-acc*sc;
     f.ss.forEach(({s:sec,i},j)=>{ const w=(+sec.ancho)*sc, h=(+sec.alto)*sc, x=x0+ax*sc, y=yB-h;
-      let sub = elevSVG(Rs[i], w, h, S && S.sec===i ? S.m : null, {sub:true}).replace(/^<svg /, `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
+      let sub = elevSVG(Rs[i], w, h, S && S.sec===i ? S.m : null, {sub:true, sinBastidor:!!(OPC && OPC.sinBastidor)}).replace(/^<svg /, `<svg x="${x}" y="${y}" width="${w}" height="${h}" `);
       const I = sec.incl;
       if(I && +I.menor>=0 && +I.menor<+sec.alto){ const dh=((+sec.alto)-(+I.menor))*sc, id="cl"+(++GV);
         const pts = I.lado==="izq" ? `${x},${y+dh} ${x+w},${y} ${x+w},${y+h} ${x},${y+h}` : `${x},${y} ${x+w},${y+dh} ${x+w},${y+h} ${x},${y+h}`;
