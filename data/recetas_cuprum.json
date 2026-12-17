@@ -3954,6 +3954,156 @@
     }
    },
    {
+    "id": "pr-v45v",
+    "nombre": "Ventana Vasistas S45",
+    "tipo": "proyectable",
+    "fuente": "premium",
+    "pdf": 77,
+    "configs": [
+     {
+      "c": "V",
+      "estado": "derivada"
+     }
+    ],
+    "perfiles": [
+     {
+      "clave": "62033",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "L",
+      "m": "supinf"
+     },
+     {
+      "clave": "62033",
+      "desc": "Contramarco",
+      "pzs": 2,
+      "corte": "H",
+      "m": "lat"
+     },
+     {
+      "clave": "62026",
+      "desc": "\"T\" apertura exterior",
+      "pzs": 2,
+      "corte": "L-45",
+      "m": "hh"
+     },
+     {
+      "clave": "62026",
+      "desc": "\"T\" apertura exterior",
+      "pzs": 2,
+      "corte": "H-45",
+      "m": "hc"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "L-128",
+      "m": "jun"
+     },
+     {
+      "clave": "82029",
+      "desc": "Junquillo",
+      "pzs": 2,
+      "corte": "H-128",
+      "m": "jun"
+     },
+     {
+      "clave": "45050",
+      "desc": "Pletina",
+      "pzs": 2,
+      "corte": "H/2-129",
+      "m": "hc"
+     }
+    ],
+    "vidrio": {
+     "pzs": 1,
+     "L": "L-146",
+     "H": "H-146",
+     "esp": "6 mm"
+    },
+    "herrajes": [
+     {
+      "clave": "GN-481",
+      "desc": "Escuadra de botón",
+      "cant": "8",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-476F",
+      "desc": "Brazo de proyección",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-471F",
+      "desc": "Cierre",
+      "cant": "1",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "GN-554",
+      "desc": "Tapa dren",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1016",
+      "desc": "Empaque cuña",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EN-1017",
+      "desc": "Empaque",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "EP-0135",
+      "desc": "Empaque hongo centrado",
+      "cant": "2L+2H",
+      "u": "m",
+      "estimado": true
+     },
+     {
+      "clave": "HPEN-CALZA",
+      "desc": "Calza",
+      "cant": "2",
+      "u": "pza",
+      "estimado": true
+     }
+    ],
+    "duovent": {
+     "perfiles": {
+      "82029": {
+       "clave": "82030",
+       "desc": "Junquillo Duovent S-45"
+      }
+     },
+     "herrajes": [
+      {
+       "clave": "EP-0126",
+       "desc": "Empaque cristal marco L EP-0126",
+       "scaviId": "60",
+       "cant": "2L+2H",
+       "u": "m"
+      }
+     ],
+     "sep": {
+      "tipo": "1/2\"",
+      "pu": 92
+     }
+    },
+    "nota": "Vasistas = proyección S45 al revés (usuario, 2026-12-17): abre por arriba, mismos perfiles y herrajes que la proyección. "
+   },
+   {
     "id": "pr-p45ce",
     "nombre": "Puerta Serie 45 CE",
     "tipo": "puerta",
