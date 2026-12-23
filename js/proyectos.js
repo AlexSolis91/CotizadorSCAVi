@@ -205,7 +205,9 @@ function modalCombinado(sel, idx){
       <div id="cb-selp">${selUI(R)}</div>
       <p class="note">Fila 1 = abajo. Las secciones con la misma fila van lado a lado, de izquierda a derecha en el orden de la lista.</p>
       ${secs.map((s,k)=>{ const R=Rde(s); return `<div class="item"><h3>${esc(R?R.p.nombre:s.prodId)} ${esc(s.cfg)} · ${(+s.ancho).toFixed(2)} × ${(+s.alto).toFixed(2)} m</h3>
-        <div class="kv"><label class="field">Fila<select data-cf="${k}">${Array.from({length:maxF},(_,j)=>`<option value="${j+1}"${+s.fila===j+1?" selected":""}>${j+1}${j===0?" (abajo)":j===maxF-1?" (arriba)":""}</option>`).join("")}</select></label>
+        <div class="kv"><label class="field">Ancho (m)<input data-cw="${k}" type="number" step="0.01" min="0.1" value="${+(+s.ancho).toFixed(4)}"></label>
+        <label class="field">Alto (m)<input data-ch="${k}" type="number" step="0.01" min="0.1" value="${+(+s.alto).toFixed(4)}"></label>
+        <label class="field">Fila<select data-cf="${k}">${Array.from({length:maxF},(_,j)=>`<option value="${j+1}"${+s.fila===j+1?" selected":""}>${j+1}${j===0?" (abajo)":j===maxF-1?" (arriba)":""}</option>`).join("")}</select></label>
         <label class="field">Lado superior inclinado: alto menor (m)<input data-ci="${k}" type="number" step="0.01" min="0" value="${s.incl?s.incl.menor:""}" placeholder="recto (0 = triángulo)"></label>
         <label class="field">Lado más bajo<select data-cl="${k}"><option value="der"${!(s.incl&&s.incl.lado==="izq")?" selected":""}>derecho</option><option value="izq"${s.incl&&s.incl.lado==="izq"?" selected":""}>izquierdo</option></select></label></div></div>`; }).join("")}
       ${uni}
@@ -247,6 +249,9 @@ function modalCombinado(sel, idx){
   b.addEventListener("change", e=>{ const t=e.target, ds=t.dataset;
     if(ds.subk!=null) return;
     if(ds.cf!=null){ secs[+ds.cf].fila=+t.value; st.uniones={}; st.sel=null; }
+    else if(ds.cw!=null || ds.ch!=null){ // medida de una sección: recalcula el cancel completo
+      const s=secs[+(ds.cw!=null?ds.cw:ds.ch)], v=parseFloat(t.value);
+      if(!(v>=0.1 && v<=20)) UI.toast("Escriba la medida en metros (por ejemplo 2.20)", true); else s[ds.cw!=null?"ancho":"alto"]=v; }
     else if(ds.ci!=null){ const v=parseFloat(t.value); const s=secs[+ds.ci]; if(v>=0) s.incl={menor:v, lado:(s.incl&&s.incl.lado)||"der"}; else delete s.incl; }
     else if(ds.cl!=null){ const s=secs[+ds.cl]; if(s.incl) s.incl.lado=t.value; }
     else if(ds.cu!=null){ st.uniones[ds.cu]=t.value; if(t.value==="tubo" && !st.tubos[ds.cu]) st.tubos[ds.cu] = {clave:C.TUBO_DEF.clave, desc:C.TUBO_DEF.desc, grosor:C.TUBO_DEF.grosor}; }
