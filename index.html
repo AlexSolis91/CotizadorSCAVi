@@ -49,6 +49,9 @@ button{font:inherit;color:inherit}
 .bar{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--surface-2);flex-wrap:wrap}
 .tema{width:36px;padding:6px 0;display:inline-flex;justify-content:center;align-items:center}
 .tema svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.aviso-vig{flex:1 0 100%;order:-1;margin:-8px -14px 0;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--warn-soft);color:var(--ink);border-bottom:1px solid var(--warn);font-size:.88rem}
+.aviso-vig.urge{background:#b3261e;color:#fff;border-color:#b3261e}
+.aviso-vig .btn{flex:none}
 .brand{font-family:var(--f-display);font-weight:800;letter-spacing:-.01em;white-space:nowrap}
 .crumbs{font-size:.82rem;color:var(--muted);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag-ej{font-family:var(--f-mono);font-size:.68rem;background:var(--warn-soft);color:var(--warn);padding:3px 8px;border-radius:99px;white-space:nowrap}
@@ -448,6 +451,7 @@ fieldset.kv .check input{width:auto}
 </div>
 <div class="app" id="app" hidden>
   <div class="bar">
+    <div class="aviso-vig" id="aviso-vig" role="status" hidden></div>
     <span class="brand">SCAVi · Cotizador</span>
     <nav class="nav" id="nav" aria-label="Pantallas"><button class="chip" type="button" data-vista="cotizar" aria-pressed="true">Cotizar</button><button class="chip solo-admin" type="button" data-vista="catalogos" aria-pressed="false" hidden>Catálogos<span class="nbadge" id="nav-badge" hidden></span></button><button class="chip solo-admin" type="button" data-vista="recetas" aria-pressed="false" hidden>Recetas</button><button class="chip solo-admin" type="button" data-vista="usuarios" aria-pressed="false" hidden>Usuarios</button></nav>
     <button class="btn proy" id="btn-proy" type="button" title="Proyectos guardados">Proyecto: <b id="proy-nombre">Nuevo</b></button>

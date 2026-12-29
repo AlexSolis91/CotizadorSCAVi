@@ -338,6 +338,7 @@ async function panelProyectos(){
       <div class="acc"><button class="btn mini pri" type="button" data-abrir="${p.id}">Abrir</button><button class="btn mini" type="button" data-dupp="${p.id}">Duplicar</button><button class="btn mini danger" type="button" data-delp="${p.id}">Eliminar</button></div></div>`).join("")
       :`<p class="empty">Aún no hay proyectos guardados. Al agregar la primera partida el proyecto se guarda solo.</p>`}</div></div>
   <div class="dr-foot"><span class="note">Los proyectos se guardan en ${esc(Almacen.nombre)}.</span>
+    ${window.VIGENCIA&&VIGENCIA.nota() ? `<span class="note" id="pr-vigencia"><b>${esc(VIGENCIA.nota())}.</b></span>` : ""}
     ${N && window.__DATOS.origenCatalogo==="local" ? `<span class="note"><b>El catálogo de recetas y precios todavía no está en la nube.</b> Súbalo para usar el cotizador desde cualquier equipo.</span>` : ""}
     ${N && Local._leer().length ? `<span class="note">Hay ${Local._leer().length} proyecto(s) guardados solo en este navegador.</span>` : ""}
     <div class="fila-btns">

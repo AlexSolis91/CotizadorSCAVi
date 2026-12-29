@@ -7,7 +7,6 @@
 const N = window.NUBE, UI = window.UI, $ = id => document.getElementById(id), esc = window.COT.esc;
 if(!N || !N.admin) return;
 const TIPOS = {admin:"Admin", compartido:"Compartido (taller con varios usuarios)", normal:"Normal (taller propio, un usuario)"};
-const DIA = 864e5;
 let U = [], T = [], filtro = "", cargando = false;
 
 const aFecha = v => v && v.toDate ? v.toDate() : (v ? new Date(v) : null);
@@ -26,9 +25,9 @@ function estado(u){
   if(u.rol==="admin") return {k:"ok", t:"Admin", c:"calc"};
   if(!u.activo) return {k:"off", t:"Desactivada", c:"bad"};
   const v = aFecha(u.vigencia); if(!v) return {k:"venc", t:"Sin vigencia", c:"bad"};
-  const dias = Math.ceil((v - new Date())/DIA);
-  if(dias < 0) return {k:"venc", t:"Vencida", c:"bad"};
-  if(dias <= 7) return {k:"pronto", t:`Vence en ${dias} día${dias===1?"":"s"}`, c:"est"};
+  const dias = VIGENCIA.dias(v); // mismos días que ve el usuario en su aviso
+  if(v < new Date()) return {k:"venc", t:"Vencida", c:"bad"};
+  if(dias <= 7) return {k:"pronto", t: dias<=0 ? "Vence hoy" : `Vence en ${dias} día${dias===1?"":"s"}`, c:"est"};
   return {k:"ok", t:"Activa", c:"calc"};
 }
 
