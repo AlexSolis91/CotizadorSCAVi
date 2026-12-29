@@ -13,6 +13,7 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   const r = e.request;
+  if (/\.mp4$/.test(new URL(r.url).pathname)) return; // el video se pide por partes (Range): directo al servidor
   if (r.method !== "GET" || new URL(r.url).origin !== self.location.origin) return; // Firebase, fuentes, etc.: directo
   e.respondWith(
     (r.mode === "navigate" ? fetch(r) : fetch(r.url, {cache: "no-cache", credentials: "same-origin"})).then(resp => { // siempre confirma con el servidor que es la versión más nueva
