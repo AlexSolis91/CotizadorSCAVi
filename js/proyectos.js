@@ -201,10 +201,10 @@ function modalCombinado(sel, idx){
       <label class="field full">Nombre<input id="cb-nom" value="${esc(st.nombre)}"></label>
       <label class="field">Ubicación<input id="cb-ubi" value="${esc(st.ubicacion)}"></label><label class="field">Cantidad (canceles completos)<input id="cb-q" type="number" min="1" value="${st.cantidad}"></label></div>
       <div class="elev-cb elev-int">${R ? C.elevSVG(R, 640, 440, st.sel) : ""}</div>
-      ${R?`<p class="note">Medida total ${(R.L/1000).toFixed(3)} × ${(R.H/1000).toFixed(3)} m · costo ${mxn(R.unit)} por cancel</p>`:""}
+      ${R?`<p class="note" id="cb-med">Medida total ${(R.L/1000).toFixed(3)} × ${(R.H/1000).toFixed(3)} m · costo ${mxn(R.unit)} por cancel</p>`:""}
       <div id="cb-selp">${selUI(R)}</div>
       <p class="note">Fila 1 = abajo. Las secciones con la misma fila van lado a lado, de izquierda a derecha en el orden de la lista.</p>
-      ${secs.map((s,k)=>{ const R=Rde(s); return `<div class="item"><h3>${esc(R?R.p.nombre:s.prodId)} ${esc(s.cfg)} · ${(+s.ancho).toFixed(2)} × ${(+s.alto).toFixed(2)} m</h3>
+      ${secs.map((s,k)=>{ const R=Rde(s); return `<div class="item"><h3>${esc(R?R.p.nombre:s.prodId)} ${esc(s.cfg)} · <span data-med="${k}">${(+s.ancho).toFixed(2)} × ${(+s.alto).toFixed(2)} m</span></h3>
         <div class="kv"><label class="field">Ancho (m)<input data-cw="${k}" type="number" step="0.01" min="0.1" value="${+(+s.ancho).toFixed(4)}"></label>
         <label class="field">Alto (m)<input data-ch="${k}" type="number" step="0.01" min="0.1" value="${+(+s.alto).toFixed(4)}"></label>
         <label class="field">Fila<select data-cf="${k}">${Array.from({length:maxF},(_,j)=>`<option value="${j+1}"${+s.fila===j+1?" selected":""}>${j+1}${j===0?" (abajo)":j===maxF-1?" (arriba)":""}</option>`).join("")}</select></label>
@@ -213,6 +213,12 @@ function modalCombinado(sel, idx){
       ${uni}
       ${marcoUI()}`;
   };
+  // Al escribir en un campo solo se actualizan el dibujo, la medida y el costo: si se reemplazaran los campos se perdería el clic siguiente
+  const refresca = () => { let R = null; try{ R = C.buildPartida(armar()); }catch(e){ R = null; }
+    const el = b.querySelector(".elev-cb"), md = b.querySelector("#cb-med"); if(!R || !el || !md){ pinta(); return; }
+    el.innerHTML = C.elevSVG(R, 640, 440, st.sel); md.textContent = `Medida total ${(R.L/1000).toFixed(3)} × ${(R.H/1000).toFixed(3)} m · costo ${mxn(R.unit)} por cancel`;
+    b.querySelector("#cb-selp").innerHTML = selUI(R);
+    secs.forEach((s,k)=>{ const h = b.querySelector(`[data-med="${k}"]`); if(h) h.textContent = `${(+s.ancho).toFixed(2)} × ${(+s.alto).toFixed(2)} m`; }); };
   const armar = () => { const m = C.medidasPd({secciones:secs, uniones:st.uniones, tubos:st.tubos});
     const tubos = {}; Object.keys(st.tubos).forEach(k=>{ if(st.uniones[k]==="tubo") tubos[k]=st.tubos[k]; });
     Object.keys(st.uniones).forEach(k=>{ if(st.uniones[k]==="tubo" && !tubos[k]) tubos[k] = {clave:C.TUBO_DEF.clave, desc:C.TUBO_DEF.desc, grosor:C.TUBO_DEF.grosor}; });
@@ -250,8 +256,8 @@ function modalCombinado(sel, idx){
     if(ds.subk!=null) return;
     if(ds.cf!=null){ secs[+ds.cf].fila=+t.value; st.uniones={}; st.sel=null; }
     else if(ds.cw!=null || ds.ch!=null){ // medida de una sección: recalcula el cancel completo
-      const s=secs[+(ds.cw!=null?ds.cw:ds.ch)], v=parseFloat(t.value);
-      if(!(v>=0.1 && v<=20)) UI.toast("Escriba la medida en metros (por ejemplo 2.20)", true); else s[ds.cw!=null?"ancho":"alto"]=v; }
+      const s=secs[+(ds.cw!=null?ds.cw:ds.ch)], c=ds.cw!=null?"ancho":"alto", v=parseFloat(t.value);
+      if(!(v>=0.1 && v<=20)) { UI.toast("Escriba la medida en metros (por ejemplo 2.20)", true); t.value=s[c]; } else s[c]=v; }
     else if(ds.ci!=null){ const v=parseFloat(t.value); const s=secs[+ds.ci]; if(v>=0) s.incl={menor:v, lado:(s.incl&&s.incl.lado)||"der"}; else delete s.incl; }
     else if(ds.cl!=null){ const s=secs[+ds.cl]; if(s.incl) s.incl.lado=t.value; }
     else if(ds.cu!=null){ st.uniones[ds.cu]=t.value; if(t.value==="tubo" && !st.tubos[ds.cu]) st.tubos[ds.cu] = {clave:C.TUBO_DEF.clave, desc:C.TUBO_DEF.desc, grosor:C.TUBO_DEF.grosor}; }
@@ -261,7 +267,7 @@ function modalCombinado(sel, idx){
     else if(t.id==="cb-mkc"){ if(st.marco) st.marco.clave = String(t.value).trim(); }
     else if(ds.mkl!=null){ if(st.marco) st.marco[ds.mkl] = t.checked; }
     else if(t.id==="cb-nom") st.nombre=t.value; else if(t.id==="cb-ubi") st.ubicacion=t.value; else if(t.id==="cb-q") st.cantidad=t.value;
-    pinta(); });
+    if(t.matches("input[type=number],input:not([type])")) refresca(); else pinta(); });
   b.querySelector("#cb-no").onclick = () => { UI.cerrarModal(); panelPartidas(); };
   b.querySelector("#cb-ok").onclick = async () => {
     const pd = armar(); if(!C.buildPartida(pd)){ UI.toast("No se pudo calcular el cancel combinado", true); return; }

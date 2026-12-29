@@ -1728,7 +1728,8 @@ document.addEventListener("change", e=>{
   if(e.target.dataset.opc){ const k=e.target.dataset.opc; st.opc[k] = e.target.type==="checkbox" ? e.target.checked : (/^(n[HV]|relCaras|relAlt|ranuras|mangH|intV|intH)$/.test(k) ? +e.target.value : e.target.value);
     if(k==="rel" || k==="relAlt") st.opc.nH = st.opc.rel==="vidrio" ? OPC_DEF.nH : 0;   // el relleno parcial ya trae su intermedio; los del vidrio se eligen aparte
     render(); return; }
-  if(e.target.closest(".side")) render();
+  // Los campos de texto y número ya se calcularon al escribir: redibujar al salir de ellos se comía el clic siguiente (mosquitero, configuración, producto)
+  if(e.target.closest(".side") && !e.target.matches("input[type=number],input[type=text],input[type=search]")) render();
 });
 document.addEventListener("input", e=>{ if(e.target.matches(".side input[type=number]")) render(); });
 document.addEventListener("click", e=>{ const d=e.target.closest("[data-del-extra]"); if(d){ e.stopPropagation(); st.extras.splice(+d.dataset.delExtra,1); render(); } }, true);
